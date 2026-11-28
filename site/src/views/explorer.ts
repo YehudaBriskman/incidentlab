@@ -3,8 +3,6 @@ import { h } from "../lib/dom";
 import { recordVisit } from "../lib/recent";
 import { menu, openSheet, tooltip } from "../lib/overlay";
 import type { DialogHandle, MenuItem } from "../lib/overlay";
-import type { ViewResult } from "../shell/types";
-import { createCaseNav } from "./caseNav";
 import { getLang } from "../i18n/i18n";
 import { WorkerClient } from "../explorer/client";
 import type { RestartReason } from "../explorer/client";
@@ -52,7 +50,6 @@ import {
 import type { EvidenceFile, PatternPreset } from "../explorer/files";
 import type { SortSpec, WorkerErrorCode, WorkerResponse } from "../explorer/protocol";
 import { T } from "../i18n/strings-tools";
-import { runQuestionStrip } from "./questionStrip";
 import {
   ANALYZE_TABS,
   DEFAULT_PANEL,
@@ -194,27 +191,31 @@ type Progress =
   | { kind: "cancelled" }
   | { kind: "failed"; message: string };
 
-/**
- * The Explorer as a frame view: the log pane in main; the evidence files and the time converter in the page
- * panel (a file list with a search box and a converter form is page content, like an IDE's file tree, and forms
- * never go in the global nav); the case's Investigation, Toolbox and Explorer links under Cases in the nav.
- * A "fit" page above 640px (#217): the log pane fills the height left under the filters, with no page scroll.
- */
-export function explorerView(c: Case): ViewResult {
-  const main = h("div", { class: "view" });
-  return { main, nav: createCaseNav(c, "explorer").section, layout: "fit", start: () => renderExplorer(main, c) };
-}
+/** The Explorer inside the case workspace (#281): the host owns the route, the page title and the answer dock. */
+export type ExplorerOptions = {
+  /** The address for the Explorer's own query (`f=`, `q=`, …): the workspace keeps its `tab=` beside it. */
+  readonly route: (query: string) => string;
+};
 
-export function renderExplorer(root: HTMLElement, c: Case): void {
+export type ExplorerHandle = {
+  /** Opens an evidence file by path (a deep link followed while the Explorer is already on screen). */
+  readonly openFile: (path: string) => void;
+  /** Stops the worker, observers and listeners: the workspace calls it when the case page goes away. */
+  readonly dispose: () => void;
+};
+
+/**
+ * The Evidence Explorer, drawn into `root` as the case workspace's Evidence tab (#281). It stays mounted while the
+ * player switches tabs (only hidden), so its worker, file, filters, scroll, split and Analyze panel persist. Above
+ * 640px it fills the height the workspace leaves it (the frame's "fit" layout while the tab is open, #217, #280).
+ */
+export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions): ExplorerHandle {
   const sidebar = h("div", { class: "ex-side", id: "ex-sidebar" });
   activeTeardown?.();
   activeTeardown = null;
-  const ROUTE = `#/case/${c.id}/explorer`;
   const EVIDENCE_FILES = evidenceFilesFor(c);
   const CASE_ZONES = caseZones(c);
   const ZONES = ["UTC", ...CASE_ZONES, ...ALL_ZONES.filter((z) => z !== "UTC" && !CASE_ZONES.includes(z))];
-  const ownsHash = (hash: string): boolean => hash === ROUTE || hash.startsWith(`${ROUTE}?`) || hash.startsWith(`${ROUTE}/`);
-  document.title = T().exDocTitle(c.title);
 
   const initial = decodeState(window.location.hash.split("?")[1] ?? "");
 
@@ -400,14 +401,10 @@ export function renderExplorer(root: HTMLElement, c: Case): void {
   const filesPane = h("aside", { class: "ex-filespane", id: "ex-filespane", "aria-label": T().exFilesTime }, sidebar);
   const filesBtn = h("button", { class: "btn btn-sm btn-ghost ex-files-btn", type: "button", "aria-controls": "ex-filespane", title: T().exFilesHint },
     svgIcon(["M2.5 3.5h11v9h-11z", "M6 3.5v9"]), h("span", { class: "ex-files-label" }, T().exFilesBtn));
-  // One header row (#280): the case (a link back), the tool (the page's one h1), the file with its format and
-  // description, its counts, and the line actions.
+  // One header row (#280): the file with its format and description, its counts, and the line actions. The case
+  // title (the page's one h1) and the way back belong to the workspace (#281).
   const head = h("div", { class: "ex-head" },
     filesBtn,
-    h("a", { class: "ex-crumb", href: `#/case/${c.id}` }, h("span", { class: "ex-sr" }, `${T().exBackTo} `), h("span", { class: "ex-crumb-text", dir: "auto" }, c.title)),
-    h("span", { class: "ex-crumb-sep", "aria-hidden": "true" }, "/"),
-    h("h1", { class: "ex-heading" }, T().exTitle),
-    h("span", { class: "ex-crumb-sep", "aria-hidden": "true" }, "/"),
     h("div", { class: "ex-head-main" }, h("div", { class: "ex-head-title" }, title, fileFormat), fileDesc),
     countEl,
     h("div", { class: "ex-actions" }, matchNav, h("label", { class: "ex-toggle", for: "ex-wrap" }, wrapCb, T().exWrap), moreBtn));
@@ -2098,7 +2095,7 @@ export function renderExplorer(root: HTMLElement, c: Case): void {
   }
   function syncHash(): void {
     const q = stateQuery();
-    history.replaceState(null, "", `${ROUTE}${q ? `?${q}` : ""}`);
+    history.replaceState(history.state, "", opts.route(q));
   }
 
   async function copyText(text: string): Promise<boolean> {
@@ -2532,12 +2529,9 @@ export function renderExplorer(root: HTMLElement, c: Case): void {
   DESK.addEventListener("change", onLayoutChange);
   PHONE.addEventListener("change", onLayoutChange);
 
-  // The docked "Current question" (#215): answer from here with the case page's form, drafts and cooldown.
-  const strip = runQuestionStrip(c, "explorer", () => root.isConnected && ownsHash(window.location.hash));
-
-  // Logs first (#280): the header row, then a column beside the files pane: the question, the toolbar, and the
-  // log with the Analyze panel at its inline end.
-  const column = h("section", { class: "ex-col", "aria-label": T().exTitle }, strip.el, toolbar, notice, keysHelp, split);
+  // Logs first (#280): the header row, then a column beside the files pane: the toolbar, and the log with the
+  // Analyze panel at its inline end. The answer is the workspace's dock, above the Explorer (#281).
+  const column = h("section", { class: "ex-col", "aria-label": T().exTitle }, toolbar, notice, keysHelp, split);
   const body = h("div", { class: "ex-body" }, filesPane, column);
   const explorer = h("div", { class: "explorer" }, head, announcer, body);
   root.replaceChildren(explorer);
@@ -2570,7 +2564,6 @@ export function renderExplorer(root: HTMLElement, c: Case): void {
 
   /* ---------------------------------------------------------------- teardown */
   function teardown(): void {
-    window.removeEventListener("hashchange", onHashChange);
     document.removeEventListener("keydown", onDocKey);
     DESK.removeEventListener("change", onLayoutChange);
     PHONE.removeEventListener("change", onLayoutChange);
@@ -2580,12 +2573,14 @@ export function renderExplorer(root: HTMLElement, c: Case): void {
     if (raf) window.cancelAnimationFrame(raf);
     ro.disconnect();
     client.dispose();
-    strip.dispose();
     if (activeTeardown === teardown) activeTeardown = null;
   }
-  function onHashChange(): void {
-    if (!ownsHash(window.location.hash)) teardown();
-  }
-  window.addEventListener("hashchange", onHashChange);
   activeTeardown = teardown;
+  return {
+    openFile: (path) => {
+      const f = EVIDENCE_FILES.find((x) => x.path === path);
+      if (f !== undefined && f !== file) selectFile(f);
+    },
+    dispose: teardown,
+  };
 }
