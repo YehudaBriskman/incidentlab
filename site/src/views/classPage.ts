@@ -9,6 +9,7 @@ import type { ClassDetail } from "../../shared/contract";
 import { pageHeader } from "../components/pagePanel";
 import { caseSummary } from "../content/load";
 import { TC } from "../i18n/strings-classes";
+import { TCT } from "../i18n/strings-class-tools";
 import { ApiError } from "../lib/api";
 import { classToday, fetchClass, leaveClass } from "../lib/class-api";
 import { isClassAdmin } from "../lib/class-permissions";
@@ -99,7 +100,8 @@ function renderClassPage(root: HTMLElement, id: string): void {
       const pending = m?.status === "pending";
       void confirm({
         title: pending ? TC().cancelRequestTitle(c.name) : TC().leaveTitle(c.name),
-        body: pending ? TC().cancelRequestBody : TC().leaveBody,
+        // #232: say what leaving costs: the class board, and an approval again to come back in approval mode
+        body: pending ? TC().cancelRequestBody : TCT().leaveBody,
         confirmLabel: pending ? TC().cancelRequest : TC().leave,
         cancelLabel: TC().keep,
         busyLabel: TC().leaving,
@@ -144,7 +146,7 @@ function renderClassPage(root: HTMLElement, id: string): void {
         : h("p", { class: "muted" }, TC().todayNone),
     );
 
-    const eventCard = drawEvent(c);
+    const eventCard = drawEvent(c, admin);
     const assigned = c.caseIds ?? [];
     const casesCard = card(
       "class-cases-h",
@@ -162,15 +164,29 @@ function renderClassPage(root: HTMLElement, id: string): void {
       h("div", { class: "class-top" }, todayCard, eventCard, casesCard),
       c.boardToken !== undefined && c.status === "active" ? boardCard : null,
     );
-    if (c.boardToken !== undefined && c.status === "active") renderLeaderboard(boardHost, new URLSearchParams(), { board: c.boardToken, embedded: true });
+    // The page header has the one Projector button (#284): the embedded board shows none of its own.
+    if (c.boardToken !== undefined && c.status === "active") renderLeaderboard(boardHost, new URLSearchParams(), { board: c.boardToken, embedded: true, projectorLink: false });
   }
 }
 
-/** The event card: phase and countdown, the window, the freeze and the announcement (text only). */
-function drawEvent(c: ClassDetail): HTMLElement {
+/**
+ * The event card: phase and countdown, the window, the freeze and the announcement (text only). Class admins also
+ * get Watch live (Manage › Live, on the event's case) and Edit (Manage › Event), #284.
+ */
+function drawEvent(c: ClassDetail, admin: boolean): HTMLElement {
   const ev = c.event;
+  const manage = (tab: string): string => `#/class/${encodeURIComponent(c.id)}/manage?tab=${tab}`;
+  const adminLinks = (withLive: boolean): HTMLElement | null =>
+    admin
+      ? h(
+          "div",
+          { class: "class-event-actions" },
+          withLive ? h("a", { class: "btn btn-sm", href: manage("live"), "data-testid": "event-watch-live" }, TCT().watchLive) : null,
+          h("a", { class: "btn btn-sm btn-ghost", href: manage("event"), "data-testid": "event-edit" }, TCT().editEvent),
+        )
+      : null;
   if (ev === undefined || (ev.name === "" && ev.startsAt === null && ev.endsAt === null && ev.freezeAt === null && ev.announcement === null)) {
-    return card("class-event-h", TC().eventTitle, null, h("p", { class: "muted" }, TC().eventNone));
+    return card("class-event-h", TC().eventTitle, null, [h("p", { class: "muted" }, TC().eventNone), adminLinks(false)]);
   }
   const live = asLiveEvent(ev);
   const phaseEl = h("span", { class: "chip" });
@@ -210,6 +226,7 @@ function drawEvent(c: ClassDetail): HTMLElement {
             h("p", { dir: "auto" }, ev.announcement.text),
           )
         : null,
+      adminLinks(ev.startsAt !== null || ev.endsAt !== null),
     ],
   );
 }

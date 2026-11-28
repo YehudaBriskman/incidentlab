@@ -3,6 +3,7 @@
 // timing. Controls are built once and synced from the draft, so polling never steals focus; a sticky save bar
 // shows while there is something unsaved. Scoped by its options: the event loads and saves through `api`.
 import { T } from "../../i18n/strings-tools";
+import { TCT } from "../../i18n/strings-class-tools";
 import { h, setChildren } from "../../lib/dom";
 import { toast } from "../../lib/overlay";
 import { formField } from "../../components/formLayout";
@@ -181,7 +182,9 @@ export function createEventPanel(opts: EventOptions): EventPanel {
   };
   const evStartField = timeField(evStart, T().admStartsAt, evStartPreview, (d) => (d.startsAt = null));
   const evEndField = timeField(evEnd, T().admEndsAt, evEndPreview, (d) => (d.endsAt = null));
-  const evFreezeField = timeField(evFreeze, T().admFreezeAt, evFreezePreview, (d) => (d.freezeAt = null), T().admFreezeHelp);
+  // A class's freeze stops its class board, not the public leaderboard (#232).
+  const isClass = opts.audience === "class";
+  const evFreezeField = timeField(evFreeze, T().admFreezeAt, evFreezePreview, (d) => (d.freezeAt = null), isClass ? TCT().freezeHelpClass : T().admFreezeHelp);
 
   /** Mutates the draft from a control and refreshes the derived bits (no form rebuild). */
   function editEvent(mutate: (d: LiveEvent) => void): void {
@@ -301,7 +304,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     const unfreeze = isFrozen();
     void host.askConfirm({
       title: unfreeze ? T().admUnfreezeTitle : T().admFreezeTitle,
-      body: unfreeze ? T().admUnfreezeBody : T().admFreezeBody,
+      body: unfreeze ? (isClass ? TCT().unfreezeBodyClass : T().admUnfreezeBody) : isClass ? TCT().freezeBodyClass : T().admFreezeBody,
       note: draftNote(),
       confirmLabel: unfreeze ? T().admUnfreeze : T().admFreezeNow,
       tone: unfreeze ? "primary" : "danger",
@@ -482,18 +485,15 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     evClockEl.textContent = T().admServerClock(new Intl.DateTimeFormat(locale(), { timeStyle: "medium" }).format(now));
   }
 
+  /**
+   * Page order (#284): the status, then the fields (name and times, the announcement) with the sticky Save bar at
+   * their end, then the quick actions, which save on their own and so sit apart from the form.
+   */
   function buildEventPanel(): void {
     const tz = browserTimeZone();
     setChildren(
       evBodyEl,
       h("section", { class: "panel admin-panel" }, h("h2", { class: "admin-h2" }, T().admEventTitle), evStatusEl, evClockEl),
-      h(
-        "section",
-        { class: "panel admin-panel" },
-        headWithHint(h("h2", { class: "admin-h2" }, T().admQuickActions), T().admQuickHelp),
-        h("p", { class: "muted small admin-hint is-touch-only" }, T().admQuickHelp),
-        h("div", { class: "adm-ev-quick" }, evStartNow, evEndNow, evFreezeBtn),
-      ),
       h(
         "section",
         { class: "panel admin-panel" },
@@ -512,7 +512,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
         "section",
         { class: "panel admin-panel" },
         h("h2", { class: "admin-h2" }, T().admAnnouncement),
-        h("p", { class: "muted small admin-hint", id: "ev-ann-help" }, opts.audience === "class" ? T().admAnnouncementHelpClass : T().admAnnouncementHelp),
+        h("p", { class: "muted small admin-hint", id: "ev-ann-help" }, isClass ? TCT().announcementHelpClass : T().admAnnouncementHelp),
         h(
           "div",
           { class: "adm-ev-ann" },
@@ -529,6 +529,13 @@ export function createEventPanel(opts: EventOptions): EventPanel {
         ),
       ),
       evBar,
+      h(
+        "section",
+        { class: "panel admin-panel adm-ev-quick-panel" },
+        headWithHint(h("h2", { class: "admin-h2" }, T().admQuickActions), T().admQuickHelp),
+        h("p", { class: "muted small admin-hint is-touch-only" }, T().admQuickHelp),
+        h("div", { class: "adm-ev-quick" }, evStartNow, evEndNow, evFreezeBtn),
+      ),
     );
   }
 

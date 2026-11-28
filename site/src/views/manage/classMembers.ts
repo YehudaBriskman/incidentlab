@@ -6,6 +6,7 @@
 // permission matrix). Which actions a row offers comes from lib/class-permissions.ts; the server checks again.
 // Built on the same host (views/manage/host.ts): confirms, row menus, the banner and the foldable tiles.
 import { TC } from "../../i18n/strings-classes";
+import { TCT } from "../../i18n/strings-class-tools";
 import { getLang } from "../../i18n/i18n";
 import type { ClassMember, ClassResetRequest, ClassRole } from "../../../shared/contract";
 import { dataTable, type Column } from "../../components/dataTable";
@@ -13,12 +14,14 @@ import { statGrid } from "../../components/statGrid";
 import { h, setChildren } from "../../lib/dom";
 import { toast, type MenuItem } from "../../lib/overlay";
 import { memberActions, type ClassCaller } from "../../lib/class-permissions";
-import { fmtInt, formatDateTime, ms, relativeAgo } from "./format";
+import { fmtInt, formatDateTime, locale, ms, relativeAgo } from "./format";
 import { NARROW_QUERY, setTilesSummary, type ManageHost, type Slot } from "./host";
 import { headWithHint, tile, tipped } from "./ui";
 
 export type ClassMembersApi = {
   approve(accountId: string): Promise<ClassMember>;
+  /** #230: every pending request (no ids), or only these, in one call. */
+  approveMany(accountIds?: readonly string[]): Promise<{ approved: readonly ClassMember[]; skipped: readonly string[] }>;
   /** Removes a member, or declines a request. */
   remove(accountId: string): Promise<void>;
   setRole(accountId: string, role: ClassRole): Promise<ClassMember>;
@@ -39,6 +42,12 @@ export type ClassMembersOptions = {
   joinMode(): "code" | "approval" | null;
   /** Open password reset requests of active members (#254); null before the first load or when it failed. */
   resetRequests: Slot<readonly ClassResetRequest[] | null>;
+  /** #230: the invite panel (link, code, QR), shown first on the tab. */
+  invite?: HTMLElement;
+  /** #230: reload the members now (the Refresh button). */
+  onRefresh?(): void;
+  /** When the members were last loaded (ms), whether a load runs, and whether the tab refreshes them on its own. */
+  refreshState?(): { readonly at: number | null; readonly loading: boolean; readonly auto: boolean };
 };
 
 export type ClassMembersPanel = {
@@ -76,6 +85,60 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     resetEl,
   );
   const vouching = new Set<string>();
+  /** Requests ticked for "Approve selected" (#230). */
+  const selected = new Set<string>();
+  let bulkBusy = false;
+  const bulkStatusEl = h("p", { class: "small class-bulk-status", role: "status" });
+  const approveAllBtn = h("button", { type: "button", class: "btn btn-primary btn-sm", "data-testid": "approve-all" });
+  const approveSelBtn = h("button", { type: "button", class: "btn btn-sm", "data-testid": "approve-selected" });
+  const selectAll = h("input", { type: "checkbox", id: "class-req-all" });
+  const selectAllLabel = h("label", { class: "check class-req-all", for: "class-req-all" }, selectAll, h("span", {}, TCT().selectAllRequests));
+  const bulkBar = h("div", { class: "class-bulk", hidden: true }, selectAllLabel, approveSelBtn, approveAllBtn);
+  const refreshBtn = h("button", { type: "button", class: "btn btn-ghost btn-sm", "data-testid": "members-refresh" }, TCT().refresh);
+  const refreshedEl = h("span", { class: "muted small" });
+  const autoEl = h("span", { class: "muted small" }, TCT().autoRefresh);
+  const refreshBar = h("div", { class: "class-refresh" }, refreshBtn, refreshedEl, autoEl);
+  refreshBtn.addEventListener("click", () => {
+    if (refreshBtn.getAttribute("aria-disabled") !== "true") opts.onRefresh?.();
+  });
+
+  /** Approve all (no ids) or the ticked ones; the board purge and the audit happen once, on the server. */
+  async function approveBulk(ids: readonly string[] | undefined): Promise<void> {
+    if (bulkBusy) return;
+    bulkBusy = true;
+    const pendingIds = (opts.members.get() ?? []).filter((m) => m.status === "pending").map((m) => m.accountId);
+    const affected = ids ?? pendingIds;
+    for (const id of affected) busy.add(id);
+    render();
+    try {
+      const res = await opts.api.approveMany(ids);
+      for (const m of res.approved) {
+        patch(m.accountId, m);
+        selected.delete(m.accountId);
+      }
+      // Skipped ids were decided elsewhere meanwhile: reload to show where they are now.
+      if (res.skipped.length > 0) opts.onRefresh?.();
+      bulkStatusEl.textContent = TCT().approvedSome(res.approved.length, res.skipped.length);
+      host.setBanner(null);
+    } catch (err: unknown) {
+      host.showActionError(err);
+      host.refresh();
+    } finally {
+      bulkBusy = false;
+      for (const id of affected) busy.delete(id);
+      render();
+    }
+  }
+  approveAllBtn.addEventListener("click", () => void approveBulk(undefined));
+  approveSelBtn.addEventListener("click", () => {
+    if (selected.size > 0) void approveBulk([...selected]);
+  });
+  selectAll.addEventListener("change", () => {
+    const pending = (opts.members.get() ?? []).filter((m) => m.status === "pending");
+    selected.clear();
+    if (selectAll.checked) for (const m of pending) selected.add(m.accountId);
+    render();
+  });
 
   const nameCell = (m: ClassMember): HTMLElement => {
     const self = m.accountId === opts.caller().accountId;
@@ -183,9 +246,16 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     declineBtn.addEventListener("click", () => {
       if (!busy.has(m.accountId)) askRemove(m, `cm:${m.accountId}`);
     });
+    const tick = h("input", { type: "checkbox", class: "class-req-tick", checked: selected.has(m.accountId), "aria-label": TCT().selectRequest(m.username), disabled: isBusy });
+    tick.addEventListener("change", () => {
+      if (tick.checked) selected.add(m.accountId);
+      else selected.delete(m.accountId);
+      renderBulk();
+    });
     return h(
       "li",
       { class: "class-request", "data-id": m.accountId },
+      can.includes("approve") ? h("label", { class: "class-req-check" }, tick) : null,
       h("span", { class: "player-name", dir: "auto" }, m.username),
       joinedCell(m),
       can.includes("approve") ? h("span", { class: "class-request-actions" }, approveBtn, declineBtn) : null,
@@ -249,6 +319,33 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     setChildren(resetEl, list.length === 0 ? null : h("ul", { class: "class-requests", "aria-labelledby": "class-reset-title" }, list.map(resetRow)));
   }
 
+  /** The bulk bar (Approve all, Approve selected with its count, select all) and the refresh line. */
+  function renderBulk(): void {
+    const pending = (opts.members.get() ?? []).filter((m) => m.status === "pending");
+    const canApprove = pending.some((m) => memberActions(opts.caller(), m).includes("approve"));
+    for (const id of [...selected]) if (!pending.some((m) => m.accountId === id)) selected.delete(id);
+    bulkBar.hidden = !canApprove;
+    approveAllBtn.textContent = bulkBusy ? TCT().approving : TCT().approveAll(pending.length);
+    approveSelBtn.textContent = TCT().approveSelected(selected.size);
+    approveSelBtn.hidden = selected.size === 0;
+    for (const b of [approveAllBtn, approveSelBtn]) {
+      if (bulkBusy) b.setAttribute("aria-disabled", "true");
+      else b.removeAttribute("aria-disabled");
+    }
+    selectAll.checked = pending.length > 0 && selected.size === pending.length;
+    selectAll.indeterminate = selected.size > 0 && selected.size < pending.length;
+    selectAllLabel.hidden = pending.length < 2;
+    const state = opts.refreshState?.() ?? null;
+    refreshBar.hidden = state === null;
+    if (state !== null) {
+      refreshBtn.textContent = state.loading ? TCT().refreshing : TCT().refresh;
+      if (state.loading) refreshBtn.setAttribute("aria-disabled", "true");
+      else refreshBtn.removeAttribute("aria-disabled");
+      refreshedEl.textContent = state.at === null ? "" : TCT().updatedAt(new Intl.DateTimeFormat(locale(), { timeStyle: "medium" }).format(state.at));
+      autoEl.hidden = !state.auto;
+    }
+  }
+
   function render(): void {
     now = Date.now();
     renderResets();
@@ -261,14 +358,15 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     const pending = all.filter((m) => m.status === "pending");
     const admins = active.filter((m) => m.role === "admin").length;
     const limit = opts.memberLimit();
+    // Members are the players (#284): the count Live's "of n members" uses; admins have their own tile.
     setChildren(
       tilesEl,
-      tile(TC().tileMembers, fmtInt(active.length), limit === null ? undefined : TC().tileMembersSub(limit)),
+      tile(TC().tileMembers, fmtInt(active.length - admins), limit === null ? undefined : TC().tileMembersSub(limit)),
       tile(TC().tileAdmins, fmtInt(admins)),
       tile(TC().tileRequests, fmtInt(pending.length)),
       tile(TC().tileJoin, opts.joinMode() === "approval" ? TC().joinByApproval : TC().joinByCode),
     );
-    setTilesSummary(tiles, TC().membersSummary(active.length, pending.length));
+    setTilesSummary(tiles, TC().membersSummary(active.length - admins, pending.length));
     requestCountEl.textContent = `(${fmtInt(pending.length)})`;
     setChildren(
       requestsEl,
@@ -277,16 +375,21 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     countEl.textContent = `(${fmtInt(active.length)})`;
     table.update(active);
     if (table.element.parentNode !== tableEl) setChildren(tableEl, table.element);
+    renderBulk();
   }
 
   function sections(): HTMLElement[] {
     return [
+      ...(opts.invite === undefined ? [] : [opts.invite]),
       tiles,
       h(
         "section",
         { class: "panel admin-panel class-requests-panel", "aria-labelledby": "class-requests-title" },
         headWithHint(h("h2", { class: "admin-h2", id: "class-requests-title" }, TC().requestsTitle, " ", requestCountEl), TC().requestsHint),
         h("p", { class: "muted small admin-hint is-touch-only" }, TC().requestsHint),
+        refreshBar,
+        bulkBar,
+        bulkStatusEl,
         requestsEl,
       ),
       resetPanel,

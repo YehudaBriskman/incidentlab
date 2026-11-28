@@ -108,6 +108,8 @@ export type BoardOptions = {
   board?: string;
   /** Inside another page (the class page): no page title, no URL updates, a section heading. */
   embedded?: boolean;
+  /** false: no "Projector mode" link (#284: the class page has its own Projector button). */
+  projectorLink?: boolean;
 };
 
 export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opts: BoardOptions = {}): void {
@@ -138,13 +140,15 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
   // A class board lists every active member, opted in or not (members see each other there by design).
   const keyOf = (a: AccountView | null): string | null => (canPlay(a) && (board !== null || a.showOnGlobalBoard) ? usernameKey(a.username) : null);
   let me = cachedAccount();
-  let myKey = keyOf(me);
+  // The projector is a shared screen (#284): it marks no one as "you", whoever is signed in on that laptop.
+  let myKey = projector ? null : keyOf(me);
   // Cold load: the account may answer after the first board; redraw with the "you" row then.
   void loadAccount().then(
     (account) => {
-      if (keyOf(account) === myKey && canPlay(account) === canPlay(me)) return;
+      const nextKey = projector ? null : keyOf(account);
+      if (nextKey === myKey && canPlay(account) === canPlay(me)) return;
       me = account;
-      myKey = keyOf(account);
+      myKey = nextKey;
       drawOptIn();
       if (lastData !== null && root.contains(body)) drawTable(lastData);
     },
@@ -525,7 +529,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
           titleSub,
           eventEl,
         ),
-        projector ? null : h("div", { class: "lb-tools" }, h("label", { class: "field-label", for: "lb-case" }, TG().lbShow), select, projectorLink),
+        projector ? null : h("div", { class: "lb-tools" }, h("label", { class: "field-label", for: "lb-case" }, TG().lbShow), select, opts.projectorLink === false ? null : projectorLink),
       ),
       optInEl,
       controlsEl,
