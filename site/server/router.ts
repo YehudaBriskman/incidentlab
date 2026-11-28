@@ -125,10 +125,11 @@ export const createApp = (deps: AppDeps): App => {
 
   // Teacher-vouched resets (#254): class admins vouch, only the site owner's approval sets a password.
   const resets = new PasswordResetService({ repos, classes, accounts, limiter, now });
-  const authController = new AuthController({ auth, schedule, stats, events, board, access, resets, audit });
+  const guests = new GuestService({ repos, auth, limiter, now, trash, scores, firstBlood });
+  const authController = new AuthController({ auth, schedule, stats, events, board, access, resets, audit, guests });
   const runs = new EventRunService({ repos, publicCaseIds: () => Object.keys(secrets.cases), now });
   const gameController = new GameController({ auth, game, access, runs });
-  const guestController = new GuestController({ guests: new GuestService({ repos, auth, limiter, now }) });
+  const guestController = new GuestController({ guests });
   const contentController = new ContentController({ cases, access });
   const adminGuard = new AdminAuthService({ adminKey: deps.adminKey, auth });
   const adminController = new AdminController({ accounts, schedule, stats, events, audit, trash, guard: adminGuard, now, resets });
@@ -167,6 +168,7 @@ export const createApp = (deps: AppDeps): App => {
       "/api/cases": { GET: () => contentController.catalog(req) },
       "/api/classes": { GET: () => classController.mine(req), POST: () => classController.create(req) },
       "/api/classes/join": { POST: () => classController.join(req, ip) },
+      "/api/classes/lookup": { POST: () => classController.lookup(req, ip) },
       "/api/admin/classes": { GET: () => classController.adminList(req) },
       "/api/admin/accounts": { GET: () => adminController.listAccounts(req) },
       "/api/admin/users": { GET: () => adminController.listUsers(req) },
@@ -220,6 +222,9 @@ export const createApp = (deps: AppDeps): App => {
       if (segments.length === 4 && second === "members") return { GET: () => classController.members(req, classId) };
       if (segments.length === 4 && second === "progress") return { GET: () => classController.progress(req, classId) };
       if (segments.length === 4 && second === "reset-requests") return { GET: () => classController.resetRequests(req, classId) };
+      if (segments.length === 4 && second === "transfer") return { POST: () => classController.transfer(req, classId) };
+      if (segments.length === 4 && second === "results.csv") return { GET: () => classController.results(req, classId) };
+      if (segments.length === 5 && second === "members" && third === "approve") return { POST: () => classController.approveMany(req, classId) };
       if (segments.length === 6 && second === "reset-requests" && third !== undefined && fourth === "vouch") {
         const accountId = third;
         return { POST: () => classController.vouch(req, classId, accountId) };

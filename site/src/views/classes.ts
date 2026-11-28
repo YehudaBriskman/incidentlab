@@ -1,21 +1,23 @@
-// My classes (#/classes) and the shareable join link (#/join/<code>), #182.
-// - Signed out: sign-in and sign-up links (the join link signs in on the spot, then joins).
+// My classes (#/classes) and the shareable join link (#/join/<code>), #182, rebuilt for first-time visitors in #226.
+// - Signed out: sign-in and sign-up links (the join link leads with sign-up on the spot, then joins).
 // - Guests: classes need an account, so they get the guest upgrade dialog (views/guest.ts).
 // - Accounts: the classes table (role and status chips, a pending state), "Create class" in a dialog (lib/overlay)
 //   and "Join with a code". Pending, rejected and forced-password accounts go through the account gate first.
 // Class names are admin-authored: they are rendered as text only. Nothing here polls.
 import "../classes.css";
-import { ClassNameSchema, normalizeClassCode, type AccountView, type ClassSummary } from "../../shared/contract";
+import { ClassNameSchema, normalizeClassCode, type AccountView, type ClassInvite, type ClassSummary } from "../../shared/contract";
 import { dataTable, type Column } from "../components/dataTable";
 import { formActions, formField, type FormField } from "../components/formLayout";
 import { pageHeader } from "../components/pagePanel";
 import { TC } from "../i18n/strings-classes";
 import { ApiError } from "../lib/api";
-import { createClass, fetchMyClasses, joinClass } from "../lib/class-api";
+import { createClass, fetchMyClasses, formatClassCode, joinClass, lookupClass } from "../lib/class-api";
 import { h, setChildren, type Child } from "../lib/dom";
 import { showDialog, toast } from "../lib/overlay";
+import { clearPendingJoin, readPendingJoin, savePendingJoin } from "../lib/pendingJoin";
+import { playNow, startHereHref } from "../lib/playNow";
 import { isAdmin, isGuest, loadAccount, onAccountChange } from "../lib/session";
-import { openGuestUpgrade } from "../shell/frame";
+import { openGuestUpgrade, openKeepProgress } from "../shell/frame";
 import { routeParts } from "../shell/nav";
 import type { ViewResult } from "../shell/types";
 import { withApprovedAccount } from "./auth";
@@ -50,7 +52,7 @@ const canManage = (c: ClassSummary): boolean => c.membership === null || (c.memb
 const classHref = (id: string, sub = ""): string => `#/class/${encodeURIComponent(id)}${sub}`;
 
 /** A centred message card: signed out, guest, a join result. */
-function noteCard(opts: { title: string; body: Child; actions?: Child; tone?: "warning" | "danger"; titleId?: string }): HTMLElement {
+function noteCard(opts: { title: Child; body: Child; actions?: Child; tone?: "warning" | "danger"; titleId?: string }): HTMLElement {
   const id = opts.titleId ?? "class-note-title";
   return h(
     "section",
@@ -272,11 +274,13 @@ function joinCard(siteAdmin: boolean): HTMLElement {
 async function attemptJoin(code: string): Promise<HTMLElement> {
   try {
     const joined = await joinClass(code);
-    const open = h("a", { class: "btn btn-primary", href: classHref(joined.id) }, TC().openClass);
+    // Never a dead end (#226): playing is the next step, joined or waiting.
     if (joined.membership?.status === "pending") {
-      return noteCard({ title: TC().pendingTitle(joined.name), body: h("p", {}, TC().pendingBody), actions: h("a", { class: "btn", href: "#/classes" }, TC().allClasses), tone: "warning" });
+      const all = h("a", { class: "btn btn-ghost", href: "#/classes" }, TC().allClasses);
+      return noteCard({ title: TC().waitingTitle, body: h("p", {}, withName(TC().waitingBody, joined.name)), actions: [startLink(TC().startMeanwhile, true), all], tone: "warning" });
     }
-    return noteCard({ title: TC().joinedTitle(joined.name), body: h("p", {}, TC().joinedBody), actions: open });
+    const open = h("a", { class: "btn", href: classHref(joined.id) }, TC().openClass);
+    return noteCard({ title: withName(TC().joinedTitle, joined.name), body: h("p", {}, TC().joinedBody), actions: [startLink(TC().startPlaying, true), open] });
   } catch (err: unknown) {
     if (err instanceof ApiError) {
       if (err.status === 404) return noteCard({ title: TC().unknownTitle, body: h("p", {}, TC().unknownBody), tone: "danger" });
@@ -290,46 +294,196 @@ async function attemptJoin(code: string): Promise<HTMLElement> {
 }
 
 const errText = (err: unknown): string => (err instanceof Error ? err.message : TC().unknownError);
+/** A sentence with a class name in it, the name isolated in a <bdi> (it may run the other direction). */
+const withName = (template: (name: string) => string, name: string): Child[] => {
+  const [before = "", after = ""] = template("\u0000").split("\u0000");
+  return [before, h("bdi", {}, name), after];
+};
 
 // ---- #/join/<code> ---------------------------------------------------------------------------------------
+// The join link's landing (#226). Most people who open it have never visited, so it leads with what they were
+// invited to (the class and its owner, from the public lookup) and with creating an account, which joins at once.
+// A visitor may play as a guest first: the code waits in this browser and the join runs when the guest gets an
+// account (lib/pendingJoin.ts). A signed-in player joins in one click. An approval-mode class ends on "Waiting for
+// approval" with "Start playing meanwhile", never on a dead end.
+
+type Lookup = { readonly kind: "found"; readonly invite: ClassInvite } | { readonly kind: "unknown" } | { readonly kind: "unavailable" };
+
+/** One lookup per code per page load: a language switch or an account change re-renders without a new call. */
+const lookups = new Map<string, Promise<Lookup>>();
+function lookup(code: string): Promise<Lookup> {
+  let found = lookups.get(code);
+  if (found === undefined) {
+    found = lookupClass(code).then(
+      (invite): Lookup => ({ kind: "found", invite }),
+      (err: unknown): Lookup => {
+        lookups.delete(code); // a failed lookup (offline, rate limited) is tried again next time
+        return err instanceof ApiError && err.status === 404 ? { kind: "unknown" } : { kind: "unavailable" };
+      },
+    );
+    lookups.set(code, found);
+  }
+  return found;
+}
+
+/**
+ * A join that should run as soon as the account is ready: the visitor signed up or in on this page, or a guest
+ * upgraded from it. The page renders twice around a sign-in (the gate's own continue and the account-change
+ * re-render), so both share one join call.
+ */
+let autoJoin: { code: string; result: Promise<HTMLElement> | null } | null = null;
+
+function joinOnce(code: string): Promise<HTMLElement> {
+  const pending = autoJoin;
+  if (pending === null || pending.code !== code) return attemptJoin(code);
+  pending.result ??= attemptJoin(code).finally(() => {
+    window.setTimeout(() => {
+      if (autoJoin === pending) autoJoin = null;
+    }, 3000);
+  });
+  return pending.result;
+}
 
 export function joinView(rawCode: string): ViewResult {
   const main = h("div", { class: "view classes-page" });
   return { main, start: () => renderJoin(main, normalizeClassCode(rawCode).slice(0, 64)) };
 }
 
+/** "Start playing": the start-here case (lib/playNow.ts), or the catalog until that is known. */
+function startLink(label: string, primary: boolean): HTMLAnchorElement {
+  const link = h("a", { class: primary ? "btn btn-primary" : "btn", href: "#/cases" }, label);
+  void startHereHref().then(
+    (href) => link.setAttribute("href", href),
+    () => undefined,
+  );
+  return link;
+}
+
+/** What the link invites to: the class, who runs it and the code, as the page's h1 (shown once). */
+function inviteHeader(code: string, invite: ClassInvite | null): HTMLElement {
+  const codeText = h("span", { class: "mono join-code", dir: "ltr" }, formatClassCode(code));
+  if (invite === null) {
+    return h("header", { class: "join-invite" }, h("h1", { id: "join-title", class: "join-invite-title" }, TC().joinPageTitle), h("p", { class: "join-invite-meta" }, TC().inviteCode, " ", codeText));
+  }
+  const by: Child = invite.ownerName === null ? TC().invitedBySite : [TC().invitedBy, " ", h("bdi", { class: "join-owner" }, invite.ownerName)];
+  return h(
+    "header",
+    { class: "join-invite" },
+    h("p", { class: "eyebrow" }, TC().inviteKicker),
+    h("h1", { id: "join-title", class: "join-invite-title" }, h("bdi", {}, invite.name)),
+    h("p", { class: "join-invite-meta" }, by, h("span", { class: "join-sep", "aria-hidden": "true" }, " · "), h("span", { class: "join-code-line" }, TC().inviteCode, " ", codeText)),
+  );
+}
+
 function renderJoin(root: HTMLElement, code: string): void {
   watchAccount();
   document.title = `${TC().joinPageTitle} · IncidentLab`;
-  const body = h("div", { class: "classes-body is-narrow" }, h("p", { class: "muted" }, TC().joining));
-  const header = pageHeader({ title: TC().joinPageTitle, meta: h("span", { class: "mono", dir: "ltr" }, code), id: "join-title" });
-  setChildren(root, header, body);
-  void loadAccount().then(
-    (account) => {
-      // Signed out, the gate's form brings its own h1 ("Sign in to join…", with the code prefilled): one h1 (#222).
-      if (account === null) header.remove();
-      if (account !== null && isGuest(account)) return setChildren(body, guestCard());
-      // Signed out: the gate's sign-in form, then the join runs as soon as the account is ready.
+  const body = h("div", { class: "classes-body is-narrow join-landing" }, h("p", { class: "muted" }, TC().loading));
+  setChildren(root, body);
+  void Promise.all([loadAccount(), lookup(code)]).then(
+    ([account, found]) => {
+      if (found.kind === "unknown") {
+        const card = noteCard({ title: TC().unknownTitle, body: h("p", {}, TC().unknownBody), tone: "danger", actions: h("a", { class: "btn", href: "#/classes" }, TC().allClasses) });
+        setChildren(body, inviteHeader(code, null), card);
+        return;
+      }
+      const invite = found.kind === "found" ? found.invite : null;
+      if (invite !== null) document.title = `${invite.name} · ${TC().joinPageTitle} · IncidentLab`;
+      const gate = h("div", { class: "join-gate" });
+      if (account !== null && isGuest(account)) return setChildren(body, inviteHeader(code, invite), guestJoinCard(code, invite));
+      // Signed out: the sign-up form (sign-in one link away), then the account joins as soon as it is ready.
+      if (account === null) autoJoin = { code, result: null };
+      const guestFirst = account === null ? guestFirstCard(code, invite) : null;
+      setChildren(body, inviteHeader(code, invite), gate, guestFirst);
       withApprovedAccount(
-        body,
+        gate,
         TC().joinPageTitle,
-        () => {
-          // A join that already went through is a no-op on the server (a language switch re-runs it).
-          if (!header.isConnected) root.prepend(header); // signed in from the gate: the page's h1 is back
-          setChildren(body, h("p", { class: "muted" }, TC().joining));
-          void attemptJoin(code).then((card) => {
-            setChildren(body, card);
-            card.querySelector<HTMLElement>(".class-note-title")?.focus();
-          });
+        (ready) => {
+          guestFirst?.remove();
+          // A guest who upgraded from this page chose to join it.
+          const saved = readPendingJoin();
+          if (saved !== null && saved.code === code) {
+            clearPendingJoin();
+            if (autoJoin?.code !== code) autoJoin = { code, result: null };
+          }
+          if (autoJoin?.code === code) return void showJoinResult(gate, joinOnce(code));
+          setChildren(gate, joinConfirmCard(code, ready, gate));
         },
         {
+          signedOutMode: "sign-up",
           signInTitle: TC().joinSignIn,
-          // Sign-up here carries the code (#204): the new account joins at once and lands on the class page.
+          titleTag: "h2",
+          // Sign-up carries the code (#204) without asking for it again: the new account joins at once.
           inviteCode: code,
-          onAdmin: () => setChildren(body, noteCard({ title: TC().joinPageTitle, body: h("p", {}, TC().adminJoin), actions: h("a", { class: "btn", href: "#/classes" }, TC().allClasses) })),
+          joinLanding: { signUpTitle: TC().joinSignUpTitle, signUpHelp: TC().joinSignUpHelp },
+          onAdmin: () => setChildren(gate, noteCard({ title: TC().joinPageTitle, body: h("p", {}, TC().adminJoin), actions: h("a", { class: "btn", href: "#/classes" }, TC().allClasses) })),
         },
       );
     },
     () => setChildren(body, h("p", { class: "muted", role: "alert" }, TC().loadFailed)),
   );
+}
+
+function showJoinResult(host: HTMLElement, result: Promise<HTMLElement>): void {
+  setChildren(host, h("p", { class: "muted", role: "status" }, TC().joining));
+  void result.then((card) => {
+    // The same card may be shown by both renders around a sign-in: the newest page takes it.
+    setChildren(host, card);
+    card.querySelector<HTMLElement>(".class-note-title")?.focus();
+  });
+}
+
+/** A signed-in player: who they join as, and the one button. */
+function joinConfirmCard(code: string, account: AccountView, host: HTMLElement): HTMLElement {
+  const button = h("button", { type: "button", class: "btn btn-primary btn-lg" }, TC().joinThisClass);
+  button.addEventListener("click", () => {
+    button.setAttribute("aria-disabled", "true");
+    showJoinResult(host, attemptJoin(code));
+  });
+  return h(
+    "section",
+    { class: "class-note join-confirm", "aria-label": TC().joinThisClass },
+    h("p", { class: "join-as" }, TC().joinAs, " ", h("bdi", { class: "join-as-name" }, account.username)),
+    h("div", { class: "class-note-actions" }, button),
+  );
+}
+
+/** Below the sign-up form: play now, join when the account exists. */
+function guestFirstCard(code: string, invite: ClassInvite | null): HTMLElement {
+  const button = h("button", { type: "button", class: "btn btn-lg" }, TC().guestFirst);
+  let busy = false;
+  button.addEventListener("click", () => {
+    if (busy) return;
+    busy = true;
+    button.setAttribute("aria-disabled", "true");
+    savePendingJoin({ code, name: invite?.name ?? null });
+    void playNow().then((ok) => {
+      busy = false;
+      button.removeAttribute("aria-disabled");
+      if (!ok) clearPendingJoin();
+    });
+  });
+  return h(
+    "section",
+    { class: "class-note join-guest-first", "aria-labelledby": "join-guest-first-title" },
+    h("h2", { id: "join-guest-first-title", class: "class-note-title" }, TC().guestFirstTitle),
+    h("div", { class: "class-note-body" }, h("p", {}, TC().guestFirstBody)),
+    h("div", { class: "class-note-actions" }, button),
+  );
+}
+
+/** A guest on the join link: an account joins the class, and the guest's progress comes along either way. */
+function guestJoinCard(code: string, invite: ClassInvite | null): HTMLElement {
+  const remember = (): void => savePendingJoin({ code, name: invite?.name ?? null });
+  const create = h("button", { type: "button", class: "btn btn-primary" }, TC().signUp);
+  create.addEventListener("click", () => {
+    remember();
+    openGuestUpgrade();
+  });
+  const keep = h("button", { type: "button", class: "btn btn-ghost" }, TC().keepProgress);
+  keep.addEventListener("click", () => {
+    remember();
+    openKeepProgress();
+  });
+  return noteCard({ title: TC().guestJoinTitle, body: h("p", {}, TC().guestJoinBody), actions: [create, keep], titleId: "join-guest-title" });
 }

@@ -14,7 +14,7 @@
 // (ClassService), so a rotated token, an archive or a removed member applies at once.
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { AdminProgress, ClassBoardResponse } from "../../shared/contract.ts";
-import { classBoardRows, classWindow, withEventRuns } from "../domain/class-board.ts";
+import { classBoardRows, classFirstSolvers, classTotals, classWindow, withEventRuns } from "../domain/class-board.ts";
 import { eventKeyOf, isEventLive } from "../domain/event-run.ts";
 import type { ProgressRecord } from "../domain/types.ts";
 import type { ClassBoardMember } from "../domain/class-board.ts";
@@ -24,9 +24,20 @@ import { mapWithConcurrency } from "../repositories/KvStore.ts";
 import type { Repositories } from "../repositories/repositories.ts";
 import { ACCOUNT_ID_PATTERN } from "./crypto.ts";
 import type { GameService } from "./GameService.ts";
+import { classTodayOf } from "./ClassService.ts";
+
+/** RFC 4180 field: quote when needed, double inner quotes; neutralise spreadsheet formulas. */
+const csvField = (value: string | number | null): string => {
+  const text = value === null ? "" : String(value);
+  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
 
 /** Longer than any token we issue (`<12>.<32>`); anything longer is refused before it is hashed. */
 const MAX_TOKEN_CHARS = 128;
+
+/** A board member with their class role (#232: admins rank only when the class says so). */
+type BoardMember = ClassBoardMember & { readonly role: "member" | "admin" };
 
 const boardNotFound = (): AppError => new AppError(404, "not found");
 
@@ -72,7 +83,7 @@ export class ClassBoardService {
     const record = await this.classOfToken(token);
     const now = this.now();
     const window = classWindow(record, { now, publicCaseIds: this.publicCaseIds() });
-    const members = await this.boardMembers(record);
+    const members = (await this.boardMembers(record)).filter((m) => record.boardIncludesAdmins || m.role !== "admin");
     const rows = classBoardRows(members, window, { caseId });
     return {
       caseId,
@@ -126,7 +137,7 @@ export class ClassBoardService {
    * Active members with a full, approved account, and their score summaries (none yet = nothing solved), with the
    * current event occurrence's event-run records in place of their own runs of those cases (#253).
    */
-  private async boardMembers(record: ClassRecord): Promise<ClassBoardMember[]> {
+  private async boardMembers(record: ClassRecord): Promise<BoardMember[]> {
     const eventKey = eventKeyOf(record.event);
     const [listed, eventRecords] = await Promise.all([
       this.repos.classes.listMembers(record.id, record.memberLimit),
@@ -135,11 +146,56 @@ export class ClassBoardService {
     const active = listed.filter(({ member }) => member.status === "active");
     const runsOf = new Map<string, ProgressRecord[]>();
     for (const run of eventRecords) runsOf.set(run.accountId, [...(runsOf.get(run.accountId) ?? []), run]);
-    const members = await mapWithConcurrency(active, async ({ accountId }): Promise<ClassBoardMember | null> => {
+    const members = await mapWithConcurrency(active, async ({ accountId, member }): Promise<BoardMember | null> => {
       const [account, score] = await Promise.all([this.repos.accounts.get(accountId), this.repos.scores.get(accountId)]);
       if (!account || account.data.kind !== "user" || account.data.status !== "approved") return null;
-      return { accountId, username: account.data.username, cases: withEventRuns(score?.data.cases ?? {}, runsOf.get(accountId) ?? []) };
+      return { accountId, username: account.data.username, role: member.role, cases: withEventRuns(score?.data.cases ?? {}, runsOf.get(accountId) ?? []) };
     });
-    return members.filter((m): m is ClassBoardMember => m !== null);
+    return members.filter((m): m is BoardMember => m !== null);
+  }
+
+  /**
+   * The class's results across its cases as CSV (#232), for class admins before an archive: one row per active
+   * member, by the board's rules (window, freeze, class first bloods). Admins are listed with their role; when
+   * they don't rank on the board their rank is empty and they take no first bloods. The same reads as the board.
+   */
+  async resultsCsv(record: ClassRecord): Promise<string> {
+    const window = classWindow(record, { now: this.now(), publicCaseIds: this.publicCaseIds() });
+    const caseIds = record.caseIds.length > 0 ? [...record.caseIds] : [...window.publicCaseIds].sort();
+    const everyone = await this.boardMembers(record);
+    const ranked = everyone.filter((m) => record.boardIncludesAdmins || m.role !== "admin");
+    const firstSolvers = classFirstSolvers(ranked, window);
+    const ranks = new Map(classBoardRows(ranked, window, { caseId: null }).map((row) => [row.accountId, row.rank]));
+    const header = ["username", "role", "rank", "total_score", "stages_solved", "cases_completed", "first_bloods", ...caseIds.map((id) => `score_${id}`)];
+    const rows = everyone
+      .map((m) => {
+        const totals = classTotals(m, window, { caseId: null, firstSolvers });
+        const perCase = caseIds.map((id) => classTotals(m, window, { caseId: id, firstSolvers }).score);
+        return { m, totals, perCase, rank: ranks.get(m.accountId) ?? null };
+      })
+      .sort((a, b) => (a.rank ?? Number.MAX_SAFE_INTEGER) - (b.rank ?? Number.MAX_SAFE_INTEGER) || b.totals.score - a.totals.score || a.m.username.localeCompare(b.m.username))
+      .map(({ m, totals, perCase, rank }) => [m.username, m.role, rank, totals.score, totals.stagesSolved, totals.casesCompleted, totals.firstBloods, ...perCase]);
+    return [header, ...rows].map((row) => row.map(csvField).join(",")).join("\r\n") + "\r\n";
+  }
+
+  /**
+   * The case Live opens on when the dashboard names none (#284): during a live event, the case most of its event
+   * runs are on (one key listing, no reads); else the class's case of the day; else its first case. Null when the
+   * class has no case at all.
+   */
+  async defaultLiveCase(record: ClassRecord): Promise<string | null> {
+    const cases = record.caseIds.length > 0 ? record.caseIds : this.publicCaseIds();
+    const now = this.now();
+    if (isEventLive(record.event, now)) {
+      const eventKey = eventKeyOf(record.event);
+      if (eventKey !== null) {
+        const counts = await this.repos.eventProgress.caseCounts(record.id, eventKey);
+        const best = [...counts].filter(([id]) => cases.includes(id)).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+        if (best !== undefined) return best[0];
+      }
+    }
+    const today = classTodayOf(record.schedule, now).caseId;
+    if (today !== null && cases.includes(today)) return today;
+    return cases[0] ?? null;
   }
 }

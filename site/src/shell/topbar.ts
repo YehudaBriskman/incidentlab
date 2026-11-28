@@ -7,6 +7,9 @@ import { TG } from "../i18n/strings-game";
 import { TS } from "../i18n/strings-shell";
 import { TL } from "../i18n/strings-landing";
 import { TC } from "../i18n/strings-classes";
+import { TCT } from "../i18n/strings-class-tools";
+import { classEventPhase } from "../lib/challenges";
+import type { ClassEvent } from "../../shared/contract";
 import { TSe, settingsSectionLabel } from "../i18n/strings-settings";
 import { isSettingsSection, settingsHref } from "../lib/settings-route";
 import { cachedClassName } from "../lib/class-api";
@@ -15,7 +18,7 @@ import { h, html, setChildren } from "../lib/dom";
 import { cachedEvent, formatCountdown, onEventChange, serverNow, startEventPolling } from "../lib/event";
 import { cachedAccount, isAdmin, loadAccount, onAccountChange } from "../lib/session";
 import { caseSummary, onCatalogChange } from "../content/load";
-import { eventDisplayPhase, eventLine, eventWhen } from "../views/leaderboard";
+import { asLiveEvent, eventDisplayPhase, eventLine, eventWhen } from "../views/leaderboard";
 import { ICONS } from "./icons";
 import { currentNavKey, openNavDrawer, routeParts } from "./nav";
 import { createAccountMenu } from "./accountMenu";
@@ -120,6 +123,29 @@ function createCrumbs(): HTMLElement {
 
 /* ---------- status chip: event clock or today's case ---------- */
 
+/** A class event the case page found on its case (#283): the chip shows it, labelled "Class", on that case's pages. */
+type ClassChip = { readonly caseId: string; readonly classId: string; readonly className: string; readonly event: ClassEvent };
+let classChip: ClassChip | null = null;
+let redrawChip: () => void = () => undefined;
+
+/**
+ * The case page names the class event on its case (or null for none). While a page of that case is on screen the
+ * top bar's chip is that event's clock instead of the site event's: one event clock per page (#283).
+ */
+export function setClassEventChip(chip: ClassChip | null): void {
+  classChip = chip;
+  redrawChip();
+}
+
+/** The class chip, when it applies to the route on screen and its event is live or about to start. */
+function activeClassChip(): ClassChip | null {
+  if (classChip === null) return null;
+  const [section, id] = routeParts();
+  if (section !== "case" || id !== classChip.caseId) return null;
+  const kind = classEventPhase(classChip.event, serverNow()).kind;
+  return kind === "live" || kind === "before" ? classChip : null;
+}
+
 function createStatusChip(): HTMLElement {
   const dot = h("span", { class: "status-dot", "aria-hidden": "true" });
   const label = h("span", { class: "status-label" });
@@ -131,22 +157,47 @@ function createStatusChip(): HTMLElement {
   const chip = h("a", { class: "status-chip", hidden: true }, dot, label, title, time, context);
   let rolling = false;
   const tick = (): void => {
+    const cls = activeClassChip();
+    if (cls !== null) {
+      // A class event on this case (#283): its clock, labelled "Class" and named, instead of the site event's.
+      const live = asLiveEvent(cls.event);
+      const phase = classEventPhase(cls.event, serverNow()).kind === "before" ? "before" : "live";
+      const when = eventWhen(live);
+      const name = cls.event.name.length > 0 ? cls.event.name : cls.className; // textContent only: admin-authored
+      chip.hidden = false;
+      chip.className = `status-chip is-event is-class is-${phase}`;
+      chip.href = `#/class/${encodeURIComponent(cls.classId)}`;
+      label.hidden = false;
+      label.textContent = TCT().chipClass;
+      title.hidden = false;
+      if (title.textContent !== name) title.textContent = name;
+      time.hidden = when === "";
+      time.textContent = when;
+      const full = TCT().chipClassFull(cls.className, cls.event.name, when);
+      chip.title = full;
+      chip.removeAttribute("aria-label");
+      context.textContent = ` (${full})`;
+      return;
+    }
     const event = cachedEvent();
     const eventText = eventWhen();
     if (event !== null && eventLine().length > 0) {
-      // The event clock wins: during an event night it is what everyone watches.
+      // The event clock wins: during an event night it is what everyone watches. Labelled, so it can't be taken
+      // for a class's event (#283).
       const phase = eventDisplayPhase();
       chip.hidden = false;
-      chip.className = `status-chip is-event is-${phase}`;
+      chip.className = `status-chip is-event is-site is-${phase}`;
       chip.removeAttribute("href");
-      label.textContent = "";
-      label.hidden = true;
+      label.hidden = false;
+      label.textContent = TCT().chipSite;
       if (title.textContent !== event.name) title.textContent = event.name; // textContent only: admin-authored
       title.hidden = event.name.length === 0;
+      time.hidden = eventText === "";
       time.textContent = eventText;
-      chip.title = [event.name, eventText].filter((p) => p.length > 0).join(" · ");
+      const full = TCT().chipSiteFull(event.name, eventText);
+      chip.title = full;
       chip.removeAttribute("aria-label");
-      context.textContent = "";
+      context.textContent = ` (${full})`;
       return;
     }
     const today = cachedToday();
@@ -178,6 +229,7 @@ function createStatusChip(): HTMLElement {
       }, 2000);
     }
   };
+  redrawChip = tick;
   onTodayChange(tick);
   onEventChange(tick);
   onAccountChange(tick);

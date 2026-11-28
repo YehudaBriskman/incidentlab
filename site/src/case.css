@@ -302,3 +302,7 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
   .ws-nav, .ws-dock, .need-help { display: none !important; }
   .ws-panes > [hidden] { display: block !important; }
 }
+
+/* #231: the classes that assigned this case, as one chip (their names in its tooltip and accessible name) */
+.cs-assigned { flex: none; }
+.cs-assigned-chip { font-size: var(--type-label-size); }

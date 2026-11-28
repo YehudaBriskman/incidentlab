@@ -200,6 +200,11 @@ export function openGuestUpgrade(): void {
   void import("../views/guest").then((m) => m.openUpgradeDialog());
 }
 
+/** Opens "Sign in and keep this progress" (#227), for a guest who already has an account. */
+export function openKeepProgress(): void {
+  void import("../views/guest").then((m) => m.openKeepProgressDialog());
+}
+
 /**
  * A guest who signs out can never get back in (#176), so every sign-out a guest can reach asks first (#206): the
  * account menu and "not you? switch" on a case. "Create an account first" opens the upgrade form instead.
@@ -222,7 +227,11 @@ export async function confirmGuestSignOut(): Promise<boolean> {
   return choice === "leave";
 }
 
-/** Shown on every page while the session is a guest; not dismissible, since the progress is at stake. */
+/**
+ * The guests' one quiet, persistent prompt (#227): on every page while the session is a guest, saying plainly that
+ * the progress lives only in this browser and idle guests are deleted. Not dismissible, since the progress is at
+ * stake; the louder asks come only at the right moments (a solved stage, the debrief: views/guestSave.ts).
+ */
 function createGuestBanner(): HTMLElement {
   const notice = banner({
     tone: "info",
@@ -230,6 +239,7 @@ function createGuestBanner(): HTMLElement {
     label: TGu().bannerLabel,
     className: "guest-banner",
     action: { label: () => TGu().createAccount, run: openGuestUpgrade },
+    secondaryAction: { label: () => TGu().signIn, run: openKeepProgress },
   });
   const draw = (): void => {
     if (!isGuest(cachedAccount())) {

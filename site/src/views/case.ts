@@ -20,7 +20,11 @@ import { confirm, popover, toast, tooltip } from "../lib/overlay";
 import { eventRunOpen, readRunChoice, runClassOf, runOffer, writeRunChoice, type RunChoice } from "../lib/case-run";
 import { TR } from "../i18n/strings-event-run";
 import { serverNow } from "../lib/event";
-import { caseClassEvent, eventStatus } from "../components/classEventStatus";
+import { caseClassContext, type CaseClassContext } from "../components/classEventStatus";
+import { setClassEventChip } from "../shell/topbar";
+import { TCT } from "../i18n/strings-class-tools";
+import { listText } from "../lib/bidi";
+import { guestSaveCard } from "./guestSave";
 import { contentText, nameNode } from "../lib/bidi";
 import { answerForm, clearAnswerDrafts } from "./answerForm";
 import { createWorkspace, type Workspace } from "./caseWorkspace";
@@ -168,7 +172,9 @@ function startCase(root: HTMLElement, c: Case): void {
   const elFill = h("span", { class: "progress-fill" });
   const eventSlot = h("span", { class: "cs-item cs-event", hidden: true });
   /** The class event on this case (live, or starting soon), looked up once per page load. */
-  let eventPick: Awaited<ReturnType<typeof caseClassEvent>> = null;
+  let eventPick: CaseClassContext["event"] = null;
+  /** The classes that assigned this case (#231): one chip in the status line. */
+  const assignedSlot = h("span", { class: "cs-item cs-assigned", hidden: true });
   let eventLooked = false;
 
   const tick = (): void => {
@@ -237,7 +243,7 @@ function startCase(root: HTMLElement, c: Case): void {
     popover(costsBtn, costsPanel, { align: "end", onOpen: () => costsPanel.focus() });
     setChildren(
       ws.status,
-      h("div", { class: "cs-line" }, titleEl(), stageItem(p), elScore, elTime, eventSlot, costsBtn, costsPanel),
+      h("div", { class: "cs-line" }, titleEl(), assignedSlot, stageItem(p), elScore, elTime, eventSlot, costsBtn, costsPanel),
       h("span", { class: "cs-progress", "aria-hidden": "true" }, elFill),
     );
   };
@@ -261,19 +267,20 @@ function startCase(root: HTMLElement, c: Case): void {
       return;
     }
     const open = picked !== null && eventRunOpen(picked.event, serverNow());
+    // The event's clock is the top bar's class chip (#283), the page's one event clock: the status line shows the
+    // class only while there is a run to choose, as the chip that opens the choice (F6).
+    if (!onEventRun && !open) {
+      eventSlot.hidden = true;
+      setChildren(eventSlot);
+      return;
+    }
     const label: Child[] = [
       h("span", { class: "visually-hidden" }, `${onEventRun ? TR().runSr : `${TW().classEventSr}:`} `),
       onEventRun ? h("span", { class: "chip pill-info cs-run-chip", "aria-hidden": "true" }, TR().runChip) : null,
       h("bdi", { class: "cs-class" }, className),
-      picked !== null ? eventStatus(picked.event) : null,
     ];
     eventSlot.classList.toggle("cs-run", onEventRun);
     eventSlot.hidden = false;
-    // The chip opens the choice whenever there is one to make: back to the own run, or the event run while it's open.
-    if (!onEventRun && !open) {
-      setChildren(eventSlot, label);
-      return;
-    }
     const chip = h("button", { type: "button", class: "btn btn-ghost btn-sm cs-event-chip" }, label);
     const titleId = `run-pop-h-${c.id}`;
     const panel = h(
@@ -325,9 +332,15 @@ function startCase(root: HTMLElement, c: Case): void {
   const lookupEvent = (): void => {
     if (eventLooked) return;
     eventLooked = true;
-    void caseClassEvent(c.id).then((picked) => {
+    void caseClassContext(c.id).then(({ event: picked, assignedBy }) => {
       if (disposed || !root.isConnected) return;
       eventPick = picked;
+      if (assignedBy.length > 0) {
+        const names = listText(assignedBy);
+        setChildren(assignedSlot, h("span", { class: "chip pill-info cs-assigned-chip", title: TCT().assignedBy(names) }, TCT().assigned, h("span", { class: "visually-hidden" }, ` (${TCT().assignedBy(names)})`)));
+        assignedSlot.hidden = false;
+      }
+      setClassEventChip(picked === null ? null : { caseId: c.id, classId: picked.classId, className: picked.className, event: picked.event });
       drawEvent();
       drawRunCard();
     });
@@ -680,6 +693,8 @@ function startCase(root: HTMLElement, c: Case): void {
           prose("prose", q.successNote),
           continueBtn,
         ),
+        // A guest is asked to save right after a solve, when the run has just shown its value (#227).
+        solved && justSolved?.index === index ? guestSaveCard("stage") : null,
         usedHints.length > 0
           ? h(
               "div",

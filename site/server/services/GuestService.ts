@@ -5,33 +5,79 @@
 // treat it like any player. It has no password (an empty hash never verifies) and its generated username
 // `guest-<id>` is never claimed in the `username:` index, so nobody can sign in as a guest.
 // Guests are on no leaderboard; idle guests are soft-deleted by the hygiene job (AccountHygieneService).
-import { GUEST_USERNAME_PREFIX, RESERVED_USERNAMES, usernameKey } from "../../shared/contract.ts";
-import type { AccountView } from "../../shared/contract.ts";
+//
+// A guest who already has an account signs in and keeps the progress (#227, `mergeInto`): per case the
+// further-along record wins (more stages finished, then the higher score), never one that would lower the score.
+// The guest is then soft-deleted like an admin delete (trash first), so a restore brings it back for 7 days.
+import { GUEST_USERNAME_PREFIX, QUESTION_ORDER, RESERVED_USERNAMES, usernameKey } from "../../shared/contract.ts";
+import type { AccountView, GuestMerge } from "../../shared/contract.ts";
 import { ACCOUNT_SCHEMA_VERSION, AppError } from "../domain/types.ts";
-import type { AccountRecord, SessionRecord } from "../domain/types.ts";
+import type { AccountRecord, ProgressRecord, SessionRecord } from "../domain/types.ts";
+import type { FirstBloodRepository } from "../repositories/config-repositories.ts";
 import type { Repositories } from "../repositories/repositories.ts";
 import { REGISTER_LIMIT, SESSION_TTL_SECONDS, issueRecoveryCode, toAccountView } from "./AuthService.ts";
-import type { AuthService, Session, SignInResult } from "./AuthService.ts";
+import type { AuthService, CredentialsInput, Session, SignInResult } from "./AuthService.ts";
 import { generateAccountId, generateSessionToken, hashPassword, isWellFormedSessionToken, sha256Hex } from "./crypto.ts";
 import type { RateLimitRule, RateLimiter } from "./RateLimiter.ts";
+import type { ScoreService } from "./ScoreService.ts";
+import type { TrashService } from "./TrashService.ts";
 
 /** One classroom NAT may start a guest per student; this only stops scripted floods. */
 export const GUEST_LIMIT: RateLimitRule = { bucket: "guest-ip", max: 30, windowMs: 60 * 60_000, message: "too many guest sessions from this address" };
 
 export type GuestStart = { readonly account: AccountView; readonly created: boolean; readonly session: Session | null };
 export type UpgradeInput = { readonly username: string; readonly password: string; readonly ip: string };
+/** Sign-in that keeps a guest's progress: `merged` is null when the session was no guest's (nothing moved). */
+export type MergeSignInResult = SignInResult & { readonly merged: GuestMerge | null };
+
+/** How far along a progress record is: stages finished (solved or revealed) and the points it holds. */
+export const recordStanding = (record: ProgressRecord): { finished: number; score: number } => {
+  let finished = 0;
+  let score = 0;
+  for (const q of QUESTION_ORDER) {
+    const stage = record.stages[q];
+    if (stage === undefined) continue;
+    if (stage.status === "solved" || stage.status === "revealed") finished += 1;
+    score += stage.points;
+  }
+  if (record.completedAt !== null) score += record.completionBonus;
+  return { finished, score };
+};
+
+/**
+ * Whether the guest's record of a case replaces the account's (#227): it must be further along (more stages
+ * finished, then a higher score) and never hold fewer points, so a merge can't lower a score. No record at all on
+ * the account's side: the guest's is taken.
+ */
+export const guestRecordWins = (guest: ProgressRecord, account: ProgressRecord | null): boolean => {
+  if (account === null) return true;
+  const g = recordStanding(guest);
+  const a = recordStanding(account);
+  if (g.score < a.score) return false;
+  return g.finished > a.finished || (g.finished === a.finished && g.score > a.score);
+};
 
 export class GuestService {
   private readonly repos: Repositories;
   private readonly auth: AuthService;
   private readonly limiter: RateLimiter;
   private readonly now: () => Date;
+  private readonly trash: TrashService;
+  private readonly scores: ScoreService;
+  private readonly firstBlood: FirstBloodRepository;
 
-  constructor(deps: { repos: Repositories; auth: AuthService; limiter: RateLimiter; now: () => Date }) {
+  constructor(deps: {
+    repos: Repositories; auth: AuthService; limiter: RateLimiter; now: () => Date;
+    /** the merge (#227) soft-deletes the guest, resyncs the account's score summary and moves first bloods */
+    trash: TrashService; scores: ScoreService; firstBlood: FirstBloodRepository;
+  }) {
     this.repos = deps.repos;
     this.auth = deps.auth;
     this.limiter = deps.limiter;
     this.now = deps.now;
+    this.trash = deps.trash;
+    this.scores = deps.scores;
+    this.firstBlood = deps.firstBlood;
   }
 
   /**
@@ -117,6 +163,71 @@ export class GuestService {
     await this.limiter.hit(REGISTER_LIMIT, input.ip);
     if (token !== null && isWellFormedSessionToken(token)) await this.repos.sessions.delete(sha256Hex(token));
     return { account: toAccountView(account), session: await this.issueSession(account), recoveryCode: recovery.code };
+  }
+
+  /**
+   * POST /api/auth/login with `mergeGuest` (#227). The credentials are checked first (a wrong password moves
+   * nothing); then, only when the cookie was a guest's session, the guest's progress moves to the account and the
+   * guest's session ends. Any other session (signed out, a user, the admin) signs in as usual: `merged` is null.
+   */
+  async signInKeepingProgress(token: string | null, input: CredentialsInput): Promise<MergeSignInResult> {
+    const current = await this.currentSession(token);
+    const guestId = current !== null && current.view.kind === "guest" ? current.view.id : null;
+    const result = await this.auth.login(input);
+    if (guestId === null || result.account.role === "admin" || result.account.kind === "guest") return { ...result, merged: null };
+    const merged = await this.mergeInto(guestId, result.account.id);
+    if (token !== null && isWellFormedSessionToken(token)) await this.repos.sessions.delete(sha256Hex(token));
+    return { ...result, merged };
+  }
+
+  /**
+   * Moves a guest's progress to a full account, then soft-deletes the guest (#227). Per case the guest's record
+   * replaces the account's only when `guestRecordWins`; a replaced record goes to the trash first. A first blood
+   * moves with the guest's record that earned it, only while the guest still holds it. The account's other cases
+   * are never touched. The guest goes to the trash with all its progress before anything is deleted, the same
+   * order as an admin delete, and the account's score summary is rebuilt for every case that changed (the global
+   * and class boards read from there and from progress).
+   */
+  async mergeInto(guestId: string, accountId: string): Promise<GuestMerge> {
+    if (guestId === accountId) throw new AppError(409, "an account can't merge into itself", { code: "not-guest" });
+    const guest = await this.repos.accounts.get(guestId);
+    if (!guest || guest.data.kind !== "guest") throw new AppError(409, "only a guest's progress can be merged", { code: "not-guest" });
+    const target = await this.repos.accounts.get(accountId);
+    if (!target || target.data.kind !== "user") throw new AppError(409, "the progress can only move to a full account", { code: "not-user" });
+
+    const records = await this.repos.progress.listForAccounts(new Set([guestId]));
+    const plan: Array<{ record: ProgressRecord; etag: string | null; displaced: ProgressRecord | null }> = [];
+    for (const record of records) {
+      const theirs = await this.repos.progress.get(record.caseId, accountId);
+      if (guestRecordWins(record, theirs?.data ?? null)) plan.push({ record, etag: theirs?.etag ?? null, displaced: theirs?.data ?? null });
+    }
+
+    // Trash first: if this write fails, nothing has moved or been deleted yet.
+    const eventRuns = await this.repos.eventProgress.listMatching({ accountId: guestId });
+    const memberships = await this.repos.classes.membershipsOf(guestId);
+    await this.trash.put({ kind: "account", label: `guest ${guest.data.username} merged into ${target.data.username}`, account: guest.data, progress: records, firstBlood: {}, memberships, eventRuns });
+    const displaced = plan.flatMap((p) => (p.displaced === null ? [] : [p.displaced]));
+    if (displaced.length > 0) {
+      await this.trash.put({ kind: "progress", label: `progress of ${target.data.username} replaced by a guest merge`, account: null, progress: displaced, firstBlood: {} });
+    }
+
+    const moved: string[] = [];
+    for (const { record, etag } of plan) {
+      // A conditional write: if the account played this case meanwhile, its newer record stays.
+      if (!(await this.repos.progress.saveIfMatch({ ...record, accountId }, etag))) continue;
+      moved.push(record.caseId);
+      for (const q of QUESTION_ORDER) {
+        if ((record.stages[q]?.breakdown?.firstBlood ?? 0) > 0) await this.firstBlood.transfer({ caseId: record.caseId, questionId: q, from: guestId, to: accountId });
+      }
+    }
+
+    await this.repos.eventProgress.deleteEntries(eventRuns);
+    await this.repos.progress.deleteMany({ accountId: guestId });
+    await this.repos.classes.removeAccount(guestId);
+    await this.scores.remove(guestId);
+    await this.repos.accounts.delete(guestId); // its sessions die with it (authenticate() rejects them)
+    for (const caseId of moved) await this.scores.syncCase(accountId, caseId);
+    return { cases: moved.length };
   }
 
   /** The live session behind the cookie, or null when there is none (missing, expired, revoked). */

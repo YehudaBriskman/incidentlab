@@ -180,16 +180,20 @@ test("debrief: a player's next step is the next case; the leaderboard comes seco
   expect(card?.width ?? 9999).toBeLessThanOrEqual(760);
 });
 
-test("debrief: a guest's next step is creating an account to keep the score", async ({ page }) => {
+test("debrief: a guest's first step is the save card", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("il.lang", "en"));
   expect((await page.request.post("/api/guest", { data: {} })).status()).toBe(201);
   expect((await page.request.get(`/api/cases/${CASE_ID}/progress`)).status()).toBe(200);
   expect((await page.request.post(`/api/cases/${CASE_ID}/setup-done`, { data: {} })).status()).toBe(200);
   await finishCase(page.request);
   await page.goto(`/#/case/${CASE_ID}?tab=debrief`);
-  const primary = page.locator(".debrief-next .btn-primary");
-  await expect(primary).toHaveText("Create an account to keep this score");
-  await primary.click();
+  // the save card (#227) is the first step, before the next steps; there is no "Next case" primary for a guest
+  const keep = page.getByRole("region", { name: "Keep this result" });
+  await expect(keep.getByRole("button", { name: "Create account" })).toBeVisible();
+  await expect(page.locator(".debrief-next .btn-primary")).toHaveCount(0);
+  const order = await page.locator(".debrief-card").evaluate((el) => [...el.children].map((c) => c.className));
+  expect(order.indexOf("guest-save")).toBeLessThan(order.findIndex((c) => c.includes("debrief-next")));
+  await keep.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 

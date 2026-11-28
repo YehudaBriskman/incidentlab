@@ -3,7 +3,9 @@
 // CDN-cached and read by whoever holds its capability URL.
 import {
   AdminProgressResponseSchema,
+  ApproveClassMembersResponseSchema,
   ClassBoardResponseSchema,
+  ClassInviteResponseSchema,
   ClassesResponseSchema,
   ClassJoinResponseSchema,
   ClassMemberResponseSchema,
@@ -13,6 +15,7 @@ import {
   ClassResetRequestsResponseSchema,
   type ClassResetRequest,
   type ClassBoardResponse,
+  type ClassInvite,
   type ClassDetail,
   type ClassMember,
   type ClassRole,
@@ -33,16 +36,46 @@ const remember = <C extends ClassSummary>(c: C): C => {
 };
 export const cachedClassName = (id: string): string | undefined => names.get(id);
 
+/**
+ * The last `GET /api/classes` answer, per account: with each class's glance (#231) it is all home, the catalog
+ * and the case page need, so they share it instead of calling once each. Joins, leaves and creates drop it.
+ */
+let mine: { readonly accountId: string; readonly at: number; readonly list: Promise<ClassSummary[]> } | null = null;
+
 export async function fetchMyClasses(): Promise<ClassSummary[]> {
   return (await request("GET", "/api/classes", ClassesResponseSchema)).classes.map(remember);
 }
 
+/** My classes, from a copy at most `maxAgeMs` old for this account (a failed call is never kept). */
+export function cachedMyClasses(accountId: string, maxAgeMs: number): Promise<ClassSummary[]> {
+  if (mine !== null && mine.accountId === accountId && Date.now() - mine.at < maxAgeMs) return mine.list;
+  const list = fetchMyClasses();
+  const entry = { accountId, at: Date.now(), list };
+  mine = entry;
+  list.catch(() => {
+    if (mine === entry) mine = null;
+  });
+  return list;
+}
+
+/** Drops the shared copy (my classes changed). */
+export const forgetMyClasses = (): void => {
+  mine = null;
+};
+
 export async function createClass(name: string): Promise<ClassDetail> {
+  forgetMyClasses();
   return remember((await request("POST", "/api/classes", ClassResponseSchema, { name })).class);
 }
 
 export async function joinClass(code: string): Promise<ClassSummary> {
+  forgetMyClasses();
   return remember((await request("POST", "/api/classes/join", ClassJoinResponseSchema, { code })).class);
+}
+
+/** What a join link names before sign-in (#226): the class name and its owner. Public; 404 for an unknown code. */
+export async function lookupClass(code: string): Promise<ClassInvite> {
+  return (await request("POST", "/api/classes/lookup", ClassInviteResponseSchema, { code })).invite;
 }
 
 export async function fetchClass(id: string): Promise<ClassDetail> {
@@ -70,6 +103,7 @@ export async function rotateBoardToken(id: string): Promise<ClassDetail> {
 }
 
 export async function leaveClass(id: string): Promise<void> {
+  forgetMyClasses();
   await requestNoContent(classPath(id, "/leave"), {});
 }
 
@@ -89,6 +123,19 @@ export async function setClassMemberRole(id: string, accountId: string, role: Cl
   return (await request("POST", classPath(id, `/members/${seg(accountId)}/role`), ClassMemberResponseSchema, { role })).member;
 }
 
+/** Approves every pending request, or only `accountIds` (#230): one call for the whole room. */
+export async function approveClassMembers(id: string, accountIds?: readonly string[]): Promise<{ approved: ClassMember[]; skipped: string[] }> {
+  return request("POST", classPath(id, "/members/approve"), ApproveClassMembersResponseSchema, accountIds === undefined ? {} : { accountIds: [...accountIds] });
+}
+
+/** Hands the class to an active co-admin (#232; owner only). */
+export async function transferClass(id: string, accountId: string): Promise<ClassDetail> {
+  return remember((await request("POST", classPath(id, "/transfer"), ClassResponseSchema, { accountId })).class);
+}
+
+/** The results CSV (#232): a plain same-origin link, so the browser downloads it with the session cookie. */
+export const classResultsHref = (id: string): string => classPath(id, "/results.csv");
+
 /** Open password reset requests of the class's active members (#254; class admins). */
 export async function fetchClassResetRequests(id: string): Promise<ClassResetRequest[]> {
   return (await request("GET", classPath(id, "/reset-requests"), ClassResetRequestsResponseSchema)).requests;
@@ -99,9 +146,12 @@ export async function vouchResetRequest(id: string, accountId: string): Promise<
   return (await request("POST", classPath(id, `/reset-requests/${seg(accountId)}/vouch`), ClassResetRequestResponseSchema, {})).request;
 }
 
-/** Live progress of the class's active members on one case (class admins; the admin Live tab's shape). */
-export async function fetchClassProgress(id: string, caseId: string): Promise<AdminProgressResult> {
-  return request("GET", classPath(id, `/progress?caseId=${seg(caseId)}`), AdminProgressResponseSchema);
+/**
+ * Live progress of the class's active members on one case (class admins; the admin Live tab's shape). With a null
+ * case the server picks the one to open on (#284: a live event's case first) and the answer's `caseId` names it.
+ */
+export async function fetchClassProgress(id: string, caseId: string | null): Promise<AdminProgressResult> {
+  return request("GET", classPath(id, caseId === null ? "/progress" : `/progress?caseId=${seg(caseId)}`), AdminProgressResponseSchema);
 }
 
 /** The class board (public, CDN-cached): overall when `caseId` is null, else for that case. */
@@ -111,6 +161,9 @@ export async function fetchClassBoard(boardToken: string, caseId: string | null)
 }
 
 /** The shareable join link for a code (#/join/<code>), on this site. */
+/** A normalized join code the way it is shared: two groups of five, `ABCDE-FGHJK` (other lengths as they are). */
+export const formatClassCode = (code: string): string => (code.length === 10 ? `${code.slice(0, 5)}-${code.slice(5)}` : code);
+
 export const joinLink = (code: string): string => `${location.origin}${location.pathname}#/join/${seg(code)}`;
 
 /** The class's "case of the day": the date in its time zone, then that day's case or the default. */

@@ -42,6 +42,8 @@ test("a player in a class: the class event on home, the class rank on My stats",
     data: {
       event: { name: "E2E incident night", startsAt: new Date(now - 10 * 60_000).toISOString(), endsAt: new Date(now + 2 * 3600_000).toISOString(), freezeAt: null, announcement: null },
       schedule: { timezone: today.timezone, defaultCaseId: CLASS_CASE, days: {} },
+      // the owner plays here, so the class ranks its admins (off by default since #232)
+      boardIncludesAdmins: true,
     },
   });
   expect(patched.status(), await patched.text()).toBe(200);
@@ -92,7 +94,7 @@ test("a player without classes sees the call to action on home and on My stats",
   await expect(ui.statsClasses(page).getByRole("link", { name: "Create or join a class" })).toHaveAttribute("href", "#/classes");
 });
 
-test("a guest sees the upgrade card on home and on My stats, and no class calls are made", async ({ page, request }) => {
+test("a guest gets one quiet prompt (the banner), no upgrade cards on home or My stats, and no class calls (#227)", async ({ page, request }) => {
   await scheduleToday(request, TODAY_CASE);
   await english(page);
   expect((await page.request.post("/api/guest", { data: {} })).status()).toBe(201);
@@ -101,14 +103,17 @@ test("a guest sees the upgrade card on home and on My stats, and no class calls 
     if (r.url().includes("/api/classes")) classCalls.push(r.url());
   });
   await page.goto("/#/home");
-  const card = ui.guestCard(page);
-  await expect(card).toContainText("join classes");
+  await expect(ui.streakCard(page)).toBeVisible();
+  await expect(ui.guestCard(page)).toHaveCount(0);
   await expect(ui.classesCard(page)).toHaveCount(0);
-  await card.getByRole("button", { name: "Create account" }).click();
+  const banner = page.getByRole("region", { name: /guest mode/i });
+  await expect(banner).toContainText("30 days");
+  await banner.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("dialog", { name: /create your account/i })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.goto("/#/me");
-  await expect(page.getByRole("region", { name: "Keep your progress" }).getByRole("button", { name: "Create account" })).toBeVisible();
+  await expect(ui.guestCard(page)).toHaveCount(0);
+  await expect(banner.getByRole("button", { name: "Create account" })).toBeVisible();
   await expect(ui.statsClasses(page)).toContainText("Guests can't join classes");
   expect(classCalls).toEqual([]);
 });
@@ -126,5 +131,6 @@ test("signed out: today's case says Play, and the landing offers guest play and 
   await intro.getByRole("button", { name: "Play now, no sign-up" }).click();
   await expect(page).toHaveURL(/#\/case\//);
   await page.goto("/#/home");
-  await expect(ui.guestCard(page)).toBeVisible();
+  await expect(page.getByRole("region", { name: /guest mode/i })).toBeVisible();
+  await expect(ui.streakCard(page)).toBeVisible();
 });

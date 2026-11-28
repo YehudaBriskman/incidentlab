@@ -113,6 +113,16 @@ plan allows 125,000 function calls a month.
   against the sign-up limit. 409 `username-taken`, `reserved` (also any `guest-` name) or `not-guest`.
   Guests are on no leaderboard. Idle guests are trashed after 30 days by the weekly hygiene job
   (`docs/DATA.md`). The upgrade response carries the account's one-time recovery code (`recoveryCode`), like a sign-up.
+- **Sign in and keep a guest's progress (#227):** `POST /api/auth/login {username, password, mergeGuest: true}`
+  from a guest's session checks the credentials first (a failed sign-in moves nothing), then moves the guest's
+  progress to the account and answers `merged: {cases}` (how many of the guest's cases were taken). Per case the
+  further-along record wins: more stages finished (solved or revealed), then the higher score, and the guest's
+  record is never taken when it holds fewer points, so a merge never lowers a score. A record of the account's
+  that is replaced goes to the trash first; the account's other cases are untouched. A first blood moves with the
+  guest record that earned it, only while the guest still holds it. The guest is then soft-deleted like an admin
+  delete (trash entry `guest guest-<id> merged into <name>`, restorable for 7 days), its sessions end, and the
+  account's score summary is resynced, so the global and class boards follow. Audited as `account.guest-merge`.
+  From any other session (signed out, a user, the admin) the flag is ignored: an ordinary sign-in, no `merged`.
 
 ## Paid content and scoring
 
@@ -137,7 +147,7 @@ it, and no public or CDN-cached response carries stage records. Constants: `SCOR
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
 | POST | `/api/auth/register` | none | `{username, password, inviteCode?, website?, elapsedMs?}` | 201 `{account, recoveryCode, class?}` + cookie (`class` when `inviteCode` was a class code) |
-| POST | `/api/auth/login` | none | `{username, password}` | `{account, recoveryCode?}` + cookie (`recoveryCode` only when this sign-in issued the account's first one) |
+| POST | `/api/auth/login` | none | `{username, password, mergeGuest?}` | `{account, recoveryCode?, merged?}` + cookie (`recoveryCode` only when this sign-in issued the account's first one; `merged: {cases}` only for `mergeGuest` from a guest session, #227) |
 | POST | `/api/auth/recover` | none | `{username, recoveryCode, newPassword}` | `{recoveryCode}` (the new code; no cookie) |
 | POST | `/api/auth/reset-request` | none | `{username, website?}` | 202 `{status: "received"}`, always the same (#254, see above) |
 | POST | `/api/auth/logout` | cookie | `{}` | 204, clears the cookie |
@@ -331,7 +341,7 @@ section, a search, filter or page, an action, or Refresh).
 
 ### Classes (#179)
 
-The class UI (#182) is `#/classes`, `#/join/<code>`, `#/class/<id>`, `#/class/<id>/manage` and `#/classboard/<token>` (`src/views/classes.ts`, `classPage.ts`, `classManage.ts`; client calls in `src/lib/class-api.ts`). Member pages poll only the class board (10 s, visible tabs); Manage polls live progress at most every 15 s while that section is on screen. **Gameplay never blocks on a class** (#180): a class's
+The class UI (#182) is `#/classes`, `#/join/<code>`, `#/class/<id>`, `#/class/<id>/manage` and `#/classboard/<token>` (`src/views/classes.ts`, `classPage.ts`, `classManage.ts`; client calls in `src/lib/class-api.ts`). Member pages poll only the class board (10 s, visible tabs); Manage polls live progress at most every 15 s while that section is on screen, and (#230) the member list every 20 s while Members is on screen and requests may arrive (one pending, approval mode, or no student yet), for at most 30 minutes without a change. **Gameplay never blocks on a class** (#180): a class's
 case list, event window and freeze decide what counts on that class's board, never whether anyone may play. Every
 class response is personalised (`no-store`), except the public class board (below). Contract: the "classes" section of `site/shared/contract.ts`. Implementation:
 `ClassController` → `ClassService` → `ClassRepository`.
@@ -375,7 +385,17 @@ class response is personalised (`no-store`), except the public class board (belo
   active member's progress on that case, the same view as the admin Live tab (`AdminProgress`: stage statuses,
   points, hints, wrong attempts; never the player's own answers or paid content). It reads only the members'
   `progress:<caseId>:<member>` records (at most `memberLimit`). Members who haven't opened the case are left out.
-  400 without `caseId`, 404 `unknown-case` for an unknown one.
+  404 `unknown-case` for an unknown one. Without `caseId` (#284) the server picks the case Live opens on: while
+  the class event is live, the assigned case with the most event runs (one key listing of the occurrence, no
+  reads); else the class's case of the day; else its first case (404 `no-case` when it has none). The response's
+  `caseId` says which.
+- **Admins on the board (#232):** the class's admins (the owner and co-admins) are left off its board by default,
+  so a teacher who plays a case neither ranks nor takes the class's first bloods. `boardIncludesAdmins: true`
+  (PATCH, class admins) puts them back. The results CSV lists them either way, without a rank when left off.
+- **The class glance (#231, #245):** `GET /api/classes` gives each class the caller is an active member of (and
+  that is active) a `glance: {event, caseIds, today: {date, caseId}}`, the class's day in its own time zone. Home,
+  the catalog and the case page read it instead of one `GET /api/classes/:id` per class. It costs no extra reads:
+  the listing already loads each class record.
 - **Event runs (#253).** During a live class event a member may play an assigned case in a separate record that
   counts on that class's board only, so a case finished before the event can still score that night. A play
   route names the run with `run: {classId}` (POST body) or `?run=<classId>` (GET); `EventRunService` accepts it only
@@ -407,20 +427,24 @@ class response is personalised (`no-store`), except the public class board (belo
 | Method | Path | Body | Who | Response |
 |---|---|---|---|---|
 | POST | `/api/classes` | `{name}` (1–60 chars) | approved user, site admin | 201 `{class: ClassDetail}`; the creator becomes the active owner admin (the site admin's classes are owned by `admin`, with no member row) |
-| GET | `/api/classes` | | any player | `{classes: ClassSummary[]}`, mine, from `memberof:` (sorted by name) |
+| GET | `/api/classes` | | any player | `{classes: ClassSummary[]}`, mine, from `memberof:` (sorted by name); active memberships of active classes carry `glance` (#231) |
 | POST | `/api/classes/join` | `{code}` | approved user | `{class: ClassSummary}` |
-| GET | `/api/classes/:id` | | member | `{class: ClassDetail}`: pending requests get `id, name, status, membership`; active members also `schedule, event, caseIds, boardToken`; admins also `admin: {ownerId, joinMode, joinCode, memberLimit, createdAt, updatedAt}` |
-| PATCH | `/api/classes/:id` | any of `{name, joinMode, schedule: {timezone, defaultCaseId, days}, event: {name, startsAt, endsAt, freezeAt, announcement}, caseIds}` (up to 64 KB) | class admin | `{class}`; case ids must be published (400 `unknown-case`), the time zone valid, the event window sane |
+| POST | `/api/classes/lookup` | `{code}` | anyone (no session) | `{invite: {name, ownerName}}` (#226): what the join link names before sign-in. Only the class name and the owner's username (null for the site's own class or a deleted owner), never members, codes or settings. `no-store`. 404 for an unknown or archived code; misses are limited to 60 per IP per hour in their own bucket (never the join limit, so a classroom that opened a stale link can still join), and every lookup counts toward 300 per IP per hour (429 `rate-limited`) |
+| GET | `/api/classes/:id` | | member | `{class: ClassDetail}`: pending requests get `id, name, status, membership`; active members also `schedule, event, caseIds, boardToken`; admins also `admin: {ownerId, joinMode, joinCode, memberLimit, createdAt, updatedAt, boardIncludesAdmins}` |
+| PATCH | `/api/classes/:id` | any of `{name, joinMode, schedule: {timezone, defaultCaseId, days}, event: {name, startsAt, endsAt, freezeAt, announcement}, caseIds, boardIncludesAdmins}` (up to 64 KB) | class admin | `{class}`; case ids must be published (400 `unknown-case`), the time zone valid, the event window sane |
 | POST | `/api/classes/:id/archive` | `{}` | owner | `{class}` |
 | POST | `/api/classes/:id/restore` | `{}` | owner | `{class}` (409 `class-limit` if the owner is at the limit; the site admin may go past it) |
 | POST | `/api/classes/:id/join-code/rotate` | `{}` | class admin | `{class}`; the old code stops working at once |
 | POST | `/api/classes/:id/board-token/rotate` | `{}` | class admin | `{class}`; old board links stop working |
 | GET | `/api/classes/:id/members` | | class admin | `{members: [{accountId, username, role, status, isOwner, joinedAt, decidedAt}]}` |
-| GET | `/api/classes/:id/progress?caseId=` | | class admin | `{generatedAt, caseId, players: AdminProgress[]}` (active members only) |
+| GET | `/api/classes/:id/progress?caseId=` | | class admin | `{generatedAt, caseId, players: AdminProgress[]}` (active members only; without `caseId` the server picks, #284) |
 | GET | `/api/classes/:id/reset-requests` | | class admin | `{requests: [{accountId, username, createdAt, expiresAt, vouchedByMe}]}` (#254): open requests of the class's active members. No password or credential in it |
 | POST | `/api/classes/:id/reset-requests/:accountId/vouch` | `{}` | active class admin (not the site owner) | `{request}`; idempotent; 404 unless the player is an active member with an open request |
 | GET | `/api/classboard/:boardToken?caseId=` | | anyone with the token | `ClassBoardResponse` (public, CDN-cached; 404 when unknown, rotated or archived) |
 | POST | `/api/classes/:id/members/:accountId/approve` | `{}` | class admin | `{member}` (idempotent) |
+| POST | `/api/classes/:id/members/approve` | `{accountIds?}` (at most 1000) | class admin | `{approved: ClassMember[], skipped: string[]}` (#230): every pending request, or only the listed ones, in one call. Ids that aren't pending are skipped. The board's CDN copy is purged once |
+| POST | `/api/classes/:id/transfer` | `{accountId}` | owner | `{class}` (#232): the class goes to an active co-admin (409 `not-co-admin` otherwise, `already-owner` for the owner), who needs room under their own class limit (409 `class-limit`). The old owner stays an admin and may then leave. Audited as `class.transfer` |
+| GET | `/api/classes/:id/results.csv` | | class admin | `text/csv` (#232, no-store): one row per active member, `username, role, rank, total_score, stages_solved, cases_completed, first_bloods, score_<caseId>…`, by the board's rules over the class's cases (assigned, else every public case). Same reads as the board |
 | POST | `/api/classes/:id/members/:accountId/remove` | `{}` | see the matrix | 204 (a removed account can join again with the code: rotate it to stop that) |
 | POST | `/api/classes/:id/members/:accountId/role` | `{role: "member"\|"admin"}` | owner | `{member}`; active members only (409 `pending-member`) |
 | POST | `/api/classes/:id/leave` | `{}` | member | 204; the owner can't leave (409 `owner-locked`): they archive instead |
@@ -435,7 +459,7 @@ for viewing and leaving.
 |---|---|---|---|---|---|---|
 | View the class | full | full | member view | name only | full | 404 |
 | Edit settings, list members, approve requests, rotate the code or the board token | yes | yes | 403 | 403 | yes | 404 |
-| Archive, restore | yes | 403 | 403 | 403 | yes | 404 |
+| Archive, restore, transfer ownership | yes | 403 | 403 | 403 | yes | 404 |
 | Remove a member or a pending request | yes | yes | 403 | 403 | yes | 404 |
 | Remove a co-admin | yes | 403 | 403 | 403 | yes | 404 |
 | Promote or demote | yes | 403 | 403 | 403 | yes | 404 |

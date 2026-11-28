@@ -153,13 +153,17 @@ test.describe("1280x800", () => {
     await expect(page.getByRole("dialog", { name: "Costs so far" })).toContainText(/1 of \d+ hints/);
   });
 
-  test("the status line shows the player's class event for this case as a chip", async ({ page }) => {
+  test("the top bar shows the player's class event for this case, the status line no second clock (#283)", async ({ page }) => {
     await onStageOne(page, { before: () => liveClassEvent(page, "E2E bench class", "Bench night") });
-    const event = ui.status(page).locator(".cs-event");
-    await expect(event).toBeVisible();
-    await expect(event).toContainText("E2E bench class");
-    await expect(event).toContainText("Bench night");
-    await expect(event).toContainText(/ends in \d/);
+    const chip = page.locator(".topbar .status-chip.is-class");
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText("Class");
+    await expect(chip).toContainText("Bench night");
+    await expect(chip).toContainText(/ends in \d/);
+    await expect(chip).toHaveAccessibleName(/E2E bench class/);
+    await expect(ui.status(page).locator(".home-class-event")).toHaveCount(0);
+    // the status line keeps only the run choice, as a chip that opens it (F6, #281)
+    await expect(ui.status(page).locator(".cs-event-chip")).toContainText("E2E bench class");
   });
 });
 
@@ -180,10 +184,12 @@ test.describe("phones (#275, #281)", () => {
     test.describe(`${width}px`, () => {
       test.use({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
 
-      test("two rows, then four segments with Hints; a live class event keeps the stage, the costs and the event", async ({ page }) => {
+      test("two rows, then four segments with Hints; the top bar names the event and nothing is cut off", async ({ page }) => {
         await onStageOne(page, { before: () => liveClassEvent(page, "E2E phone class", "Phone night") });
         const status = ui.status(page);
-        await expect(status.locator(".cs-event")).toContainText("Phone night");
+        // #283: the class event's clock is the top bar's chip, which keeps the event's name on phones
+        await expect(page.locator(".topbar .status-chip.is-class .status-title")).toHaveText("Phone night");
+        await expect(page.locator(".topbar .status-chip.is-class .status-title")).toBeVisible();
         const layout = await status.locator(".cs-line").evaluate((line) => ({
           clipped: [...line.querySelectorAll<HTMLElement>(".cs-item")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
           overflow: line.scrollWidth - line.clientWidth,

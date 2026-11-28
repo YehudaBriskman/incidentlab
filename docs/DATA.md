@@ -296,7 +296,7 @@ prefixes are new (additive) and every field has a default, so a record from the 
 
 | Key | Holds | Notes |
 |---|---|---|
-| `class:<classId>` | `ClassRecord`: `schemaVersion, id, name, ownerId, createdAt, updatedAt, status (active\|archived), joinMode (code\|approval), memberLimit (60), boardToken, joinCode, schedule {timezone, defaultCaseId, days}, event {name, startsAt, endsAt, freezeAt, announcement}, caseIds ([] = any public case)` | Edits are read, change, `setIfMatch` (retried 3 times). `ownerId` is an account id, or `admin` for classes the site owner made (Class 1). `joinCode` is kept in plain text because class admins are shown it; it is a shareable invite, not a secret like a password. `boardToken` is `<classId>.<random>`, so the board (#181) needs no token index. |
+| `class:<classId>` | `ClassRecord`: `schemaVersion, id, name, ownerId, createdAt, updatedAt, status (active\|archived), joinMode (code\|approval), memberLimit (60), boardToken, joinCode, schedule {timezone, defaultCaseId, days}, event {name, startsAt, endsAt, freezeAt, announcement}, caseIds ([] = any public case), boardIncludesAdmins (false, #232)` | Edits are read, change, `setIfMatch` (retried 3 times). `ownerId` is an account id, or `admin` for classes the site owner made (Class 1). `joinCode` is kept in plain text because class admins are shown it; it is a shareable invite, not a secret like a password. `boardToken` is `<classId>.<random>`, so the board (#181) needs no token index. |
 | `classcode:<sha256(normalized code)>` | `{classId}` | The join-code index, claimed with `onlyIfNew` (a collision picks another code). Rotating writes the new entry, then the class, then deletes the old entry. A join checks that the class's current code hashes to the key, so a stale entry left by a crash opens nothing (and is deleted). |
 | `classmember:<classId>:<accountId>` | `{role (member\|admin), status (pending\|active), isOwner, joinedAt, decidedAt}` | **Authoritative.** Permission checks read it; the member cap counts its keys (one listing, at most `memberLimit` keys). Removing a member deletes it. |
 | `memberof:<accountId>:<classId>` | `{role, status, isOwner}` | The reverse index: "my classes" and the owned-class count list this prefix, with no scan. |
@@ -322,6 +322,11 @@ gap repairs itself:
 record: the class, its members and its code index. It only stops joins and edits. There is no hard delete and
 no 7-day expiry, so a restore (owner or site admin) can't conflict with newer data, and a trash bundle never has
 to carry up to 60 memberships. Archived classes don't count toward the owner's limit; restoring one does.
+
+**Guest merges** (#227, sign in with `mergeGuest`) are additive too: no new prefix or field. The guest's
+`progress:` records are copied to the account's keys only where they win (`GuestService.guestRecordWins`), with
+conditional writes; any account record they replace goes to its own `trash:` entry (kind `progress`) first. The
+guest itself then takes the account-delete path below (trash entry `guest guest-<id> merged into <name>`).
 
 **Account deletes** (admin delete and the hygiene job's idle-guest delete, which share the path) read the
 account's memberships first, store them in the `trash:` bundle (`memberships`, default `[]`), then remove both

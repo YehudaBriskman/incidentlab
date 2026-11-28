@@ -5,7 +5,7 @@ import { QUESTION_ORDER, type ProgressView } from "../../shared/contract";
 import type { Case } from "../../shared/case";
 import { ApiError, getDebrief } from "../lib/api";
 import { cachedAccount, isGuest } from "../lib/session";
-import { openGuestUpgrade } from "../shell/frame";
+import { guestSaveCard } from "./guestSave";
 import { copyButton, h, html, setChildren } from "../lib/dom";
 import { HEBREW, bidiProse, contentText } from "../lib/bidi";
 import { md } from "../lib/markdown";
@@ -52,8 +52,9 @@ export function createDebrief(ctx: CaseCtx): Debrief {
     // Not a dead end: the next case (or keeping the score, for a guest) first; the leaderboard second.
     const guest = isGuest(cachedAccount());
     const next = nextCaseId(c);
+    // A guest's first step is the save card (#227): create an account, or bring the run into an existing one.
     const primary = guest
-      ? h("button", { type: "button", class: "btn btn-primary", onclick: openGuestUpgrade }, TW().debriefKeepScore)
+      ? null
       : next !== null
         ? h("a", { class: "btn btn-primary", href: `#/case/${encodeURIComponent(next)}` }, TW().debriefNextCase)
         : h("a", { class: "btn btn-primary", href: "#/cases" }, T().backToCases);
@@ -79,8 +80,10 @@ export function createDebrief(ctx: CaseCtx): Debrief {
         h("a", { class: "btn", href: "#/leaderboard" }, TG().homeLeaderboard),
         guest || next === null ? h("a", { class: "btn btn-ghost", href: "#/cases" }, T().backToCases) : null,
       ),
-      guest ? h("p", { class: "muted small" }, TW().debriefKeepScoreNote) : null,
     );
+    // the save card comes before the next steps, so it is the guest's first action
+    const save = guestSaveCard("debrief");
+    if (save !== null) debriefCard.lastElementChild?.before(save);
   };
   return {
     draw,

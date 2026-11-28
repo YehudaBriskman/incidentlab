@@ -60,6 +60,17 @@ export class FirstBloodRepository {
     if (await this.kv.setIfMatch(key, { accountId: input.accountId, at: input.at }, null)) return true;
     return parse(FirstBloodSchema, (await this.kv.get(key))?.data)?.accountId === input.accountId;
   }
+  /**
+   * Hands a stage's first blood from one account to another (a guest merge, #227), only while `from` still holds
+   * it: a conditional write on the key's etag, so a concurrent change is never overwritten. True when moved.
+   */
+  async transfer(input: { caseId: string; questionId: QuestionId; from: string; to: string }): Promise<boolean> {
+    const key = `firstblood:${input.caseId}:${input.questionId}`;
+    const found = await this.kv.get(key);
+    const held = parse(FirstBloodSchema, found?.data);
+    if (!found || held === null || held.accountId !== input.from) return false;
+    return this.kv.setIfMatch(key, { accountId: input.to, at: held.at }, found.etag);
+  }
   async clear(caseId?: string): Promise<void> {
     const keys = await this.kv.listKeys(caseId === undefined ? "firstblood:" : `firstblood:${caseId}:`);
     await mapWithConcurrency(keys, (key) => this.kv.delete(key));
