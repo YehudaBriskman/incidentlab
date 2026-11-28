@@ -151,12 +151,14 @@ test("hide from boards: off the global board, every per-case board, class boards
   const { harness, seed, anonymous, purges } = setup();
   const ada = await seed("Ada");
   const bob = await seed("Bob");
+  const cat = await seed("Cat"); // a plain member: class admins (Ada) are off the class board by default
   for (const p of [ada, bob]) await expectStatus(p.call("/me/board", { method: "PUT", body: { show: true } }), 200);
   const klass = ClassResponseSchema.parse(await (await ada.call("/classes", { body: { name: "Night shift" } })).json()).class;
   const code = klass.admin?.joinCode ?? "";
   const token = klass.boardToken ?? "";
   await expectStatus(bob.call("/classes/join", { body: { code } }), 200);
-  for (const p of [ada, bob]) await solveQ1(p);
+  await expectStatus(cat.call("/classes/join", { body: { code } }), 200);
+  for (const p of [ada, bob, cat]) await solveQ1(p);
 
   assert.deepEqual((await boardNames(anonymous("/leaderboard"))).sort(), ["Ada", "Bob"]);
   purges.length = 0;
@@ -168,7 +170,7 @@ test("hide from boards: off the global board, every per-case board, class boards
   assert.deepEqual(await boardNames(anonymous("/leaderboard")), ["Ada"]);
   assert.deepEqual(await boardNames(anonymous("/leaderboard?caseId=alpha")), ["Ada"]);
   const classBoard = ClassBoardResponseSchema.parse(await (await anonymous(`/classboard/${token}`)).json());
-  assert.deepEqual(classBoard.entries.map((e) => e.username), ["Ada"]);
+  assert.deepEqual(classBoard.entries.map((e) => e.username), ["Cat"]);
   const stats = UserStatsResponseSchema.parse(await (await bob.call("/me/stats")).json()).stats;
   assert.equal(stats.rank, null);
   // Not a ban: Bob still plays.
@@ -179,7 +181,11 @@ test("hide from boards: off the global board, every per-case board, class boards
   // Shown again: back on every board.
   await expectStatus(harness.admin(`/admin/accounts/${bob.id}/board-visibility`, { method: "PUT", body: { hidden: false } }), 200);
   assert.deepEqual((await boardNames(anonymous("/leaderboard"))).sort(), ["Ada", "Bob"]);
-  assert.equal(ClassBoardResponseSchema.parse(await (await anonymous(`/classboard/${token}`)).json()).entries.length, 2);
+  assert.deepEqual(ClassBoardResponseSchema.parse(await (await anonymous(`/classboard/${token}`)).json()).entries.map((e) => e.username).sort(), ["Bob", "Cat"]);
+  // The class admins' results export still lists a hidden member (moderation is about boards, not grades).
+  await expectStatus(harness.admin(`/admin/accounts/${bob.id}/board-visibility`, { method: "PUT", body: { hidden: true } }), 200);
+  const csv = await (await ada.call(`/classes/${klass.id}/results.csv`)).text();
+  assert.ok(csv.includes("Bob"), csv);
   const actions = (await audit(harness)).map((e) => e.action);
   assert.ok(actions.includes("account.board-hide") && actions.includes("account.board-show"));
   await expectStatus(harness.admin(`/admin/accounts/${bob.id}/board-visibility`, { method: "PUT", body: { hidden: "yes" } }), 400);
