@@ -16,6 +16,7 @@ import { AppError } from "../domain/types.ts";
 import { passwordChangeRequired } from "../services/AuthService.ts";
 import type { AuthService } from "../services/AuthService.ts";
 import type { AuditService } from "../services/AuditService.ts";
+import type { GuestService } from "../services/GuestService.ts";
 import type { PasswordResetService } from "../services/PasswordResetService.ts";
 import type { CaseAccessService, CaseViewer } from "../services/CaseAccessService.ts";
 import type { EventService } from "../services/EventService.ts";
@@ -73,6 +74,7 @@ export class AuthController {
   private readonly access: CaseAccessService | null;
   private readonly resets: PasswordResetService | null;
   private readonly audit: AuditService | null;
+  private readonly guests: GuestService | null;
 
   constructor(deps: {
     auth: AuthService;
@@ -84,7 +86,10 @@ export class AuthController {
     /** the teacher-vouched reset (#254); without it POST /api/auth/reset-request is a 404 */
     resets?: PasswordResetService;
     audit?: AuditService;
+    /** sign-in that keeps a guest's progress (#227); without it `mergeGuest` is ignored */
+    guests?: GuestService;
   }) {
+    this.guests = deps.guests ?? null;
     this.access = deps.access ?? null;
     this.resets = deps.resets ?? null;
     this.audit = deps.audit ?? null;
@@ -103,8 +108,14 @@ export class AuthController {
   }
 
   async login(req: Request, ip: string): Promise<Response> {
-    const body = await parseBody(req, LoginRequestSchema);
-    const { account, session, recoveryCode } = await this.auth.login({ ...body, ip });
+    const { mergeGuest, ...credentials } = await parseBody(req, LoginRequestSchema);
+    if (mergeGuest === true && this.guests !== null) {
+      const { account, session, recoveryCode, merged } = await this.guests.signInKeepingProgress(sessionToken(req), { ...credentials, ip });
+      if (merged !== null) await this.audit?.record({ action: "account.guest-merge", target: account.id, detail: `${merged.cases} cases`, via: "session", actor: account.id });
+      const body = { account, ...(recoveryCode === null ? {} : { recoveryCode }), ...(merged === null ? {} : { merged }) };
+      return withCookie(json(200, body), sessionCookie(req, session));
+    }
+    const { account, session, recoveryCode } = await this.auth.login({ ...credentials, ip });
     return withCookie(json(200, { account, ...(recoveryCode === null ? {} : { recoveryCode }) }), sessionCookie(req, session));
   }
 

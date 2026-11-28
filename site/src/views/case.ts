@@ -8,6 +8,7 @@ import { followProgress, type ProgressFollower } from "../lib/progress-bus";
 import { cachedAccount, isGuest, signOut } from "../lib/session";
 import { TGu } from "../i18n/strings-guest";
 import { confirmGuestSignOut } from "../shell/frame";
+import { guestSaveCard } from "./guestSave";
 import { TG } from "../i18n/strings-game";
 import { withApprovedAccount } from "./auth";
 import { renderInstructorPreview } from "./present";
@@ -764,6 +765,8 @@ function renderQuestionStage(
         prose("prose", q.successNote),
         currentStage(player) !== id ? continueBtn() : null,
       ),
+      // A guest is asked to save right after a solve, when the run has just shown its value (#227).
+      solved && justSolved ? guestSaveCard("stage") : null,
       usedHints.length > 0
         ? h(
             "div",
@@ -1065,6 +1068,7 @@ function renderDebrief(c: Case, player: ProgressView): HTMLElement {
       shareLine(c, player),
       copyButton(() => shareText(c, player), T().copyResult),
     ),
+    guestSaveCard("debrief"),
     // Not a dead end: the leaderboard and the case list are one tap away.
     h(
       "div",

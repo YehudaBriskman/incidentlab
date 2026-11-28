@@ -323,6 +323,11 @@ record: the class, its members and its code index. It only stops joins and edits
 no 7-day expiry, so a restore (owner or site admin) can't conflict with newer data, and a trash bundle never has
 to carry up to 60 memberships. Archived classes don't count toward the owner's limit; restoring one does.
 
+**Guest merges** (#227, sign in with `mergeGuest`) are additive too: no new prefix or field. The guest's
+`progress:` records are copied to the account's keys only where they win (`GuestService.guestRecordWins`), with
+conditional writes; any account record they replace goes to its own `trash:` entry (kind `progress`) first. The
+guest itself then takes the account-delete path below (trash entry `guest guest-<id> merged into <name>`).
+
 **Account deletes** (admin delete and the hygiene job's idle-guest delete, which share the path) read the
 account's memberships first, store them in the `trash:` bundle (`memberships`, default `[]`), then remove both
 index rows of each. A restore puts them back in both indexes for classes that still exist, keeping any row that

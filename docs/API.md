@@ -113,6 +113,16 @@ plan allows 125,000 function calls a month.
   against the sign-up limit. 409 `username-taken`, `reserved` (also any `guest-` name) or `not-guest`.
   Guests are on no leaderboard. Idle guests are trashed after 30 days by the weekly hygiene job
   (`docs/DATA.md`). The upgrade response carries the account's one-time recovery code (`recoveryCode`), like a sign-up.
+- **Sign in and keep a guest's progress (#227):** `POST /api/auth/login {username, password, mergeGuest: true}`
+  from a guest's session checks the credentials first (a failed sign-in moves nothing), then moves the guest's
+  progress to the account and answers `merged: {cases}` (how many of the guest's cases were taken). Per case the
+  further-along record wins: more stages finished (solved or revealed), then the higher score, and the guest's
+  record is never taken when it holds fewer points, so a merge never lowers a score. A record of the account's
+  that is replaced goes to the trash first; the account's other cases are untouched. A first blood moves with the
+  guest record that earned it, only while the guest still holds it. The guest is then soft-deleted like an admin
+  delete (trash entry `guest guest-<id> merged into <name>`, restorable for 7 days), its sessions end, and the
+  account's score summary is resynced, so the global and class boards follow. Audited as `account.guest-merge`.
+  From any other session (signed out, a user, the admin) the flag is ignored: an ordinary sign-in, no `merged`.
 
 ## Paid content and scoring
 
@@ -137,7 +147,7 @@ it, and no public or CDN-cached response carries stage records. Constants: `SCOR
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
 | POST | `/api/auth/register` | none | `{username, password, inviteCode?, website?, elapsedMs?}` | 201 `{account, recoveryCode, class?}` + cookie (`class` when `inviteCode` was a class code) |
-| POST | `/api/auth/login` | none | `{username, password}` | `{account, recoveryCode?}` + cookie (`recoveryCode` only when this sign-in issued the account's first one) |
+| POST | `/api/auth/login` | none | `{username, password, mergeGuest?}` | `{account, recoveryCode?, merged?}` + cookie (`recoveryCode` only when this sign-in issued the account's first one; `merged: {cases}` only for `mergeGuest` from a guest session, #227) |
 | POST | `/api/auth/recover` | none | `{username, recoveryCode, newPassword}` | `{recoveryCode}` (the new code; no cookie) |
 | POST | `/api/auth/reset-request` | none | `{username, website?}` | 202 `{status: "received"}`, always the same (#254, see above) |
 | POST | `/api/auth/logout` | cookie | `{}` | 204, clears the cookie |
@@ -419,6 +429,7 @@ class response is personalised (`no-store`), except the public class board (belo
 | POST | `/api/classes` | `{name}` (1–60 chars) | approved user, site admin | 201 `{class: ClassDetail}`; the creator becomes the active owner admin (the site admin's classes are owned by `admin`, with no member row) |
 | GET | `/api/classes` | | any player | `{classes: ClassSummary[]}`, mine, from `memberof:` (sorted by name); active memberships of active classes carry `glance` (#231) |
 | POST | `/api/classes/join` | `{code}` | approved user | `{class: ClassSummary}` |
+| POST | `/api/classes/lookup` | `{code}` | anyone (no session) | `{invite: {name, ownerName}}` (#226): what the join link names before sign-in. Only the class name and the owner's username (null for the site's own class or a deleted owner), never members, codes or settings. `no-store`. 404 for an unknown or archived code; misses are limited to 60 per IP per hour in their own bucket (never the join limit, so a classroom that opened a stale link can still join), and every lookup counts toward 300 per IP per hour (429 `rate-limited`) |
 | GET | `/api/classes/:id` | | member | `{class: ClassDetail}`: pending requests get `id, name, status, membership`; active members also `schedule, event, caseIds, boardToken`; admins also `admin: {ownerId, joinMode, joinCode, memberLimit, createdAt, updatedAt, boardIncludesAdmins}` |
 | PATCH | `/api/classes/:id` | any of `{name, joinMode, schedule: {timezone, defaultCaseId, days}, event: {name, startsAt, endsAt, freezeAt, announcement}, caseIds, boardIncludesAdmins}` (up to 64 KB) | class admin | `{class}`; case ids must be published (400 `unknown-case`), the time zone valid, the event window sane |
 | POST | `/api/classes/:id/archive` | `{}` | owner | `{class}` |

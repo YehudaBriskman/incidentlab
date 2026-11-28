@@ -1,8 +1,8 @@
 // Home's challenge row (#183): "Your classes" (each class's current or next event, its case of the day and its
-// announcement, linking to #/class/<id>), or a "Create or join a class" call to action, or for a guest the upgrade
-// card; beside it "Your streak" with the closest locked achievement. Cost: one GET /api/classes, whose glance
-// (#231) carries each class's event, cases and case of the day, shared for a minute with the catalog and the case
-// page. Nothing polls: the countdowns redraw on one shared 1 s tick.
+// announcement, linking to #/class/<id>), or a "Create or join a class" call to action (nothing for a guest: the
+// guest banner asks, #227); beside it "Your streak" with the closest locked achievement. Cost: one GET /api/classes,
+// whose glance (#231) carries each class's event, cases and case of the day, shared for a minute with the catalog
+// and the case page. Nothing polls: the countdowns redraw on one shared 1 s tick.
 import { ACHIEVEMENT_IDS, type ClassGlance, type ClassSummary, type TodayResponse, type UserStats } from "../../shared/contract";
 import { caseSummary } from "../content/load";
 import { cachedMyClasses } from "../lib/class-api";
@@ -15,7 +15,6 @@ import { getLang } from "../i18n/i18n";
 import { TC } from "../i18n/strings-challenges";
 import { achievementCountText } from "../i18n/strings-stats";
 import { achievementInfo } from "../i18n/strings-game";
-import { TGu } from "../i18n/strings-guest";
 import { TH } from "../i18n/strings-home";
 import { TO } from "../i18n/strings-onboard";
 
@@ -137,24 +136,6 @@ export function classesCard(state: ClassesState, retry: () => void): HTMLElement
     { class: "home-card home-chal-card home-classes", "aria-labelledby": "home-classes-h", "aria-busy": state.kind === "loading" ? "true" : null },
     cardHead("home-classes-h", TC().classesTitle, h("a", { class: "home-card-link", href: "#/classes" }, TC().allClasses)),
     h("div", { class: "home-card-body" }, body),
-  );
-}
-
-/* ================= guest ================= */
-
-/** A guest's quiet upgrade card: the same upgrade dialog as the guest banner (views/guest.ts). */
-export function guestCard(): HTMLElement {
-  return h(
-    "section",
-    { class: "home-card home-chal-card home-guest", "aria-labelledby": "home-guest-h" },
-    cardHead("home-guest-h", TC().guestTitle),
-    h(
-      "div",
-      { class: "home-card-body home-cta-body" },
-      h("p", { class: "home-cta-text" }, TC().guestBody),
-      points([TC().guestPoint1, TC().guestPoint2, TC().guestPoint3]),
-      h("button", { type: "button", class: "btn btn-sm", onclick: () => void import("./guest").then((m) => m.openUpgradeDialog()) }, TGu().createAccount),
-    ),
   );
 }
 

@@ -11,20 +11,11 @@
 .stats-classes-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related); color: var(--danger-fg); }
 .stats-classes-error p { margin: 0; }
 
-.stats-upgrade {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-related) var(--gap-stack);
-  margin-block-start: var(--gap-stack); padding: var(--space-3) var(--pad-card);
-  background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--surface-lift);
-}
-.stats-upgrade-text { flex: 1 1 24rem; min-inline-size: 0; }
-.stats-upgrade-title { margin: 0; font-size: var(--type-body-size); line-height: var(--type-body-lh); font-weight: 600; }
-.stats-upgrade-text p { margin: 0; }
-
 .stats-classes { margin-block-end: var(--gap-section); }
 .stats-settings-link { margin-block: var(--gap-section) 0; }
 .stats-settings-link a { display: inline-flex; align-items: center; min-block-size: var(--target-min); }
 @media (forced-colors: active) {
-  .stats-card, .stats-upgrade { border: 1px solid CanvasText; }
+  .stats-card { border: 1px solid CanvasText; }
 }
 
 /* My stats groups (#240): summary, progress per case, achievements, history; or the zero state's one card */

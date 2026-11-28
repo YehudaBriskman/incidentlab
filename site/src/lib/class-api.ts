@@ -5,6 +5,7 @@ import {
   AdminProgressResponseSchema,
   ApproveClassMembersResponseSchema,
   ClassBoardResponseSchema,
+  ClassInviteResponseSchema,
   ClassesResponseSchema,
   ClassJoinResponseSchema,
   ClassMemberResponseSchema,
@@ -14,6 +15,7 @@ import {
   ClassResetRequestsResponseSchema,
   type ClassResetRequest,
   type ClassBoardResponse,
+  type ClassInvite,
   type ClassDetail,
   type ClassMember,
   type ClassRole,
@@ -69,6 +71,11 @@ export async function createClass(name: string): Promise<ClassDetail> {
 export async function joinClass(code: string): Promise<ClassSummary> {
   forgetMyClasses();
   return remember((await request("POST", "/api/classes/join", ClassJoinResponseSchema, { code })).class);
+}
+
+/** What a join link names before sign-in (#226): the class name and its owner. Public; 404 for an unknown code. */
+export async function lookupClass(code: string): Promise<ClassInvite> {
+  return (await request("POST", "/api/classes/lookup", ClassInviteResponseSchema, { code })).invite;
 }
 
 export async function fetchClass(id: string): Promise<ClassDetail> {
@@ -154,6 +161,9 @@ export async function fetchClassBoard(boardToken: string, caseId: string | null)
 }
 
 /** The shareable join link for a code (#/join/<code>), on this site. */
+/** A normalized join code the way it is shared: two groups of five, `ABCDE-FGHJK` (other lengths as they are). */
+export const formatClassCode = (code: string): string => (code.length === 10 ? `${code.slice(0, 5)}-${code.slice(5)}` : code);
+
 export const joinLink = (code: string): string => `${location.origin}${location.pathname}#/join/${seg(code)}`;
 
 /** The class's "case of the day": the date in its time zone, then that day's case or the default. */
