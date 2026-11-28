@@ -585,9 +585,10 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
   function buildCasesPanel(): void {
     setChildren(
       tabPanels.get("cases") ?? container,
+      // Not a second region: the tab panel around it already carries the same name ("Assigned cases", #284).
       h(
-        "section",
-        { class: "panel admin-panel", "aria-labelledby": "class-cases-title" },
+        "div",
+        { class: "panel admin-panel" },
         headWithHint(h("h2", { class: "admin-h2", id: "class-cases-title" }, TC().casesTitle), TC().casesHint),
         h("p", { class: "muted small admin-hint is-touch-only" }, TC().casesHint),
         casesForm,
