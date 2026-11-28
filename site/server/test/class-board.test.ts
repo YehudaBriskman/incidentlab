@@ -74,9 +74,13 @@ const boardOf = async (res: Response | Promise<Response>): Promise<ClassBoardRes
 };
 const names = (board: ClassBoardResponse): string[] => board.entries.map((e) => e.username);
 
-/** Ada owns a class; returns its detail (with the join code and the board token). */
-const classOf = async (owner: Player, name = "Night shift"): Promise<ClassDetail & { code: string; token: string }> => {
-  const detail = await detailOf(owner.call("/classes", { body: { name } }));
+/**
+ * Ada owns a class; returns its detail (with the join code and the board token). Its admins rank on the board
+ * here (#232 leaves them off by default), so these tests can use the owner as a player.
+ */
+const classOf = async (owner: Player, name = "Night shift", boardIncludesAdmins = true): Promise<ClassDetail & { code: string; token: string }> => {
+  const created = await detailOf(owner.call("/classes", { body: { name } }));
+  const detail = boardIncludesAdmins ? await detailOf(owner.call(`/classes/${created.id}`, { method: "PATCH", body: { boardIncludesAdmins: true } })) : created;
   assert.ok(detail.admin && detail.boardToken);
   return { ...detail, code: detail.admin.joinCode, token: detail.boardToken };
 };
@@ -236,7 +240,8 @@ test("class live progress: class admins only, active members only, 404 for non-m
   await expectStatus(eve.call(path), 404);
   await expectStatus(cat.call(path), 403, "not-class-admin"); // pending
   await expectStatus(bob.call(path), 403, "not-class-admin");
-  await expectStatus(ada.call(`/classes/${klass.id}/progress`), 400);
+  // #284: without a case the server picks one (no event: the case of the day, else the first case)
+  assert.equal(AdminProgressResponseSchema.parse(await (await ada.call(`/classes/${klass.id}/progress`)).json()).caseId, "alpha");
   await expectStatus(ada.call(`/classes/${klass.id}/progress?caseId=nope`), 404, "unknown-case");
 
   const res = await ada.call(path);

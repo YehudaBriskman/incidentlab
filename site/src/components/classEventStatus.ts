@@ -1,8 +1,9 @@
 // A class event's status line ("● Spring finals · ends in 12:03 [Board frozen]"), shared by home's class rows
 // (#183) and the case status line (#216), plus the page's one shared 1 s tick and the case page's class lookup.
 import type { ClassDetail } from "../../shared/contract";
-import { fetchClass, fetchMyClasses } from "../lib/class-api";
-import { classEventPhase, homeClasses, isClassBoardFrozen, needsDetail, pickClassEvent, type CaseClassEvent } from "../lib/challenges";
+import { cachedMyClasses } from "../lib/class-api";
+import { assignedCases, classEventPhase, glancedClasses, isClassBoardFrozen, pickClassEvent, type CaseClassEvent, type GlancedClass } from "../lib/challenges";
+import { loadAccount } from "../lib/session";
 import { h } from "../lib/dom";
 import { formatCountdown, serverNow } from "../lib/event";
 import { TC } from "../i18n/strings-challenges";
@@ -77,29 +78,26 @@ export function eventStatus(event: ClassDetail["event"]): HTMLElement {
 
 type ClassEventPick = CaseClassEvent<NonNullable<ClassDetail["event"]>> | null;
 
-/** One lookup per page load and case (zero budget: GET /api/classes plus one detail per class, at most 5). */
+/** The case page's look at my classes (#231): one shared GET /api/classes, at most ten minutes old. */
 const CACHE_MS = 10 * 60_000;
-let cache: { at: number; details: Promise<ClassDetail[]> } | null = null;
 
-function myClassDetails(): Promise<ClassDetail[]> {
-  if (cache !== null && Date.now() - cache.at < CACHE_MS) return cache.details;
-  const details = fetchMyClasses().then((all) =>
-    Promise.all(homeClasses(all).shown.filter(needsDetail).map((c) => fetchClass(c.id).catch((): null => null))).then((list) =>
-      list.filter((d): d is ClassDetail => d !== null),
-    ),
-  );
-  cache = { at: Date.now(), details };
-  // a failed lookup is tried again on the next case page, not cached for ten minutes
-  details.catch(() => {
-    if (cache?.details === details) cache = null;
-  });
-  return details;
+/** My active classes with their glance, or [] (signed out, a guest, or the lookup failed). */
+export async function myGlancedClasses(maxAgeMs = CACHE_MS): Promise<GlancedClass[]> {
+  try {
+    const account = await loadAccount();
+    if (account === null || account.kind === "guest" || account.role === "admin") return [];
+    return glancedClasses(await cachedMyClasses(account.id, maxAgeMs));
+  } catch {
+    return [];
+  }
 }
 
-/** The class event to show on `caseId`'s page, or null (no class, no event, or the lookup failed). */
-export function caseClassEvent(caseId: string): Promise<ClassEventPick> {
-  return myClassDetails().then(
-    (details) => pickClassEvent(details.map((d) => ({ id: d.id, name: d.name, event: d.event ?? undefined, caseIds: d.caseIds })), caseId, serverNow()),
-    (): ClassEventPick => null,
-  );
+/** What a case page shows of my classes: the class event on it, and the classes that assigned it. */
+export type CaseClassContext = { readonly event: ClassEventPick; readonly assignedBy: readonly string[] };
+
+export function caseClassContext(caseId: string): Promise<CaseClassContext> {
+  return myGlancedClasses().then((classes) => ({
+    event: pickClassEvent(classes.map((c) => ({ id: c.id, name: c.name, event: c.glance.event, caseIds: c.glance.caseIds })), caseId, serverNow()),
+    assignedBy: assignedCases(classes).get(caseId) ?? [],
+  }));
 }

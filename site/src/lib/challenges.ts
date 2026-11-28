@@ -2,7 +2,7 @@
 // the player's place on a class board and the closest locked achievement (a class's case of the day is classToday
 // in lib/class-api.ts).
 // DOM-free, with unit tests (challenges.test.ts).
-import type { ClassEvent, ClassSummary, LeaderboardResponse, UserStats } from "../../shared/contract";
+import type { ClassEvent, ClassGlance, ClassSummary, LeaderboardResponse, UserStats } from "../../shared/contract";
 
 type LeaderboardEntry = LeaderboardResponse["entries"][number];
 
@@ -150,4 +150,34 @@ export function pickClassEvent<E extends Pick<ClassEvent, "startsAt" | "endsAt">
     }
   }
   return live?.item ?? soon?.item ?? null;
+}
+
+/** My active classes with their glance (#231): what `GET /api/classes` says about each one. */
+export type GlancedClass = { readonly id: string; readonly name: string; readonly glance: ClassGlance };
+export function glancedClasses(classes: readonly ClassSummary[]): GlancedClass[] {
+  return classes.flatMap((c) => (c.status === "active" && c.membership?.status === "active" && c.glance !== undefined ? [{ id: c.id, name: c.name, glance: c.glance }] : []));
+}
+
+/**
+ * Which of my classes assigned each case (#231): case id -> class names, in the classes' order. A class with no
+ * assigned cases (any public case counts) marks nothing: every case would carry the mark.
+ */
+export function assignedCases(classes: readonly GlancedClass[]): ReadonlyMap<string, readonly string[]> {
+  const out = new Map<string, string[]>();
+  for (const c of classes) for (const id of c.glance.caseIds) out.set(id, [...(out.get(id) ?? []), c.name]);
+  return out;
+}
+
+/**
+ * The classes whose case of the day is not the site's (#231): home's Today card names them under the site's case,
+ * so a class member sees both "todays" and whose each one is. Classes without a case of the day are left out.
+ */
+export function classTodays(
+  classes: readonly GlancedClass[],
+  siteTodayId: string | null,
+): Array<{ readonly classId: string; readonly className: string; readonly caseId: string }> {
+  return classes.flatMap((c) => {
+    const caseId = c.glance.today.caseId;
+    return caseId === null || caseId === siteTodayId ? [] : [{ classId: c.id, className: c.name, caseId }];
+  });
 }

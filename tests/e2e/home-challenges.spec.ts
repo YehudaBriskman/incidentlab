@@ -42,6 +42,8 @@ test("a player in a class: the class event on home, the class rank on My stats",
     data: {
       event: { name: "E2E incident night", startsAt: new Date(now - 10 * 60_000).toISOString(), endsAt: new Date(now + 2 * 3600_000).toISOString(), freezeAt: null, announcement: null },
       schedule: { timezone: today.timezone, defaultCaseId: CLASS_CASE, days: {} },
+      // the owner plays here, so the class ranks its admins (off by default since #232)
+      boardIncludesAdmins: true,
     },
   });
   expect(patched.status(), await patched.text()).toBe(200);

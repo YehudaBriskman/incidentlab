@@ -34,7 +34,9 @@ import {
   type Difficulty,
 } from "../lib/caseFilters";
 import { getLang } from "../i18n/i18n";
-import { listNode, nameNode } from "../lib/bidi";
+import { listNode, listText, nameNode } from "../lib/bidi";
+import { assignedCases, classTodays, glancedClasses, type GlancedClass } from "../lib/challenges";
+import { TCT } from "../i18n/strings-class-tools";
 import { TA } from "../i18n/strings-account";
 import { TC } from "../i18n/strings-challenges";
 import { TG } from "../i18n/strings-game";
@@ -62,7 +64,11 @@ type HomeState = {
   classes: ClassesState;
 };
 
-type Row = { readonly c: CaseSummary; readonly stats: CaseStats | undefined; readonly isToday: boolean };
+/** `assignedBy`: the names of my classes that assigned the case (#231), for the "Assigned" mark. */
+type Row = { readonly c: CaseSummary; readonly stats: CaseStats | undefined; readonly isToday: boolean; readonly assignedBy: readonly string[] };
+
+/** My active classes with their glance, once GET /api/classes answered (else none). */
+const glancesOf = (state: HomeState): GlancedClass[] => (state.classes.kind === "ready" ? glancedClasses(state.classes.all) : []);
 
 /** The shared filter button's value for the current case filters (the URL query is the source of truth). */
 const filterValue = (f: CaseFilters): FilterValue => ({ difficulty: [...f.difficulty], tag: [...f.tags], status: [...f.status] });
@@ -330,13 +336,35 @@ function todayAction(c: CaseSummary, state: HomeState, signedIn: boolean, primar
 }
 
 /** `primary`: false while the Start-here card beside it carries the view's one primary action (#223). */
+/**
+ * "For <class>: <case>" (#231): my classes whose case of the day is not the site's, under the site's case, so a
+ * class member sees both "todays" and whose each one is.
+ */
+function classTodayList(state: HomeState): HTMLElement | null {
+  const lines = classTodays(glancesOf(state), todayCaseId(state)).filter((l) => caseSummary(l.caseId) !== undefined);
+  if (lines.length === 0) return null;
+  return h(
+    "ul",
+    { class: "home-today-classes", "data-testid": "home-class-today" },
+    lines.map((l) =>
+      h(
+        "li",
+        {},
+        h("span", { class: "home-today-for" }, TCT().forClass, " ", h("bdi", {}, l.className), ":"),
+        " ",
+        h("a", { class: "home-today-class-case", href: `#/case/${encodeURIComponent(l.caseId)}` }, titleNode(caseSummary(l.caseId)?.title ?? l.caseId)),
+      ),
+    ),
+  );
+}
+
 function todayCard(state: HomeState, signedIn: boolean, retry: () => void, primary = true): HTMLElement {
   const today = state.today;
   const c = today?.caseId ? caseSummary(today.caseId) : undefined;
   const body = ((): Child => {
     if (state.loading) return [h("span", { class: "dt-skeleton home-skel-title" }), h("span", { class: "dt-skeleton" }), h("span", { class: "dt-skeleton home-skel-btn" })];
     if (state.todayFailed) return h("div", { class: "home-card-note", role: "alert" }, h("p", {}, TH().todayError), h("button", { type: "button", class: "btn btn-sm", onclick: retry }, TH().retry));
-    if (c === undefined) return h("p", { class: "home-card-empty" }, TH().todayNone);
+    if (c === undefined) return [h("p", { class: "home-card-empty" }, TH().todayNone), classTodayList(state)];
     const stats = state.stats.get(c.id);
     const st = statusOf(stats);
     return [
@@ -356,10 +384,11 @@ function todayCard(state: HomeState, signedIn: boolean, retry: () => void, prima
         { class: "home-today-foot" },
         todayAction(c, state, signedIn, primary),
         state.isPlayer && st !== "not-started"
-          ? h("span", { class: "home-today-progress" }, statusChip({ c, stats, isToday: true }), h("span", { class: "home-row-num" }, TH().stageCount(done(stats), c.questionCount)))
+          ? h("span", { class: "home-today-progress" }, statusChip({ c, stats, isToday: true, assignedBy: [] }), h("span", { class: "home-row-num" }, TH().stageCount(done(stats), c.questionCount)))
           : null,
         eventLine(),
       ),
+      classTodayList(state),
     ];
   })();
   return h(
@@ -462,6 +491,14 @@ function columns(isPlayer: boolean): Column<Row>[] {
           { class: "home-case" },
           withTip(h("a", { class: "home-case-link", href: `#/case/${r.c.id}` }, titleNode(r.c.title)), r.c.subtitle),
           r.isToday ? h("span", { class: "chip pill-info home-today-chip" }, TO().todayTag) : null,
+          r.assignedBy.length > 0
+            ? h(
+                "span",
+                { class: "chip home-assigned-chip", title: TCT().assignedBy(listText(r.assignedBy)), "data-testid": "assigned-chip" },
+                TCT().assigned,
+                h("span", { class: "visually-hidden" }, ` (${TCT().assignedBy(listText(r.assignedBy))})`),
+              )
+            : null,
         ),
       sortValue: (r) => r.c.title.toLocaleLowerCase(),
     },
@@ -582,12 +619,14 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
 
   const allRows = (): Row[] => {
     const released = state.today?.releasedCaseIds;
+    const assigned = assignedCases(glancesOf(state));
     return caseSummaries()
-      .filter((c) => released === undefined || released.includes(c.id))
+      // a private case a class assigned (#184) is in my catalog even when the site hasn't released it
+      .filter((c) => released === undefined || released.includes(c.id) || assigned.has(c.id))
       .map((c) => {
         const stats = state.stats.get(c.id);
         const isToday = state.today?.caseId === c.id;
-        return { c, stats, isToday };
+        return { c, stats, isToday, assignedBy: assigned.get(c.id) ?? [] };
       });
   };
 
@@ -674,7 +713,7 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
       className: "home-cases-table",
       stackOnPhone: true,
       rowKey: (r) => r.c.id,
-      rowSig: (r) => JSON.stringify([r.stats, r.isToday, getLang()]),
+      rowSig: (r) => JSON.stringify([r.stats, r.isToday, r.assignedBy, getLang()]),
       rowAttrs: (r) => ({ "data-case": r.c.id, class: `home-case-row${r.isToday ? " is-today" : ""}` }),
       initialSort: sortFromParam(filters.sort) ?? undefined,
       empty: h("p", {}, caseSummaries().length === 0 ? T().noCases : TS().filterNoCases),
@@ -764,14 +803,18 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
     drawChallenges();
     loadClasses(Promise.resolve(cachedAccount()));
   }
-  /** One GET /api/classes, then one detail per class shown: only for a full account (guests can't join). */
+  /**
+   * One GET /api/classes (shared for a minute, #245), only for a full account (guests can't join). Home draws the
+   * class rows and the classes' cases of the day from it; home and the catalog mark the assigned cases (#231).
+   */
   function loadClasses(account: Promise<AccountView | null>): void {
     void account
-      .then((acc) => (acc !== null && isClassPlayer(acc) ? loadHomeClasses() : null), () => null)
+      .then((acc) => (acc !== null && isClassPlayer(acc) ? loadHomeClasses(acc.id) : null), () => null)
       .then((classes) => {
         if (!onHome() || classes === null) return;
         state = { ...state, classes };
-        drawChallenges();
+        if (state.loading) drawChallenges();
+        else draw(); // the Today card's class lines and the Assigned marks
       });
   }
 
@@ -836,7 +879,7 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
           : { me: null, failed: false, player: false },
       (): Loaded => ({ me: null, failed: false, player: false }),
     );
-    if (!catalog) loadClasses(account); // the catalog shows no classes: don't spend the call
+    loadClasses(account); // the catalog shows no class rows, but marks the cases my classes assigned
     // The case list (GET /api/cases) arrives with the other two; a failed fetch is retried by reload().
     const catalogLoad = catalogFailed() ? reloadCatalog() : catalogReady;
     void Promise.all([today, stats, catalogLoad]).then(([t, s]) => {

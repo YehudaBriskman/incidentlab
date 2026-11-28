@@ -729,8 +729,16 @@ export const AuditResponseSchema = z.object({
 // POST /api/classes/:id/board-token/rotate {}       -> {class}   (class admins; old board links stop working)
 // GET  /api/classes/:id/members                     -> {members: ClassMember[]}  (class admins)
 // POST /api/classes/:id/members/:accountId/approve {} | /role {role} -> {member}; .../remove {} -> 204  (docs/API.md)
+// POST /api/classes/:id/members/approve {accountIds?} -> {approved: ClassMember[], skipped: string[]}  (class admins,
+//      #230: every pending request, or only the listed ones, in one call; ids that aren't pending are skipped)
+// POST /api/classes/:id/transfer {accountId}        -> {class}   (owner or site admin, #232: to an active co-admin,
+//      who must have room under their own class limit; the old owner stays an admin)
+// GET  /api/classes/:id/results.csv                 -> text/csv  (class admins, #232: every active member's class
+//      score per case by the board's rules, no-store)
 // POST /api/classes/:id/leave {}                    -> 204  (the owner can't leave: archive instead)
-// GET  /api/classes/:id/progress?caseId=<id>       -> {generatedAt, caseId, players: AdminProgress[]}  (class admins,
+// GET  /api/classes/:id/progress?caseId=<id>       -> {generatedAt, caseId, players: AdminProgress[]}  (class admins;
+//      without caseId (#284) the server picks: the case most of a live event's runs are on, else the class's
+//      case of the day, else its first case,
 //                                                     #181: the active members' progress on that case, like the Live tab)
 // GET  /api/classboard/:boardToken?caseId=<id>      -> ClassBoardResponse  (#181: public, no cookie, CDN-cached; the
 //                                                     token is the capability. Unknown, rotated or archived: 404)
@@ -768,6 +776,8 @@ export const UpdateClassRequestSchema = z
     event: ClassEventSchema.optional(),
     /** assigned cases; [] = any public case */
     caseIds: z.array(CaseIdSchema).max(200).optional(),
+    /** #232: the class's admins rank on its board (off by default) */
+    boardIncludesAdmins: z.boolean().optional(),
   })
   .strict()
   .refine((patch) => Object.keys(patch).length > 0, "nothing to change");
@@ -782,6 +792,10 @@ export const ClassInviteSchema = z.object({ name: z.string(), ownerName: z.strin
 export type ClassInvite = z.infer<typeof ClassInviteSchema>;
 export const ClassInviteResponseSchema = z.object({ invite: ClassInviteSchema });
 export const SetClassRoleRequestSchema = z.object({ role: ClassRoleSchema }).strict();
+/** #230: approve these pending requests, or every pending one when `accountIds` is left out. */
+export const ApproveClassMembersRequestSchema = z.object({ accountIds: z.array(z.string().max(64)).min(1).max(CLASS_DEFAULTS.MAX_MEMBER_LIMIT).optional() }).strict();
+/** #232: the new owner, an active co-admin of the class. */
+export const TransferClassRequestSchema = z.object({ accountId: z.string().max(64) }).strict();
 export const ClassLimitsRequestSchema = z.object({ memberLimit: z.number().int().min(1).max(CLASS_DEFAULTS.MAX_MEMBER_LIMIT) }).strict();
 export const AccountClassLimitRequestSchema = z.object({ classLimit: z.number().int().min(0).max(CLASS_DEFAULTS.MAX_CLASS_LIMIT).nullable() }).strict();
 
@@ -789,11 +803,24 @@ export const AccountClassLimitRequestSchema = z.object({ classLimit: z.number().
 export const ClassMembershipSchema = z.object({ role: ClassRoleSchema, status: ClassMemberStatusSchema, isOwner: z.boolean() });
 export type ClassMembership = z.infer<typeof ClassMembershipSchema>;
 
+/**
+ * What `GET /api/classes` tells an active member about each class (#231, #245), so home and the case page need no
+ * call per class: the event, the assigned cases and today's case of the class (its date in the class's time zone).
+ */
+export const ClassGlanceSchema = z.object({
+  event: ClassEventSchema,
+  caseIds: z.array(z.string()),
+  today: z.object({ date: IsoDateSchema, caseId: z.string().nullable() }),
+});
+export type ClassGlance = z.infer<typeof ClassGlanceSchema>;
+
 export const ClassSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
   status: ClassStatusSchema,
   membership: ClassMembershipSchema.nullable(),
+  /** additive (#231): only in `GET /api/classes`, only for active members */
+  glance: ClassGlanceSchema.optional(),
 });
 export type ClassSummary = z.infer<typeof ClassSummarySchema>;
 
@@ -814,6 +841,8 @@ export const ClassDetailSchema = ClassSummarySchema.extend({
       memberLimit: z.number().int().min(1),
       createdAt: z.string(),
       updatedAt: z.string(),
+      /** additive (#232): the class's admins rank on its board */
+      boardIncludesAdmins: z.boolean().default(false),
     })
     .optional(),
 });
@@ -854,6 +883,7 @@ export const ClassJoinResponseSchema = z.object({ class: ClassSummarySchema });
 export const RegisterResponseSchema = AuthResponseSchema.extend({ class: ClassSummarySchema.optional() });
 export const ClassMembersResponseSchema = z.object({ members: z.array(ClassMemberSchema) });
 export const ClassMemberResponseSchema = z.object({ member: ClassMemberSchema });
+export const ApproveClassMembersResponseSchema = z.object({ approved: z.array(ClassMemberSchema), skipped: z.array(z.string()) });
 export const AdminClassesResponseSchema = z.object({ classes: z.array(AdminClassSchema) });
 export const AccountClassLimitResponseSchema = z.object({ accountId: z.string(), classLimit: z.number().int().min(0).nullable() });
 
