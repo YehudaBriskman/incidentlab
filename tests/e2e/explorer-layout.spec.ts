@@ -80,7 +80,7 @@ for (const lang of ["en", "he"] as const) {
       await page.getByRole("textbox", { name: lang === "en" ? "Step 1 filter text" : "טקסט הסינון בשלב 1" }).fill(" 404 ");
       await page.getByRole("button", { name: lang === "en" ? "+ add filter" : "+ הוספת סינון" }).click();
       await page.getByRole("textbox", { name: lang === "en" ? "Step 2 filter text" : "טקסט הסינון בשלב 2" }).fill("GET");
-      await page.getByRole("tab").nth(1).click();
+      await page.locator(".ex-analyze").getByRole("tab").nth(1).click();
       await page.locator("#ex-unique").press("Enter");
       await expect(page.locator(".ex-agg-out table")).toBeVisible({ timeout: 30_000 });
       await expect(page.locator(".ex-analyze")).toBeVisible();

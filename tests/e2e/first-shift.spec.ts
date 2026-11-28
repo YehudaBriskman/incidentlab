@@ -72,6 +72,9 @@ test("first-shift: a new player plays all six stages to the debrief", async ({ p
   }
 
   await test.step("the debrief is unlocked, with every stage clean", async () => {
+    // the last stage's result leads to the Debrief tab (#281); it stays there after a reload
+    await page.getByRole("button", { name: /continue to the debrief/i }).click();
+    await expect(page.getByRole("tab", { name: /^Debrief/ })).toHaveAttribute("aria-selected", "true");
     await page.reload();
     await expect(page.locator(".stage-totals")).toBeVisible();
     const rows = page.locator(".stage-totals tbody tr");
