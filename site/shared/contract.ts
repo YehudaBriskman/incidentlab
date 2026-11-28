@@ -636,6 +636,7 @@ export const AuditResponseSchema = z.object({
 // POST /api/classes {name}                          -> 201 {class: ClassDetail}  (creator = owner, active admin member)
 // GET  /api/classes                                 -> {classes: ClassSummary[]}  (mine, from memberof:)
 // POST /api/classes/join {code}                     -> {class: ClassSummary}  (code: active at once; approval: pending)
+// POST /api/classes/lookup {code}                   -> {invite: {name, ownerName}}  (public, #226: the join link's landing)
 // GET  /api/classes/:id                             -> {class: ClassDetail}  (sections by role, see ClassDetailSchema)
 // PATCH /api/classes/:id {name?, joinMode?, schedule?, event?, caseIds?} -> {class}   (class admins)
 // POST /api/classes/:id/archive {} | /restore {}    -> {class}   (owner or site admin)
@@ -687,6 +688,14 @@ export const UpdateClassRequestSchema = z
   .refine((patch) => Object.keys(patch).length > 0, "nothing to change");
 export type UpdateClassRequest = z.infer<typeof UpdateClassRequestSchema>;
 export const JoinClassRequestSchema = z.object({ code: z.string().trim().min(1).max(64) }).strict();
+/**
+ * POST /api/classes/lookup {code} (#226): what the join link names before anyone signs in. Public and no-store, rate
+ * limited per address; a miss counts like a wrong join code. Only the name and the owner's username (null for the
+ * site-owned class or a deleted owner): never members, codes or settings. 404 for an unknown or archived code.
+ */
+export const ClassInviteSchema = z.object({ name: z.string(), ownerName: z.string().nullable() });
+export type ClassInvite = z.infer<typeof ClassInviteSchema>;
+export const ClassInviteResponseSchema = z.object({ invite: ClassInviteSchema });
 export const SetClassRoleRequestSchema = z.object({ role: ClassRoleSchema }).strict();
 export const ClassLimitsRequestSchema = z.object({ memberLimit: z.number().int().min(1).max(CLASS_DEFAULTS.MAX_MEMBER_LIMIT) }).strict();
 export const AccountClassLimitRequestSchema = z.object({ classLimit: z.number().int().min(0).max(CLASS_DEFAULTS.MAX_CLASS_LIMIT).nullable() }).strict();

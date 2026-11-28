@@ -167,6 +167,7 @@ export const createApp = (deps: AppDeps): App => {
       "/api/cases": { GET: () => contentController.catalog(req) },
       "/api/classes": { GET: () => classController.mine(req), POST: () => classController.create(req) },
       "/api/classes/join": { POST: () => classController.join(req, ip) },
+      "/api/classes/lookup": { POST: () => classController.lookup(req, ip) },
       "/api/admin/classes": { GET: () => classController.adminList(req) },
       "/api/admin/accounts": { GET: () => adminController.listAccounts(req) },
       "/api/admin/users": { GET: () => adminController.listUsers(req) },
