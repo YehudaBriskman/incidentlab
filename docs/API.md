@@ -331,7 +331,7 @@ section, a search, filter or page, an action, or Refresh).
 
 ### Classes (#179)
 
-The class UI (#182) is `#/classes`, `#/join/<code>`, `#/class/<id>`, `#/class/<id>/manage` and `#/classboard/<token>` (`src/views/classes.ts`, `classPage.ts`, `classManage.ts`; client calls in `src/lib/class-api.ts`). Member pages poll only the class board (10 s, visible tabs); Manage polls live progress at most every 15 s while that section is on screen. **Gameplay never blocks on a class** (#180): a class's
+The class UI (#182) is `#/classes`, `#/join/<code>`, `#/class/<id>`, `#/class/<id>/manage` and `#/classboard/<token>` (`src/views/classes.ts`, `classPage.ts`, `classManage.ts`; client calls in `src/lib/class-api.ts`). Member pages poll only the class board (10 s, visible tabs); Manage polls live progress at most every 15 s while that section is on screen, and (#230) the member list every 20 s while Members is on screen and requests may arrive (one pending, approval mode, or no student yet), for at most 30 minutes without a change. **Gameplay never blocks on a class** (#180): a class's
 case list, event window and freeze decide what counts on that class's board, never whether anyone may play. Every
 class response is personalised (`no-store`), except the public class board (below). Contract: the "classes" section of `site/shared/contract.ts`. Implementation:
 `ClassController` → `ClassService` → `ClassRepository`.
