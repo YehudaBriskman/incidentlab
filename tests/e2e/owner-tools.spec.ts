@@ -9,6 +9,9 @@ import { uploadCasePackage } from "../../site/shared/upload-client.ts";
 import { ADMIN_KEY, ADMIN_USERNAME, adminHeaders, randomUsername, searchUsers } from "./support";
 
 const PASSWORD = "e2e-password-123";
+
+// Dialogs open instantly: axe must never sample a half-faded dialog (its text would read as low contrast).
+test.use({ contextOptions: { reducedMotion: "reduce" } });
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 const ui = {
