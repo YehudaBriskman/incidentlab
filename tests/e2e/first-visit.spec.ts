@@ -130,7 +130,7 @@ test("Stage 0 leads with the browser Explorer; the zip is the second path", asyn
 
 test("About and Privacy are pages in English and Hebrew, linked from the nav", async ({ page }) => {
   await english(page);
-  await page.goto("/#/");
+  await page.goto("/#/cases"); // the nav foot is on pages with the app rail (a visitor's landing has none, #295)
   await page.locator(".nav-foot").getByRole("link", { name: "About" }).click();
   await expect(page).toHaveURL(/#\/about$/);
   await expect(page.getByRole("heading", { level: 1, name: "About IncidentLab" })).toBeVisible();
