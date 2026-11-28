@@ -209,7 +209,7 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
 .cmd-bar .tb-count { flex: none; margin: 0; }
 .tb-toc { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .tb-toc a[hidden] { display: none; }
-.tb-jump { min-block-size: var(--target-min); text-decoration: none; }
+.tb-jump { min-block-size: var(--target-min); min-inline-size: var(--target-min); justify-content: center; text-decoration: none; }
 .cmd-pane .tb-h { margin: 0 0 var(--space-2); font-size: var(--type-title-size); scroll-margin-block-start: calc(var(--case-sticky-top) + 72px); }
 .cmd-pane .tb-section + .tb-section { margin-block-start: var(--gap-section); }
 .cmd-pane .tb-section[hidden] { display: none; }

@@ -396,8 +396,10 @@ th[aria-sort="descending"] .ex-th::after { content: " ▼"; }
 /* the h1 stays for the outline and screen readers (visually hidden); the rest of the header row goes */
 .explorer.is-max .ex-head { min-block-size: 0; }
 .explorer.is-max .ex-head { display: none; }
-/* the maximized log takes the tabs and dock room too (#281), keeping the status line and its h1; Escape restores */
-.case-ws:has(.explorer.is-max) :is(.ws-nav, .ws-dock, .ws-notice) { display: none; }
+/* the maximized log takes the case head's room too (#281); the h1 stays for screen readers; Escape restores */
+.case-ws:has(.explorer.is-max) :is(.ws-nav, .ws-dock, .ws-notice, .cs-progress, .cs-line > :not(.cs-title)) { display: none; }
+.case-ws:has(.explorer.is-max) .cs-title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.case-ws:has(.explorer.is-max) .cs-line { min-block-size: 0; }
 .explorer.is-max :is(.q-strip, .ex-filespane, .ex-analyze, .ex-splitter, .ex-quickset, .ex-add-step, .ex-analyze-btn) { display: none; }
 .explorer.is-max .ex-toolbar { min-block-size: 0; }
 

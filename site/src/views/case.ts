@@ -268,8 +268,10 @@ function startCase(root: HTMLElement, c: Case): void {
     }
     const open = picked !== null && eventRunOpen(picked.event, serverNow());
     // The event's clock is the top bar's class chip (#283), the page's one event clock: the status line shows the
-    // class only while there is a run to choose, as the chip that opens the choice (F6).
-    if (!onEventRun && !open) {
+    // class only while there is a run to choose, as the chip that opens the choice (F6), and not while the first
+    // visit's choice card names it already (the class is named once).
+    const cardUp = ws.notice.querySelector(".run-choice") !== null;
+    if ((!onEventRun && !open) || (!onEventRun && cardUp)) {
       eventSlot.hidden = true;
       setChildren(eventSlot);
       return;
@@ -323,6 +325,7 @@ function startCase(root: HTMLElement, c: Case): void {
         onEvent: () => switchRun({ kind: "event", classId: picked.classId }),
         onOwn: () => {
           setChildren(ws.notice);
+          drawEvent();
           ws.status.querySelector<HTMLElement>(".cs-title")?.focus();
         },
       }),
@@ -341,8 +344,8 @@ function startCase(root: HTMLElement, c: Case): void {
         assignedSlot.hidden = false;
       }
       setClassEventChip(picked === null ? null : { caseId: c.id, classId: picked.classId, className: picked.className, event: picked.event });
-      drawEvent();
       drawRunCard();
+      drawEvent();
     });
   };
 
@@ -516,8 +519,8 @@ function startCase(root: HTMLElement, c: Case): void {
     draw();
     ws.show(tab);
     lookupEvent();
-    drawEvent();
     drawRunCard();
+    drawEvent();
   };
 
   /** `focus: null` (a sync from another tab): focus stays where it was, or on the same field once redrawn. */
@@ -526,7 +529,7 @@ function startCase(root: HTMLElement, c: Case): void {
     // A stage the server's progress says is locked (after a reset seen in a stale-write reply) is never shown.
     viewing = view !== undefined && stepState(next, view) !== "locked" ? view : defaultViewing(next);
     focusNext = focus;
-    if (focus !== null && focus.kind !== "dock" && focus.kind !== "bar") justSolved = null;
+    if (focus !== null && focus.kind !== "dock" && focus.kind !== "bar" && focus.kind !== "result") justSolved = null;
     const active = document.activeElement;
     const typing = focus === null && active instanceof HTMLElement && root.contains(active) ? active.id : "";
     const y = contentScrollTop();

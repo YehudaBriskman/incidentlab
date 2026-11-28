@@ -162,7 +162,12 @@ test.describe("1280x800", () => {
     await expect(chip).toContainText(/ends in \d/);
     await expect(chip).toHaveAccessibleName(/E2E bench class/);
     await expect(ui.status(page).locator(".home-class-event")).toHaveCount(0);
-    // the status line keeps only the run choice, as a chip that opens it (F6, #281)
+    // the class is named once: the first visit's run choice card; after the choice, a status-line chip opens it (F6, #281)
+    const card = page.getByRole("region", { name: "A class event is live on this case" });
+    await expect(card).toContainText("E2E bench class");
+    await expect(ui.status(page).locator(".cs-event-chip")).toHaveCount(0);
+    await card.getByRole("button", { name: "Continue your own run" }).click();
+    await expect(card).toHaveCount(0);
     await expect(ui.status(page).locator(".cs-event-chip")).toContainText("E2E bench class");
   });
 });

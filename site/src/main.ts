@@ -263,7 +263,11 @@ function route(): void {
   }
   // A tab or Explorer link while that case's workspace is on screen: it follows the link in place, so nothing
   // remounts (the Explorer, the drafts and the scroll stay). A language switch still re-renders the page.
-  if (!isRelabel() && parts[0] === "case" && parts[1] !== undefined && parts.length === 2 && caseViews?.adoptCaseRoute(parts[1], query) === true) return;
+  // Overlays (a tooltip, a menu) belong to what was on screen, as on any navigation (#282).
+  if (!isRelabel() && parts[0] === "case" && parts[1] !== undefined && parts.length === 2 && caseViews?.adoptCaseRoute(parts[1], query) === true) {
+    closeOverlays();
+    return;
+  }
   caseViews?.stopCaseTimers();
   authView?.stopAuthTimers();
   stopLeaderboard();

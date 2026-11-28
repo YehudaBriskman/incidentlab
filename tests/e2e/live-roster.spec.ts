@@ -46,12 +46,12 @@ test("class Live lists members who haven't started and shares the class join lin
   await expect(owner.page.locator("#admin-live-tiles")).toContainText("of 2 members");
 });
 
-test("revealing a command on the case page keeps focus and scroll at that card", async ({ browser }) => {
+test("revealing a command on the Commands tab keeps focus and scroll at that card", async ({ browser }) => {
   const p = await player(browser, "e2erev");
   expect((await p.page.request.get(`/api/cases/${CASE_ID}/progress`)).status()).toBe(200);
   expect((await p.page.request.post(`/api/cases/${CASE_ID}/setup-done`, { data: {} })).status()).toBe(200);
-  await p.page.goto(`/#/case/${CASE_ID}`);
-  const reveal = p.page.locator("#stage .btn-reveal").last();
+  await p.page.goto(`/#/case/${CASE_ID}?tab=commands`);
+  const reveal = p.page.locator(".ws-pane-commands details.cmd:not([hidden]) .btn-reveal").last();
   const card = reveal.locator("xpath=ancestor::*[@data-tool][1]");
   await card.locator("summary").click(); // the row opens to show Reveal (#214)
   await reveal.scrollIntoViewIfNeeded();
@@ -59,7 +59,7 @@ test("revealing a command on the case page keeps focus and scroll at that card",
   expect(toolId).not.toBeNull();
   await reveal.click();
   await p.page.getByRole("button", { name: /Yes, spend/ }).click();
-  const copy = p.page.locator(`#stage [data-tool="${toolId ?? ""}"] .btn-copy`).first();
+  const copy = p.page.locator(`.ws-pane-commands [data-tool="${toolId ?? ""}"] .btn-copy`).first();
   await expect(copy).toBeFocused();
   await expect(copy).toBeInViewport();
 });
