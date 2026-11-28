@@ -42,8 +42,8 @@ export function pushVisit(list: readonly Visit[], visit: Visit, max: number = RE
 /** The route of a visit. */
 export function visitHref(v: Pick<Visit, "kind" | "caseId" | "file">): string {
   const base = `#/case/${encodeURIComponent(v.caseId)}`;
-  if (v.kind === "toolbox") return `${base}/toolbox`;
-  if (v.kind === "explorer") return v.file === null ? `${base}/explorer` : `${base}/explorer?${new URLSearchParams({ f: v.file }).toString()}`;
+  if (v.kind === "toolbox") return `${base}?tab=commands`;
+  if (v.kind === "explorer") return `${base}?${new URLSearchParams(v.file === null ? { tab: "evidence" } : { tab: "evidence", f: v.file }).toString()}`;
   return base;
 }
 

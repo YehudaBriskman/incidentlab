@@ -20,6 +20,7 @@ import { initFrame, reserveAside, resetContentScroll, showPage } from "./shell/f
 import { applySettings, loadSettings } from "./shell/settings";
 import { focusRoute } from "./shell/routeFocus";
 import { parseSettingsRoute } from "./lib/settings-route";
+import { legacyCaseRedirect, paneRedirect } from "./lib/case-tabs";
 
 applySettings(loadSettings()); // settings-boot.js already did this before first paint; resync in case it failed
 applyLang();
@@ -202,12 +203,12 @@ let routeToken = 0;
 const recheckedCases = new Set<string>();
 
 /*
- * The case, toolbox, stats and sign-in views (and the markdown renderer they pull in) are chunks of their
+ * The case workspace, stats and sign-in views (and the markdown renderer they pull in) are chunks of their
  * own. Every view that uses the account gate imports the auth view, so each of their loaders also loads it
  * here: whenever auth's timers could be running, `authView` is set and the router can stop them.
  */
 type AuthView = typeof import("./views/auth");
-type CaseViews = typeof import("./views/case") & typeof import("./views/toolbox");
+type CaseViews = typeof import("./views/case");
 let authView: AuthView | null = null;
 let caseViews: CaseViews | null = null;
 /** The class page and class management (#182): their timers stop on every route change once loaded. */
@@ -218,8 +219,7 @@ let classManage: ClassManage | null = null;
 const loadClassPage = (): Promise<ClassPage> => Promise.all([import("./views/classPage"), loadAuthView()]).then(([m]) => (classPage = m));
 const loadClassManage = (): Promise<ClassManage> => Promise.all([import("./views/classManage"), loadAuthView()]).then(([m]) => (classManage = m));
 const loadAuthView = (): Promise<AuthView> => import("./views/auth").then((m) => (authView = m));
-const loadCaseViews = (): Promise<CaseViews> =>
-  Promise.all([import("./views/case"), import("./views/toolbox"), loadAuthView()]).then(([caseView, toolbox]) => (caseViews = { ...caseView, ...toolbox }));
+const loadCaseViews = (): Promise<CaseViews> => Promise.all([import("./views/case"), loadAuthView()]).then(([caseView]) => (caseViews = caseView));
 
 /** Every case (the dashboards show all titles); a failed catalog rejects, so the route shows "couldn't load". */
 const loadEveryCase = (): Promise<void> =>
@@ -236,27 +236,34 @@ function isKnownCase(id: string): boolean {
 }
 
 /**
- * Routes whose view has a page panel: a case's toolbox and its Explorer. The column is reserved while the view
- * loads (a DB case may not be in the catalog yet; an unknown id releases it on the 404).
- * public/settings-boot.js runs the same test before first paint; keep them in step.
+ * Routes whose view has a page panel: the settings sections list (#219). The column is reserved while the view
+ * loads. The case workspace (#281) has none: its Explorer draws its own files pane and its Commands tab its own
+ * controls. public/settings-boot.js runs the same test before first paint; keep them in step.
  */
 function asideRoute(parts: readonly string[]): boolean {
-  const [section, id, sub] = parts;
-  if (parseSettingsRoute(parts)?.kind === "section") return true; // the settings sections list (#219)
-  // The Explorer draws its own files pane (#280), so only the Toolbox takes the frame's page panel.
-  return section === "case" && id !== undefined && parts.length === 3 && sub === "toolbox";
+  return parseSettingsRoute(parts)?.kind === "section";
 }
 
 function route(): void {
   routeToken++;
   failedRetry = null;
   if (reloading) return; // the page is about to reload for a new deploy
-  // Strip the "?query" part (Explorer deep links: #/case/<id>/explorer?f=...) before matching.
+  // Strip the "?query" part (the case tab and the Explorer's state: #/case/<id>?tab=evidence&f=...) before matching.
   const [path, queryString] = window.location.hash.replace(/^#\/?/, "").split("?");
   const hash = path ?? "";
   const query = new URLSearchParams(queryString ?? "");
   const parts = hash.split("/").filter((part) => part.length > 0).map(decodeURIComponent);
   noteRoute();
+  // #281: the Explorer and the Toolbox are tabs of the case workspace now; their old addresses (and the
+  // workbench's ?pane=) go there with their queries, replacing themselves in the history.
+  const caseRedirect = legacyCaseRedirect(parts, query) ?? (parts[0] === "case" && parts[1] !== undefined && parts.length === 2 ? paneRedirect(parts[1], query) : null);
+  if (caseRedirect !== null) {
+    window.location.replace(caseRedirect);
+    return;
+  }
+  // A tab or Explorer link while that case's workspace is on screen: it follows the link in place, so nothing
+  // remounts (the Explorer, the drafts and the scroll stay). A language switch still re-renders the page.
+  if (!isRelabel() && parts[0] === "case" && parts[1] !== undefined && parts.length === 2 && caseViews?.adoptCaseRoute(parts[1], query) === true) return;
   caseViews?.stopCaseTimers();
   authView?.stopAuthTimers();
   stopLeaderboard();
@@ -394,7 +401,7 @@ function route(): void {
     if (parts[0] === "case" && parts[1] !== undefined) {
       const id = parts[1];
       const sub = parts[2];
-      if (sub !== undefined && sub !== "toolbox" && sub !== "explorer" && sub !== "present") {
+      if (sub !== undefined && sub !== "present") {
         notFound(TO().notOnRunbook);
         return;
       }
@@ -426,15 +433,9 @@ function route(): void {
       const missing: View = () => ({ main: h("div", { class: "view" }), start: () => notFound(T().caseMissing(id)) });
       if (sub === "present") {
         lazyView(() => Promise.all([loadCase(id), import("./views/present")]).then(([c, m]): View => (c === undefined ? missing : () => m.presentView(c))));
-      } else if (sub === "explorer") {
-        lazyView(() => Promise.all([loadCase(id), import("./views/explorer")]).then(([c, m]): View => (c === undefined ? missing : () => m.explorerView(c))));
       } else {
-        lazyView(() =>
-          Promise.all([loadCase(id), loadCaseViews()]).then(([c, views]): View => {
-            if (c === undefined) return missing;
-            return sub === "toolbox" ? () => views.toolboxView(c) : () => views.caseView(c);
-          }),
-        );
+        // The one case workspace (#281): Question, Evidence, Commands, Hints and Debrief as tabs of one page.
+        lazyView(() => Promise.all([loadCase(id), loadCaseViews()]).then(([c, views]): View => (c === undefined ? missing : () => views.caseView(c))));
       }
       return;
     }
