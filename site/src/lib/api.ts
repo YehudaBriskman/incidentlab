@@ -3,6 +3,7 @@
 // Auth is an HttpOnly session cookie set by the server: this file never sees or stores a token.
 import type { z } from "zod";
 import {
+  LoginResponseSchema,
   AccountResponseSchema,
   AuthResponseSchema,
   CasesResponseSchema,
@@ -225,6 +226,15 @@ export async function register(registration: Registration): Promise<SignedIn> {
 export async function login(credentials: Credentials): Promise<SignedIn> {
   const body = await request("POST", "/api/auth/login", AuthResponseSchema, credentials);
   return { account: body.account, recoveryCode: body.recoveryCode ?? null };
+}
+
+/**
+ * Sign in from a guest session and keep the guest's progress (#227): the server moves it to the account, per case
+ * the further-along record. `mergedCases` is null when nothing was merged (the session was no longer a guest's).
+ */
+export async function loginKeepingProgress(credentials: Credentials): Promise<SignedIn & { mergedCases: number | null }> {
+  const body = await request("POST", "/api/auth/login", LoginResponseSchema, { ...credentials, mergeGuest: true });
+  return { account: body.account, recoveryCode: body.recoveryCode ?? null, mergedCases: body.merged?.cases ?? null };
 }
 
 /** Forgotten password: the recovery code sets a new password and comes back replaced. Doesn't sign in. */

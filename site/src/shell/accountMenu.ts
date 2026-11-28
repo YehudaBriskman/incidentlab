@@ -22,7 +22,7 @@ import { h, html, setChildren } from "../lib/dom";
 import { openSheet, popover, type DialogHandle } from "../lib/overlay";
 import { cachedAccount, isAdmin, isGuest, onAccountChange, signOut } from "../lib/session";
 import { settingsHref } from "../lib/settings-route";
-import { confirmGuestSignOut, openGuestUpgrade } from "./frame";
+import { confirmGuestSignOut, openGuestUpgrade, openKeepProgress } from "./frame";
 import { ICONS, type IconName } from "./icons";
 import { loadSettings, onSettingsChange } from "./settings";
 import { languageGroup, renderSettingGroup, themeGroup } from "./settingsMenu";
@@ -156,9 +156,15 @@ export function menuContent(account: AccountView | null, parts: MenuParts): HTML
     parts.close();
     openGuestUpgrade();
   });
+  // #227: a guest who already has an account signs in here and keeps this browser's progress.
+  const keep = h("button", { type: "button", class: "btn btn-ghost btn-sm account-upgrade account-keep" }, TGu().keepTitle);
+  keep.addEventListener("click", () => {
+    parts.close();
+    openKeepProgress();
+  });
   return [
     identityHeader(account),
-    guest ? h("div", { class: "account-row" }, upgrade) : null,
+    guest ? h("div", { class: "account-row" }, upgrade, keep) : null,
     h(
       "ul",
       { class: "account-items account-group" },
