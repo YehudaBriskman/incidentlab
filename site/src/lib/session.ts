@@ -22,6 +22,8 @@ export function onAccountChange(fn: Listener): void {
    case at first paint instead of shifting when the answer arrives. No hint means a first visit: signed out. */
 const HINT_KEY = "il.signedIn";
 function writeHint(account: AccountView | null): void {
+  // The same signal settings-boot.js sets at first paint: CSS lays out the visitor's landing without the app rail (#295).
+  document.documentElement.toggleAttribute("data-signed", account !== null);
   try {
     localStorage.setItem(HINT_KEY, account === null ? "0" : "1");
   } catch {

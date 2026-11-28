@@ -60,7 +60,8 @@ async function as(page: Page, who: Persona): Promise<string | null> {
 
 test("signed out: a Language and display button beside Sign in; keyboard, language and Escape", async ({ page }) => {
   await as(page, "visitor");
-  await page.goto("/#/");
+  // a page with the app rail (a visitor's landing has none, #295), so the nav's relabelling shows too
+  await page.goto("/#/cases");
   const button = page.getByRole("button", { name: "Language and display" });
   await expect(button).toHaveAttribute("aria-haspopup", "dialog");
   await expect(button).toHaveAttribute("aria-expanded", "false");
