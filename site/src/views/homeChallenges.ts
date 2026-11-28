@@ -1,15 +1,16 @@
-// Home's challenge row (#183): "Your classes" (each class's current or next event and its case of the day, linking
-// to #/class/<id>), or a "Create or join a class" call to action, or for a guest the upgrade card; beside it "Your
-// streak" with the closest locked achievement. Cost: GET /api/classes plus one GET /api/classes/:id per class shown
-// (at most HOME_CLASS_LIMIT), once per page load. Nothing polls: the countdowns redraw on one shared 1 s tick.
-import { ACHIEVEMENT_IDS, type ClassDetail, type ClassSummary, type TodayResponse, type UserStats } from "../../shared/contract";
+// Home's challenge row (#183): "Your classes" (each class's current or next event, its case of the day and its
+// announcement, linking to #/class/<id>), or a "Create or join a class" call to action, or for a guest the upgrade
+// card; beside it "Your streak" with the closest locked achievement. Cost: one GET /api/classes, whose glance
+// (#231) carries each class's event, cases and case of the day, shared for a minute with the catalog and the case
+// page. Nothing polls: the countdowns redraw on one shared 1 s tick.
+import { ACHIEVEMENT_IDS, type ClassGlance, type ClassSummary, type TodayResponse, type UserStats } from "../../shared/contract";
 import { caseSummary } from "../content/load";
-import { classToday, fetchClass, fetchMyClasses } from "../lib/class-api";
-import { homeClasses, needsDetail, nextAchievement } from "../lib/challenges";
+import { cachedMyClasses } from "../lib/class-api";
+import { homeClasses, nextAchievement } from "../lib/challenges";
+import { TCT } from "../i18n/strings-class-tools";
 import { eventStatus, everySecond } from "../components/classEventStatus";
 import { h, type Child } from "../lib/dom";
 import { nameNode } from "../lib/bidi";
-import { serverNow } from "../lib/event";
 import { getLang } from "../i18n/i18n";
 import { TC } from "../i18n/strings-challenges";
 import { achievementCountText } from "../i18n/strings-stats";
@@ -23,26 +24,22 @@ export { everySecond };
 
 /* ================= loading the classes ================= */
 
-export type ClassItem = { readonly summary: ClassSummary; readonly detail: ClassDetail | null; readonly failed: boolean };
-export type ClassesState = { readonly kind: "loading" } | { readonly kind: "failed" } | { readonly kind: "ready"; readonly items: readonly ClassItem[]; readonly more: number };
+export type ClassItem = { readonly summary: ClassSummary; readonly glance: ClassGlance | null };
+export type ClassesState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "failed" }
+  /** `all`: every class of mine (the Today card and the catalog read their glances); `items`: the rows shown */
+  | { readonly kind: "ready"; readonly items: readonly ClassItem[]; readonly more: number; readonly all: readonly ClassSummary[] };
 
-/** The class list, then the detail of each class shown (active memberships only: pending requests get no detail). */
-export function loadHomeClasses(): Promise<ClassesState> {
-  return fetchMyClasses().then(
-    async (all): Promise<ClassesState> => {
+/** Home's copy of my classes is at most this old (#245): back to home within a minute costs no call. */
+const HOME_CLASSES_MAX_AGE_MS = 60_000;
+
+/** My classes, each with its glance (active memberships only: pending requests get the summary only). */
+export function loadHomeClasses(accountId: string): Promise<ClassesState> {
+  return cachedMyClasses(accountId, HOME_CLASSES_MAX_AGE_MS).then(
+    (all): ClassesState => {
       const { shown, more } = homeClasses(all);
-      const items = await Promise.all(
-        shown.map(
-          (summary): Promise<ClassItem> =>
-            needsDetail(summary)
-              ? fetchClass(summary.id).then(
-                  (detail) => ({ summary, detail, failed: false }),
-                  () => ({ summary, detail: null, failed: true }),
-                )
-              : Promise.resolve({ summary, detail: null, failed: false }),
-        ),
-      );
-      return { kind: "ready", items, more };
+      return { kind: "ready", items: shown.map((summary) => ({ summary, glance: summary.glance ?? null })), more, all };
     },
     (): ClassesState => ({ kind: "failed" }),
   );
@@ -63,13 +60,13 @@ const caseTitle = (id: string): string => caseSummary(id)?.title ?? id;
 /* ================= Your classes ================= */
 
 function classRow(item: ClassItem): HTMLElement {
-  const { summary, detail } = item;
+  const { summary, glance } = item;
   const body = ((): Child[] => {
     if (summary.membership?.status !== "active") return [h("span", { class: "home-class-note" }, TC().classPending), h("span", {})];
-    if (detail === null) return [h("span", { class: "home-class-note" }, TC().classDetailFailed), h("span", {})];
-    const caseId = classToday(detail.schedule, serverNow())?.caseId ?? null;
+    if (glance === null) return [h("span", { class: "home-class-note" }, TC().classDetailFailed), h("span", {})];
+    const caseId = glance.today.caseId;
     return [
-      eventStatus(detail.event),
+      eventStatus(glance.event),
       h(
         "span",
         { class: "home-class-case" },
@@ -79,9 +76,11 @@ function classRow(item: ClassItem): HTMLElement {
       ),
     ];
   })();
+  // The class's announcement (#231), where students are: under the row, text only (admin-authored).
+  const note = glance?.event.announcement ?? null;
   return h(
     "li",
-    {},
+    { class: "home-class-item" },
     h(
       "a",
       { class: "home-row home-class-row", href: `#/class/${encodeURIComponent(summary.id)}`, "data-class": summary.id },
@@ -89,6 +88,14 @@ function classRow(item: ClassItem): HTMLElement {
       body,
       h("span", { class: "home-row-go", "aria-hidden": "true" }, "›"),
     ),
+    note === null || note.text.trim() === ""
+      ? null
+      : h(
+          "p",
+          { class: `home-class-announcement is-${note.level}`, "data-testid": "home-class-announcement" },
+          h("span", { class: "visually-hidden" }, `${TCT().announcement}: `),
+          h("span", { dir: "auto" }, note.text),
+        ),
   );
 }
 

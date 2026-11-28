@@ -206,3 +206,16 @@ a.home-row:hover { background: var(--hover); }
   .home-next-bar { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; box-shadow: none; }
   .home-next-fill { forced-color-adjust: none; background: Highlight; }
 }
+
+/* class context (#231): a class's announcement under its row, the classes' own cases of the day on the Today
+   card, and the Assigned mark in the case table */
+.home-class-item { display: flex; flex-direction: column; }
+.home-class-announcement {
+  margin: 0 0 var(--space-1); margin-inline-start: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm);
+  background: var(--info-bg); border-inline-start: var(--space-1) solid var(--info-fg); color: var(--text-1); font-size: var(--type-label-size); overflow-wrap: anywhere;
+}
+.home-class-announcement.is-warning { background: var(--warning-bg); border-inline-start-color: var(--warning-fg); }
+.home-today-classes { list-style: none; margin: var(--space-2) 0 0; padding: var(--space-2) 0 0; border-block-start: 1px solid var(--edge-subtle); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--type-small-size); }
+.home-today-for { color: var(--text-2); }
+.home-today-class-case { display: inline-flex; align-items: center; min-block-size: var(--target-min); color: var(--text-1); text-decoration-color: var(--link-underline); }
+.home-assigned-chip { margin-inline-start: var(--space-2); font-size: var(--type-label-size); }

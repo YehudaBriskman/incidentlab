@@ -17,7 +17,10 @@ import { confirm, popover, toast } from "../lib/overlay";
 import { eventRunOpen, readRunChoice, runClassOf, runOffer, writeRunChoice } from "../lib/case-run";
 import { TR } from "../i18n/strings-event-run";
 import { serverNow } from "../lib/event";
-import { caseClassEvent, eventStatus } from "../components/classEventStatus";
+import { caseClassContext } from "../components/classEventStatus";
+import { setClassEventChip } from "../shell/topbar";
+import { TCT } from "../i18n/strings-class-tools";
+import { listText } from "../lib/bidi";
 import { HEBREW, bidiProse, contentText, nameNode } from "../lib/bidi";
 import { answerForm, clearAnswerDrafts } from "./answerForm";
 import { isNarrow, workbench, writePane } from "./caseWorkbench";
@@ -297,18 +300,27 @@ function renderStaged(root: HTMLElement, c: Case, initialPlayer: ProgressView): 
     elFill.style.width = `${(solved / QUESTION_ORDER.length) * 100}%`;
   };
 
-  // The class event on this case (live, or starting soon): looked up once per page load, then ticking on its own.
+  // The class context of this case (#231, #283), from the shared GET /api/classes copy: the classes that assigned
+  // it (a chip), and the class event on it (live, or starting soon). The event's clock is the top bar's chip, the
+  // page's one event clock; the status line keeps only the run switch, and names the class once (the run item).
   const eventSlot = h("span", { class: "cs-item cs-event", hidden: true });
+  const assignedSlot = h("span", { class: "cs-item cs-assigned", hidden: true });
   // Event runs (#253): which run this is, and the choice card while a class event is open on the own run.
   const choiceSlot = h("div", { class: "run-choice-slot" });
   const runItem = player.run === null ? null : eventRunItem(player.run.className, () => switchRun(root, c, { kind: "own" }));
-  void caseClassEvent(c.id).then((picked) => {
-    if (picked === null || !root.isConnected) return;
-    setChildren(eventSlot, h("span", { class: "visually-hidden" }, `${TW().classEventSr}: `), h("bdi", { class: "cs-class" }, picked.className), eventStatus(picked.event));
-    eventSlot.hidden = false;
+  void caseClassContext(c.id).then(({ event: picked, assignedBy }) => {
+    if (!root.isConnected) return;
+    if (assignedBy.length > 0) {
+      const names = listText(assignedBy);
+      setChildren(assignedSlot, h("span", { class: "chip pill-info cs-assigned-chip", title: TCT().assignedBy(names) }, TCT().assigned, h("span", { class: "visually-hidden" }, ` (${TCT().assignedBy(names)})`)));
+      assignedSlot.hidden = false;
+    }
+    setClassEventChip(picked === null ? null : { caseId: c.id, classId: picked.classId, className: picked.className, event: picked.event });
+    if (picked === null) return;
     const offer = runOffer({ onEventRun: player.run !== null, eventOpen: eventRunOpen(picked.event, serverNow()), choice: readRunChoice(c.id) });
     const playEvent = (): void => switchRun(root, c, { kind: "event", classId: picked.classId });
     const showOffer = (): void => {
+      eventSlot.hidden = false;
       eventSlot.append(h("button", { type: "button", class: "link-btn cs-run-switch", onclick: playEvent }, TR().switchEvent));
     };
     if (offer === "offer") showOffer();
@@ -415,7 +427,7 @@ function renderStaged(root: HTMLElement, c: Case, initialPlayer: ProgressView): 
     return h(
       "header",
       { class: "case-head case-status", "aria-label": TW().statusLabel },
-      h("div", { class: "cs-line" }, h("h1", { class: "cs-title" }, nameNode(c.title)), runItem, stageItem(), elScore, elTime, eventSlot, costsBtn, costsPanel),
+      h("div", { class: "cs-line" }, h("h1", { class: "cs-title" }, nameNode(c.title)), runItem, assignedSlot, stageItem(), elScore, elTime, eventSlot, costsBtn, costsPanel),
       h("span", { class: "cs-progress", "aria-hidden": "true" }, elFill),
     );
   };
