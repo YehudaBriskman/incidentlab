@@ -1,7 +1,7 @@
 // "My stats": the signed-in player's stats in four groups (#240): a summary (four KPI tiles), progress per case,
 // achievements (with a meter toward the counted ones) and history, then (#183) the player's classes with their
 // rank on each class board. A player who hasn't solved a stage yet gets one card with one next action instead.
-// Guests see their stats with the upgrade card.
+// Guests see their stats; the guest banner (shell/frame.ts) is their one save prompt here (#227).
 import { ACHIEVEMENT_IDS, type AccountView, type CaseStats, type ClassSummary, type LeaderboardResponse, type UserStats } from "../../shared/contract";
 import { caseSummary, startHereCaseId } from "../content/load";
 import { ApiError, fetchLeaderboard, fetchMyStats } from "../lib/api";
@@ -13,8 +13,6 @@ import "../stats.css";
 import { fetchClass, fetchClassBoard, fetchMyClasses } from "../lib/class-api";
 import { HOME_CLASS_LIMIT, achievementProgress, boardEntryFor, classRoleKind, type ClassRoleKind } from "../lib/challenges";
 import { TC } from "../i18n/strings-challenges";
-import { TGu } from "../i18n/strings-guest";
-import { openUpgradeDialog } from "./guest";
 import { dataTable, type Column } from "../components/dataTable";
 import { statGrid, statTile } from "../components/statGrid";
 import { formatElapsed } from "../lib/time";
@@ -286,7 +284,6 @@ function draw(root: HTMLElement, account: AccountView, stats: UserStats, board: 
       { class: "stats-page" },
       h("h1", {}, TA().statsTitle),
       withTip(h("p", { class: "page-meta" }, h("strong", {}, h("bdi", {}, stats.username)), " · ", TA().memberSince(since)), TO().statsSub),
-      account.kind === "guest" ? upgradeCard() : null,
       zero
         ? zeroState()
         : [
@@ -316,16 +313,6 @@ function draw(root: HTMLElement, account: AccountView, stats: UserStats, board: 
       classesSection(account, stats.username),
       settingsLink(account),
     ),
-  );
-}
-
-/** A guest's upgrade card: the same dialog as the guest banner (views/guest.ts). */
-function upgradeCard(): HTMLElement {
-  return h(
-    "section",
-    { class: "stats-upgrade", "aria-labelledby": "upgrade-h" },
-    h("div", { class: "stats-upgrade-text" }, h("h2", { id: "upgrade-h", class: "stats-upgrade-title" }, TC().guestTitle), h("p", { class: "muted small" }, TC().upgradeNote)),
-    h("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => openUpgradeDialog() }, TGu().createAccount),
   );
 }
 

@@ -9,7 +9,7 @@
 // so the cap can't be exceeded; at worst two racing joiners both back off and one retries.
 import { randomBytes, randomInt } from "node:crypto";
 import { CLASS_CODE_GROUPS, CLASS_DEFAULTS, normalizeClassCode, RECOVERY_CODE_ALPHABET, RECOVERY_CODE_GROUP_LENGTH } from "../../shared/contract.ts";
-import type { AuditEntry, ClassDetail, ClassMember, ClassMembership, ClassRole, ClassSchedule, ClassSummary, UpdateClassRequest } from "../../shared/contract.ts";
+import type { AuditEntry, ClassDetail, ClassInvite, ClassMember, ClassMembership, ClassRole, ClassSchedule, ClassSummary, UpdateClassRequest } from "../../shared/contract.ts";
 import { CLASS_SCHEMA_VERSION, DEFAULT_CLASS_EVENT, DEFAULT_CLASS_SCHEDULE, reverseOf, sameReverse, SITE_OWNER_ID } from "../domain/classes.ts";
 import type { ClassMemberRecord, ClassRecord } from "../domain/classes.ts";
 import { AppError } from "../domain/types.ts";
@@ -34,6 +34,15 @@ export const CLASS_CREATE_LIMIT: RateLimitRule = { bucket: "class-create", max: 
 // slowed down, while guessing a 10-character code at 30 tries an hour per address is hopeless.
 export const CLASS_JOIN_IP_LIMIT: RateLimitRule = { bucket: "class-join-ip", max: 30, windowMs: 60 * 60_000, message: "too many wrong class codes from this address" };
 export const CLASS_JOIN_ACCOUNT_LIMIT: RateLimitRule = { bucket: "class-join-account", max: 10, windowMs: 60 * 60_000, message: "too many wrong class codes, wait a bit" };
+/**
+ * The join link's landing (#226) looks the class up before anyone signs in: every lookup counts here (a class of
+ * 60 behind one NAT, each opening the link a few times, stays inside it), and a miss also counts in its own
+ * bucket. Misses don't share CLASS_JOIN_IP_LIMIT on purpose: a stale link opened by a whole classroom would
+ * otherwise lock that room out of joining with the right code for an hour. 60 more guesses an hour per address
+ * against a 49-bit code changes nothing.
+ */
+export const CLASS_LOOKUP_IP_LIMIT: RateLimitRule = { bucket: "class-lookup-ip", max: 300, windowMs: 60 * 60_000, message: "too many class lookups from this address" };
+export const CLASS_LOOKUP_MISS_IP_LIMIT: RateLimitRule = { bucket: "class-lookup-miss-ip", max: 60, windowMs: 60 * 60_000, message: "too many unknown class codes from this address" };
 
 /** Who is calling a class route: the site admin (ADMIN_KEY) or an approved player. */
 export type ClassActor = { readonly kind: "site-admin"; readonly via: AuditEntry["via"] } | { readonly kind: "player"; readonly account: AccountRecord };
@@ -285,6 +294,24 @@ export class ClassService {
     if (!found) return false;
     if ((await this.classes.countMembers(found.data.id)) >= found.data.memberLimit) throw this.fullError();
     return true;
+  }
+
+  /**
+   * What a join link names (#226): the class name and its owner's username, nothing else. Anyone may ask; the
+   * address is rate limited, and an unknown or archived code is a 404 that counts as a miss.
+   */
+  async lookup(code: string, ip: string): Promise<ClassInvite> {
+    await this.limiter.assertAllowed(CLASS_LOOKUP_IP_LIMIT, ip);
+    await this.limiter.assertAllowed(CLASS_LOOKUP_MISS_IP_LIMIT, ip);
+    await this.limiter.hit(CLASS_LOOKUP_IP_LIMIT, ip);
+    const found = await this.findByCode(code);
+    if (!found) {
+      await this.limiter.hit(CLASS_LOOKUP_MISS_IP_LIMIT, ip);
+      throw new AppError(404, "no class has that code");
+    }
+    const ownerId = found.data.ownerId;
+    const owner = ownerId === SITE_OWNER_ID ? null : await this.repos.accounts.get(ownerId);
+    return { name: found.data.name, ownerName: owner?.data.username ?? null };
   }
 
   /** A sign-up code that opened nothing counts against the address like a wrong join. */

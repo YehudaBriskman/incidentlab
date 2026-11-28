@@ -42,9 +42,14 @@ test("classes: create, share the link, join, assign cases and an event, solve, b
   expect(link).toMatch(/#\/join\/[A-Z2-9]{5}-[A-Z2-9]{5}$/);
   const code = link.split("/join/")[1] ?? "";
 
-  // A second player opens the link and joins at once (the class takes anyone with the code).
+  // A second player opens the link: it names the class and its owner, and one click joins (#226).
   await member.page.goto(`/#/join/${code}`);
+  await expect(member.page.getByRole("heading", { level: 1, name: "E2E UI class" })).toBeVisible();
+  await expect(member.page.locator(".join-invite-meta")).toContainText(owner.username);
+  await expect(member.page.locator(".join-as")).toContainText(member.username);
+  await member.page.getByRole("button", { name: "Join this class" }).click();
   await expect(member.page.getByRole("heading", { name: "You joined E2E UI class" })).toBeVisible();
+  await expect(member.page.getByRole("link", { name: "Start playing" })).toHaveAttribute("href", /^#\/case\//);
   await member.page.getByRole("link", { name: "Open the class" }).click();
   await expect(member.page.getByRole("heading", { level: 1, name: "E2E UI class" })).toBeVisible();
   await expect(member.page.getByRole("heading", { name: "Class board" })).toBeVisible();
@@ -89,7 +94,11 @@ test("classes: create, share the link, join, assign cases and an event, solve, b
   await owner.page.getByLabel("A class admin approves each request").check();
   await expect(owner.page.getByText("Join mode saved.")).toBeVisible();
   await asker.page.goto(`/#/join/${code}`);
-  await expect(asker.page.getByRole("heading", { name: "Request sent to E2E UI class" })).toBeVisible();
+  await asker.page.getByRole("button", { name: "Join this class" }).click();
+  // Not a dead end (#226): it says what happens next, and playing is the next step.
+  await expect(asker.page.getByRole("heading", { name: "Waiting for approval" })).toBeVisible();
+  await expect(asker.page.locator(".class-note")).toContainText("You'll see the class on your home page");
+  await expect(asker.page.getByRole("link", { name: "Start playing meanwhile" })).toBeVisible();
   await owner.page.locator(".nav-sub").getByRole("link", { name: "Members" }).click();
   const request = owner.page.locator(".class-request").filter({ hasText: asker.username });
   await expect(request).toBeVisible();
@@ -126,13 +135,13 @@ test("classes: guests see the upgrade note and visitors the sign-in links", asyn
   await visitor.close();
 });
 
-/** A class made through the API by a fresh signed-in owner: its id and join code. */
-async function apiClass(browser: Browser, name: string): Promise<{ owner: BrowserContext; id: string; code: string }> {
+/** A class made through the API by a fresh signed-in owner: its id, join code and owner's username. */
+async function apiClass(browser: Browser, name: string): Promise<{ owner: BrowserContext; ownerName: string; id: string; code: string }> {
   const owner = await signedIn(browser, "e2euco");
   const res = await owner.page.request.post("/api/classes", { data: { name } });
   expect(res.status(), await res.text()).toBe(201);
   const body = (await res.json()) as { class: { id: string; admin?: { joinCode: string } } };
-  return { owner: owner.context, id: body.class.id, code: body.class.admin?.joinCode ?? "" };
+  return { owner: owner.context, ownerName: owner.username, id: body.class.id, code: body.class.admin?.joinCode ?? "" };
 }
 
 test("a guest upgrading on a join link keeps the recovery code until it is acknowledged (#205)", async ({ browser }) => {
@@ -178,19 +187,59 @@ test("a guest upgrading on a join link keeps the recovery code until it is ackno
   await cls.owner.close();
 });
 
-test("signing up from a join link carries the class code and lands on the class page (#204)", async ({ browser }) => {
+test("a visitor's join link leads with sign-up, carries the code without asking for it, and ends joined (#204, #226)", async ({ browser }) => {
   const cls = await apiClass(browser, "E2E sign-up class");
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(`/#/join/${cls.code}`);
-  await page.getByRole("button", { name: "New here? Create an account" }).click();
-  await expect(page.getByLabel("Class code (optional)")).toHaveValue(cls.code.replace(/-/g, ""));
+  // The page names the class and its owner once; "Join a class" is not repeated in the page.
+  await expect(page.getByRole("heading", { level: 1, name: "E2E sign-up class" })).toBeVisible();
+  await expect(page.locator(".join-invite-meta")).toContainText(cls.ownerName);
+  await expect(page.locator(".join-code")).toHaveText(cls.code);
+  await expect(page.locator("#app").getByText("Join a class", { exact: true })).toHaveCount(0);
+  const form = page.locator("form.gate");
+  await expect(form.getByRole("heading", { level: 2, name: "Create an account to join" })).toBeVisible();
+  await expect(page.getByLabel("Class code (optional)")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Already have an account? Sign in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play as a guest first" })).toBeVisible();
   await page.locator("#auth-username").fill(randomUsername("e2eucs"));
   await page.locator("#auth-password").fill(PASSWORD);
-  await page.locator("form.gate").getByRole("button", { name: "Create account" }).click();
+  await form.getByRole("button", { name: "Create account" }).click();
   await page.getByRole("button", { name: /i've saved it, continue/i }).click();
+  await expect(page.getByRole("heading", { name: "You joined E2E sign-up class" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/join\//);
+  await page.getByRole("link", { name: "Open the class" }).click();
   await expect(page).toHaveURL(new RegExp(`#/class/${cls.id}$`));
   await expect(page.getByRole("heading", { level: 1, name: "E2E sign-up class" })).toBeVisible();
+  await context.close();
+  await cls.owner.close();
+});
+
+test("an unknown join code says so on the landing (#226)", async ({ page }) => {
+  await page.goto("/#/join/ZZZZZ-ZZZZZ");
+  await expect(page.getByRole("heading", { level: 1, name: "Join a class" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No class has this code" })).toBeVisible();
+  await expect(page.locator("form.gate")).toHaveCount(0);
+});
+
+test("a visitor plays as a guest first from the join link and joins when creating the account (#226)", async ({ browser }) => {
+  const cls = await apiClass(browser, "E2E guest-first class");
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(`/#/join/${cls.code}`);
+  await page.getByRole("button", { name: "Play as a guest first" }).click();
+  await expect(page).toHaveURL(/#\/case\//);
+  const banner = page.getByRole("region", { name: /guest mode/i });
+  await expect(banner).toContainText("only in this browser");
+  await banner.getByRole("button", { name: "Create account" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create your account" });
+  await dialog.getByLabel(/username/i).fill(randomUsername("e2eucf"));
+  await dialog.getByLabel(/^password$/i).fill(PASSWORD);
+  await dialog.getByRole("button", { name: /create account/i }).click();
+  await dialog.getByRole("button", { name: "I've saved it", exact: true }).click();
+  await expect(page.locator(".toast-host .toast").filter({ hasText: /You joined .*E2E guest-first class/ })).toBeVisible();
+  const mine = (await (await page.request.get("/api/classes")).json()) as { classes: Array<{ id: string }> };
+  expect(mine.classes.map((c) => c.id)).toContain(cls.id);
   await context.close();
   await cls.owner.close();
 });

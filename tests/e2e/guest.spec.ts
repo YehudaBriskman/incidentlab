@@ -95,9 +95,10 @@ test("a guest's sign-out warns that the progress will be lost", async ({ page })
 test("a guest's #/me offers the upgrade, not password or recovery-code forms (#207)", async ({ page }) => {
   await page.request.post("/api/guest", { data: {} });
   await page.goto("/#/me");
-  const upgrade = page.locator(".stats-upgrade");
-  await expect(upgrade.getByRole("heading", { name: "Keep your progress" })).toBeVisible();
-  await expect(upgrade.getByRole("button", { name: /create account/i })).toBeVisible();
+  // The guest banner is the one quiet prompt (#227): no second upgrade card on the page.
+  const banner = page.getByRole("region", { name: /guest mode/i });
+  await expect(banner.getByRole("button", { name: /create account/i })).toBeVisible();
+  await expect(page.locator(".stats-upgrade")).toHaveCount(0);
   await expect(page.locator(".pw-form, .recovery-section")).toHaveCount(0);
   await expect(page.getByText("Change password")).toHaveCount(0);
   // and #/settings/security (#219) shows the same card instead of the forms

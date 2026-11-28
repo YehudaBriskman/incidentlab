@@ -55,6 +55,16 @@
 .answer-label { font-size: var(--type-small-size); }
 .result-panel { padding: var(--pad-card); border: 0; border-radius: var(--radius-card); box-shadow: var(--surface-lift); }
 .result-panel.is-revealed { background: var(--surface); }
+/* a guest's save card after a solve and on the debrief (#227): quiet, the stage's Continue stays the one primary */
+.guest-save {
+  display: grid; gap: var(--gap-related); margin-block-start: var(--gap-stack); padding: var(--pad-card);
+  border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--surface-lift);
+  border-inline-start: 4px solid var(--info-fg);
+}
+.guest-save-title { margin: 0; font-size: var(--type-title-size); line-height: var(--type-title-lh); }
+.guest-save-body { margin: 0; color: var(--text-2); max-inline-size: var(--measure); }
+.guest-save-actions { display: flex; flex-wrap: wrap; gap: var(--gap-related); }
+.guest-save-later { justify-self: start; }
 .breakdown th, .breakdown td { border-bottom-color: color-mix(in oklab, var(--border) 60%, transparent); }
 .breakdown caption { letter-spacing: 0; }
 /* a decorative stroke icon (shell/icons.ts) before its text label: "Answer revealed", "First blood" (#137) */
