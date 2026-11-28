@@ -11,7 +11,8 @@ const ui = {
 };
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/#/");
+  // the dashboard, a page with the app rail (a visitor's landing at #/ has none, #295)
+  await page.goto("/#/home");
   await page.evaluate(() => {
     localStorage.removeItem("il.settings");
     localStorage.setItem("il.lang", "en");
@@ -74,9 +75,7 @@ test("the language switch goes to Hebrew RTL and back, and survives a reload", a
 
 test("navigation marks the current page with aria-current", async ({ page }) => {
   const nav = ui.nav(page);
-  // the landing (#/) is no nav item (#279); Home is the dashboard
-  await expect(nav.locator("[aria-current]")).toHaveCount(0);
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
+  // Home is the dashboard (#279); the landing at #/ is no nav item (landing.spec covers it)
   await expect(page).toHaveURL(/#\/home$/);
   await expect(nav.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
   await nav.getByRole("link", { name: "Cases" }).click();

@@ -28,6 +28,8 @@
   root.dir = lang === "he" ? "rtl" : "ltr";
   if (path !== "") root.setAttribute("data-boot", "app");
   if (signedIn) root.setAttribute("data-signed", "");
+  // the landing has no app rail for visitors (#295); index.html starts with the flag, so a no-JS paint matches
+  if (path !== "") root.removeAttribute("data-landing");
   var raw = null;
   try {
     raw = window.localStorage.getItem("il.settings");
