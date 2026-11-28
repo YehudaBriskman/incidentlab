@@ -18,6 +18,8 @@ export interface NavSection {
   label: string;
   /** Usually a `<ul class="nav-sub-list">` or `<ol>`; any element works. */
   content: HTMLElement;
+  /** False: no visible heading (the content names itself, e.g. one link to the case, #281). Default true. */
+  titled?: boolean;
 }
 
 /**
