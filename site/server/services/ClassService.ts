@@ -9,7 +9,7 @@
 // so the cap can't be exceeded; at worst two racing joiners both back off and one retries.
 import { randomBytes, randomInt } from "node:crypto";
 import { CLASS_CODE_GROUPS, CLASS_DEFAULTS, normalizeClassCode, RECOVERY_CODE_ALPHABET, RECOVERY_CODE_GROUP_LENGTH } from "../../shared/contract.ts";
-import type { AuditEntry, ClassDetail, ClassMember, ClassMembership, ClassRole, ClassSchedule, ClassSummary, UpdateClassRequest } from "../../shared/contract.ts";
+import type { AuditEntry, ClassDetail, ClassGlance, ClassMember, ClassMembership, ClassRole, ClassSchedule, ClassSummary, UpdateClassRequest } from "../../shared/contract.ts";
 import { CLASS_SCHEMA_VERSION, DEFAULT_CLASS_EVENT, DEFAULT_CLASS_SCHEDULE, reverseOf, sameReverse, SITE_OWNER_ID } from "../domain/classes.ts";
 import type { ClassMemberRecord, ClassRecord } from "../domain/classes.ts";
 import { AppError } from "../domain/types.ts";
@@ -62,6 +62,24 @@ export const toClassSummary = (record: ClassRecord, member: ClassMemberRecord | 
   name: record.name,
   status: record.status,
   membership: membershipOf(member),
+});
+
+/** The class's case of the day (#231): the date in its time zone, then that day's case or the default. */
+export const classTodayOf = (schedule: ClassSchedule, now: Date): ClassGlance["today"] => {
+  let date: string;
+  try {
+    date = localDate(now, schedule.timezone);
+  } catch {
+    date = now.toISOString().slice(0, 10);
+  }
+  return { date, caseId: schedule.days[date] ?? schedule.defaultCaseId };
+};
+
+/** What `GET /api/classes` adds for an active member (#231): no extra reads, the class record already has it. */
+export const classGlanceOf = (record: ClassRecord, now: Date): ClassGlance => ({
+  event: record.event,
+  caseIds: record.caseIds,
+  today: classTodayOf(record.schedule, now),
 });
 
 const notFound = (): AppError => new AppError(404, "class not found");
@@ -123,6 +141,7 @@ export class ClassService {
       schedule: { ...DEFAULT_CLASS_SCHEDULE, days: {} },
       event: { ...DEFAULT_CLASS_EVENT },
       caseIds: [],
+      boardIncludesAdmins: false,
     };
     if (!(await this.classes.saveIfMatch(record, null))) {
       await this.classes.releaseCode(joinCodeHash(joinCode));
@@ -157,7 +176,9 @@ export class ClassService {
         return null;
       }
       if (entry === null || !sameReverse(entry, reverseOf(member.data))) await this.classes.saveMemberOf(accountId, classId, reverseOf(member.data));
-      return toClassSummary(found.data, member.data);
+      const summary = toClassSummary(found.data, member.data);
+      // #231: what home and the case page show of each class, so they need no detail call per class
+      return member.data.status === "active" && found.data.status === "active" ? { ...summary, glance: classGlanceOf(found.data, this.now()) } : summary;
     });
     return rows.filter((r): r is ClassSummary => r !== null).sort((a, b) => a.name.localeCompare(b.name));
   }
@@ -188,6 +209,7 @@ export class ClassService {
       ...(schedule === undefined ? {} : { schedule }),
       ...(patch.event === undefined ? {} : { event: patch.event }),
       ...(caseIds === undefined ? {} : { caseIds }),
+      ...(patch.boardIncludesAdmins === undefined ? {} : { boardIncludesAdmins: patch.boardIncludesAdmins }),
     }));
   }
 
@@ -323,6 +345,59 @@ export class ClassService {
     );
     await this.purgeBoard(classId);
     return member;
+  }
+
+  /**
+   * Approves pending requests in one call (#230): every pending one, or only `accountIds`. Ids that aren't a
+   * pending request (already approved, gone, never asked) are skipped, not errors, so a stale list still works.
+   * The board is purged once at the end, not per member.
+   */
+  async approveMany(actor: ClassActor, classId: string, accountIds: readonly string[] | undefined): Promise<{ approved: ClassMember[]; skipped: string[] }> {
+    const access = await this.access(actor, classId);
+    if (!access.isAdmin) throw new AppError(403, "only class admins can do that", { code: "not-class-admin" });
+    this.assertActive(access.found.data);
+    const pending = (await this.classes.listMembers(classId)).filter(({ member }) => member.status === "pending").map(({ accountId }) => accountId);
+    const wanted = accountIds === undefined ? pending : [...new Set(accountIds)];
+    const targets = wanted.filter((id) => pending.includes(id));
+    const skipped = wanted.filter((id) => !pending.includes(id));
+    const decidedAt = this.now().toISOString();
+    const approved = await mapWithConcurrency(targets, (accountId) =>
+      this.changeMember(classId, accountId, (m) => (m.status === "active" ? m : { ...m, status: "active", decidedAt })).catch((): null => null),
+    );
+    const done = approved.filter((m): m is ClassMember => m !== null);
+    if (done.length > 0) await this.purgeBoard(classId);
+    return { approved: done, skipped: [...skipped, ...targets.filter((id) => !done.some((m) => m.accountId === id))] };
+  }
+
+  /**
+   * Hands the class to an active co-admin (#232). Owner or site admin only. The new owner needs room under their
+   * own class limit, like a create. Writes: the class record (ownerId) first, then the new owner's membership,
+   * then the old owner's (who stays an admin). A crash in between leaves two owner flags at worst, which the
+   * next transfer or role change can't make worse: `ownerId` on the class record decides who owns it.
+   */
+  async transferOwnership(actor: ClassActor, classId: string, accountId: string): Promise<ClassDetail> {
+    const access = await this.access(actor, classId);
+    if (!access.isOwner) throw new AppError(403, "only the class owner can do that", { code: "not-class-owner" });
+    const record = access.found.data;
+    this.assertActive(record);
+    if (accountId === record.ownerId) throw new AppError(409, "they already own this class", { code: "already-owner" });
+    const target = await this.targetMember(classId, accountId);
+    if (target.status !== "active" || target.role !== "admin") throw new AppError(409, "make them an admin first", { code: "not-co-admin" });
+    const account = await this.repos.accounts.get(accountId);
+    if (!account || account.data.kind === "guest") throw new AppError(404, "member not found");
+    const limit = account.data.classLimit ?? CLASS_DEFAULTS.OWNED_LIMIT;
+    if ((await this.ownedActive(accountId)) >= limit) throw new AppError(409, "they own as many classes as they may", { code: "class-limit" });
+    const previousOwner = record.ownerId;
+    const detail = await this.mutate(actor, classId, "owner", (r) => ({ ...r, ownerId: accountId }));
+    await this.changeMember(classId, accountId, (m) => ({ ...m, isOwner: true }));
+    if (previousOwner !== SITE_OWNER_ID) {
+      await this.changeMember(classId, previousOwner, (m) => (m.isOwner ? { ...m, isOwner: false, role: "admin" } : m)).catch(() => undefined);
+    }
+    // The caller's own view changes with the transfer: an old owner now sees a co-admin's detail.
+    const after = await this.classes.get(classId);
+    if (!after) return detail;
+    const callerMember = actor.kind === "player" ? ((await this.classes.getMember(classId, actor.account.id))?.data ?? null) : null;
+    return this.toDetail(after.data, callerMember, true);
   }
 
   /**
@@ -551,7 +626,15 @@ export class ClassService {
     if (!isAdmin) return shared;
     return {
       ...shared,
-      admin: { ownerId: record.ownerId, joinMode: record.joinMode, joinCode: record.joinCode, memberLimit: record.memberLimit, createdAt: record.createdAt, updatedAt: record.updatedAt },
+      admin: {
+        ownerId: record.ownerId,
+        joinMode: record.joinMode,
+        joinCode: record.joinCode,
+        memberLimit: record.memberLimit,
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt,
+        boardIncludesAdmins: record.boardIncludesAdmins,
+      },
     };
   }
 }

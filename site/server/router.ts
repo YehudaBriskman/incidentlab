@@ -220,6 +220,9 @@ export const createApp = (deps: AppDeps): App => {
       if (segments.length === 4 && second === "members") return { GET: () => classController.members(req, classId) };
       if (segments.length === 4 && second === "progress") return { GET: () => classController.progress(req, classId) };
       if (segments.length === 4 && second === "reset-requests") return { GET: () => classController.resetRequests(req, classId) };
+      if (segments.length === 4 && second === "transfer") return { POST: () => classController.transfer(req, classId) };
+      if (segments.length === 4 && second === "results.csv") return { GET: () => classController.results(req, classId) };
+      if (segments.length === 5 && second === "members" && third === "approve") return { POST: () => classController.approveMany(req, classId) };
       if (segments.length === 6 && second === "reset-requests" && third !== undefined && fourth === "vouch") {
         const accountId = third;
         return { POST: () => classController.vouch(req, classId, accountId) };

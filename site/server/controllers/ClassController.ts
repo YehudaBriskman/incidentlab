@@ -3,11 +3,13 @@
 import { z } from "zod";
 import {
   AUDIT_ADMIN_ACTOR,
+  ApproveClassMembersRequestSchema,
   CaseIdSchema,
   ClassLimitsRequestSchema,
   CreateClassRequestSchema,
   JoinClassRequestSchema,
   SetClassRoleRequestSchema,
+  TransferClassRequestSchema,
   UpdateClassRequestSchema,
 } from "../../shared/contract.ts";
 import type { AdminClass } from "../../shared/contract.ts";
@@ -187,8 +189,42 @@ export class ClassController {
     const actor = await this.actor(req);
     const caseId = caseIdParam(req);
     const record = await this.classes.requireClassAdmin(actor, classId);
-    if (caseId === null) throw new AppError(400, "caseId is required");
-    return json(200, await this.boards.liveProgress(record, caseId));
+    // #284: without a case, the server picks the one Live should open on (the live event's case first)
+    const picked = caseId ?? (await this.boards.defaultLiveCase(record));
+    if (picked === null) throw new AppError(404, "this class has no case yet", { code: "no-case" });
+    return json(200, await this.boards.liveProgress(record, picked));
+  }
+
+  /** POST /api/classes/:id/members/approve {accountIds?}: approve every pending request, or the listed ones (#230). */
+  async approveMany(req: Request, classId: string): Promise<Response> {
+    const actor = await this.actor(req);
+    const { accountIds } = await parseBody(req, ApproveClassMembersRequestSchema, 64 * 1024);
+    const result = await this.classes.approveMany(actor, classId, accountIds);
+    if (result.approved.length > 0) await this.record(actor, { action: "class.member.approve", target: classId, detail: result.approved.map((m) => m.accountId).join(",") });
+    return json(200, result);
+  }
+
+  /** POST /api/classes/:id/transfer {accountId}: the owner hands the class to a co-admin (#232). */
+  async transfer(req: Request, classId: string): Promise<Response> {
+    const actor = await this.actor(req);
+    const { accountId } = await parseBody(req, TransferClassRequestSchema);
+    return json(200, { class: await this.write(actor, { action: "class.transfer", target: classId, detail: accountId }, () => this.classes.transferOwnership(actor, classId, accountId)) });
+  }
+
+  /** GET /api/classes/:id/results.csv: every active member's class results across the class's cases (#232). */
+  async results(req: Request, classId: string): Promise<Response> {
+    const actor = await this.actor(req);
+    const record = await this.classes.requireClassAdmin(actor, classId);
+    const csv = await this.boards.resultsCsv(record);
+    const day = new Date().toISOString().slice(0, 10);
+    return new Response(csv, {
+      status: 200,
+      headers: {
+        "content-type": "text/csv; charset=utf-8",
+        "content-disposition": `attachment; filename="class-results-${day}.csv"`,
+        "cache-control": "no-store",
+      },
+    });
   }
 
   /**

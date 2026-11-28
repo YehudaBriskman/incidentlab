@@ -190,6 +190,7 @@ const defaultClass: Migration = {
           ? { name: event.data.name, startsAt: event.data.startsAt, endsAt: event.data.endsAt, freezeAt: event.data.freezeAt, announcement: event.data.announcement }
           : { ...DEFAULT_CLASS_EVENT },
         caseIds: [],
+        boardIncludesAdmins: false,
       };
       changed += 1;
       if (!ctx.dryRun && !(await ctx.kv.setIfMatch(classKey, record, null))) return { scanned, changed: 0, note: "Class 1 was created meanwhile: run again" };
