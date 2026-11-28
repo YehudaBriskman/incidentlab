@@ -698,7 +698,7 @@ export type UpdateClassRequest = z.infer<typeof UpdateClassRequestSchema>;
 export const JoinClassRequestSchema = z.object({ code: z.string().trim().min(1).max(64) }).strict();
 /**
  * POST /api/classes/lookup {code} (#226): what the join link names before anyone signs in. Public and no-store, rate
- * limited per address; a miss counts like a wrong join code. Only the name and the owner's username (null for the
+ * limited per address; misses have their own limit, never the join one. Only the name and the owner's username (null for the
  * site-owned class or a deleted owner): never members, codes or settings. 404 for an unknown or archived code.
  */
 export const ClassInviteSchema = z.object({ name: z.string(), ownerName: z.string().nullable() });

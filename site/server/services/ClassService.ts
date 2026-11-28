@@ -35,11 +35,14 @@ export const CLASS_CREATE_LIMIT: RateLimitRule = { bucket: "class-create", max: 
 export const CLASS_JOIN_IP_LIMIT: RateLimitRule = { bucket: "class-join-ip", max: 30, windowMs: 60 * 60_000, message: "too many wrong class codes from this address" };
 export const CLASS_JOIN_ACCOUNT_LIMIT: RateLimitRule = { bucket: "class-join-account", max: 10, windowMs: 60 * 60_000, message: "too many wrong class codes, wait a bit" };
 /**
- * The join link's landing (#226) looks the class up before anyone signs in: every lookup counts here, and a miss
- * also counts in CLASS_JOIN_IP_LIMIT, so lookups never add to the guessing budget. A class of 60 behind one NAT,
- * each opening the link twice, stays well inside it.
+ * The join link's landing (#226) looks the class up before anyone signs in: every lookup counts here (a class of
+ * 60 behind one NAT, each opening the link a few times, stays inside it), and a miss also counts in its own
+ * bucket. Misses don't share CLASS_JOIN_IP_LIMIT on purpose: a stale link opened by a whole classroom would
+ * otherwise lock that room out of joining with the right code for an hour. 60 more guesses an hour per address
+ * against a 49-bit code changes nothing.
  */
-export const CLASS_LOOKUP_IP_LIMIT: RateLimitRule = { bucket: "class-lookup-ip", max: 240, windowMs: 60 * 60_000, message: "too many class lookups from this address" };
+export const CLASS_LOOKUP_IP_LIMIT: RateLimitRule = { bucket: "class-lookup-ip", max: 300, windowMs: 60 * 60_000, message: "too many class lookups from this address" };
+export const CLASS_LOOKUP_MISS_IP_LIMIT: RateLimitRule = { bucket: "class-lookup-miss-ip", max: 60, windowMs: 60 * 60_000, message: "too many unknown class codes from this address" };
 
 /** Who is calling a class route: the site admin (ADMIN_KEY) or an approved player. */
 export type ClassActor = { readonly kind: "site-admin"; readonly via: AuditEntry["via"] } | { readonly kind: "player"; readonly account: AccountRecord };
@@ -295,15 +298,15 @@ export class ClassService {
 
   /**
    * What a join link names (#226): the class name and its owner's username, nothing else. Anyone may ask; the
-   * address is rate limited, and an unknown or archived code is a 404 that counts like a wrong join.
+   * address is rate limited, and an unknown or archived code is a 404 that counts as a miss.
    */
   async lookup(code: string, ip: string): Promise<ClassInvite> {
     await this.limiter.assertAllowed(CLASS_LOOKUP_IP_LIMIT, ip);
-    await this.limiter.assertAllowed(CLASS_JOIN_IP_LIMIT, ip);
+    await this.limiter.assertAllowed(CLASS_LOOKUP_MISS_IP_LIMIT, ip);
     await this.limiter.hit(CLASS_LOOKUP_IP_LIMIT, ip);
     const found = await this.findByCode(code);
     if (!found) {
-      await this.limiter.hit(CLASS_JOIN_IP_LIMIT, ip);
+      await this.limiter.hit(CLASS_LOOKUP_MISS_IP_LIMIT, ip);
       throw new AppError(404, "no class has that code");
     }
     const ownerId = found.data.ownerId;
