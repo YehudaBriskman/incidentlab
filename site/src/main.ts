@@ -243,7 +243,8 @@ function isKnownCase(id: string): boolean {
 function asideRoute(parts: readonly string[]): boolean {
   const [section, id, sub] = parts;
   if (parseSettingsRoute(parts)?.kind === "section") return true; // the settings sections list (#219)
-  return section === "case" && id !== undefined && parts.length === 3 && (sub === "toolbox" || sub === "explorer");
+  // The Explorer draws its own files pane (#280), so only the Toolbox takes the frame's page panel.
+  return section === "case" && id !== undefined && parts.length === 3 && sub === "toolbox";
 }
 
 function route(): void {
@@ -272,6 +273,8 @@ function route(): void {
   try {
     // #279: #/ is the landing for everyone; Home (#/home) is the dashboard (continue, today, classes, streak, a few
     // recommended cases); Cases is the catalog (#221).
+    // The landing's route flag (#295): CSS drops the app rail for visitors there (settings-boot.js sets it first).
+    document.documentElement.toggleAttribute("data-landing", parts.length === 0);
     if (parts.length === 0) {
       mount(landingView());
       return;
