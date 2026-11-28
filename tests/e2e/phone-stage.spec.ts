@@ -1,7 +1,8 @@
-// The case stage on phones (#132, #213, #218): at 390px a segmented Question | Commands | Evidence control switches
-// panes, and a [input][Check] bar pinned to the bottom edge shows while the real answer field is off screen (another
-// pane), answers through the same form and never covers a focused control; command rows show title and syntax and
-// open for details (#214); Evidence leads into the Explorer. Every test makes its own data through the API.
+// The case workspace on phones (#132, #218, #281): at 390px a segmented Question | Evidence | Commands | Hints control
+// switches tabs, and a [input][Check] bar pinned to the bottom edge (the phone's answer dock) shows while the real
+// answer field is off screen (another tab), answers through the same form, moves on in place after a solve and
+// never covers a focused control; command rows show title and syntax and open for details (#214); the Evidence tab
+// is the Explorer itself. Every test makes its own data through the API.
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { answerFor, approveAccount, randomUsername, scheduleToday } from "./support";
 
@@ -12,8 +13,8 @@ const ui = {
   bar: (p: Page) => p.getByRole("form", { name: "Answer this stage" }),
   barInput: (p: Page) => ui.bar(p).getByRole("textbox"),
   barCheck: (p: Page) => ui.bar(p).getByRole("button", { name: "Check" }),
-  field: (p: Page) => p.locator(".answer-form input"),
-  tab: (p: Page, name: string) => p.getByRole("tablist", { name: "Workbench" }).getByRole("tab", { name: new RegExp(`^${name}`) }),
+  field: (p: Page) => p.locator("#stage .answer-form input"),
+  tab: (p: Page, name: string) => p.getByRole("tablist", { name: "Case" }).getByRole("tab", { name: new RegExp(`^${name}`) }),
 };
 
 /** A signed-in player with Stage 1 active on today's case. */
@@ -45,7 +46,7 @@ test.describe("390px", () => {
 
     // On Commands the field is in a hidden pane: the bar is pinned to the bottom edge (#218).
     await ui.tab(page, "Commands").click();
-    await expect(page).toHaveURL(/[?&]pane=commands/);
+    await expect(page).toHaveURL(/[?&]tab=commands/);
     await expect(ui.bar(page)).toBeVisible();
     await expect(ui.bar(page)).toBeInViewport();
     expect(await ui.bar(page).evaluate((el) => getComputedStyle(el).position)).toBe("fixed");
@@ -55,7 +56,7 @@ test.describe("390px", () => {
 
     // A focused control is never under the bar (WCAG 2.4.11): focus the last command row from the top of the page.
     await page.evaluate(() => document.querySelector(".app-content")?.scrollTo(0, 0));
-    const last = page.locator(".tool-list .cmd-sum").last();
+    const last = page.locator(".ws-pane-commands .tool-list .cmd:not([hidden]) .cmd-sum").last();
     await last.focus();
     await expect(last).toBeFocused();
     const rowBox = await last.boundingBox();
@@ -75,20 +76,23 @@ test.describe("390px", () => {
     await expect(ui.field(page)).toHaveValue("not a time");
     await expect(ui.bar(page)).toBeHidden();
 
-    // The right answer from the bar on the Evidence pane solves the stage and shows the result.
+    // The right answer from the bar on the Evidence tab solves the stage and moves on in place (#281): the same
+    // tab, and the bar now answers Stage 2 and says Stage 1 was solved.
     await ui.tab(page, "Evidence").click();
     await expect(ui.bar(page)).toBeVisible();
     await ui.barInput(page).fill(answerFor(CASE_ID, "q1"));
     await ui.barInput(page).press("Enter");
-    await expect(page.locator(".result-title")).toBeFocused();
-    await expect(ui.bar(page)).toHaveCount(0); // solved stages have no bar
+    await expect(ui.bar(page)).toContainText(/Stage 1 solved/);
+    await expect(ui.barInput(page)).toBeFocused();
+    await expect(ui.barInput(page)).toHaveAccessibleName(/stage 2/);
+    await expect(ui.tab(page, "Evidence")).toHaveAttribute("aria-selected", "true");
     expect(errors).toEqual([]);
   });
 
   test("command rows show title and syntax and open for details; Evidence leads into the Explorer", async ({ page, request }) => {
     await onStageOne(page, request);
     await ui.tab(page, "Commands").click();
-    const row = page.locator(".tool-list .cmd").first();
+    const row = page.locator(".ws-pane-commands .tool-list .cmd:not([hidden])").first();
     await expect(row.locator(".cmd-title")).toBeVisible();
     await expect(row.locator(".cmd-line")).toBeVisible();
     await expect(row.locator(".cmd-body")).toBeHidden();
@@ -99,13 +103,13 @@ test.describe("390px", () => {
     await expect(row.locator(".cmd-body")).toBeVisible();
     await expect(row.locator(".btn-reveal")).toBeVisible();
 
-    // The Evidence pane: the way into the Explorer, and every file as a link that opens it there.
+    // The Evidence tab is the Explorer itself, with its files a tap away.
     await ui.tab(page, "Evidence").click();
     const evidence = page.getByRole("tabpanel", { name: /^Evidence/ });
-    await expect(evidence.getByRole("link", { name: /Evidence Explorer/ })).toBeVisible();
-    expect(await evidence.locator(`a.ev-link[href^="#/case/${CASE_ID}/explorer?f="]`).count()).toBeGreaterThan(0);
+    await expect(evidence.locator(".ex-files-btn")).toBeVisible();
+    await expect(evidence.locator(".ex-toolbar")).toBeVisible();
     // the segments are touch-sized
-    for (const tab of await page.getByRole("tablist", { name: "Workbench" }).getByRole("tab").all()) expect((await tab.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    for (const tab of await page.getByRole("tablist", { name: "Case" }).getByRole("tab").all()) expect((await tab.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   });
 
   test("Hebrew: the bar is right-to-left around an LTR answer field, with no horizontal overflow", async ({ page, request }) => {
@@ -123,10 +127,12 @@ test("desktop: no answer bar; command rows are one line each and start closed", 
   await page.setViewportSize({ width: 1440, height: 900 });
   await onStageOne(page, request);
   await expect(page.locator(".answer-bar")).toBeHidden();
-  const rows = page.locator(".tool-list .cmd");
+  await page.getByRole("tablist", { name: "Case" }).getByRole("tab", { name: /^Commands/ }).click();
+  await expect(page.locator(".answer-bar")).toBeHidden(); // the dock in the head answers above 640px
+  const rows = page.locator(".ws-pane-commands .tool-list .cmd:not([hidden])");
   await expect(rows.first().locator(".cmd-body")).toBeHidden();
-  // one shell switch for the stage's list, no per-row tabs
+  // one shell switch for the list, no per-row tabs
   await expect(page.locator(".tool-list").getByRole("tab")).toHaveCount(0);
-  await expect(page.locator("#stage").getByRole("radio", { name: "PowerShell", exact: true })).toHaveCount(1);
+  await expect(page.locator(".ws-pane-commands").getByRole("radio", { name: "PowerShell", exact: true })).toHaveCount(1);
   for (const height of await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(height).toBeLessThan(64);
 });

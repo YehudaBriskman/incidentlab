@@ -1,7 +1,7 @@
-// Answering from the Explorer and the Toolbox (#215): a docked "Current question" strip with the case page's own
-// answer form. Its draft is the case page's draft, a solve offers "Next stage →" back to the case, and the case
-// page in the same tab and in a second tab follows the answer. Signed out, the strip is the gate prompt instead.
-// Every test makes its own player through the API (CI is unseeded).
+// Answering from the Evidence and Commands tabs (#215, #281): the answer dock in the case head uses the Question tab's
+// answer form, so its draft is the same draft; a solve moves on in place on the same tab ("✓ Stage 1 solved …
+// Stage 2"), and the case in a second tab follows the answer. Signed out there is no dock: the Question tab is the
+// gate. Every test makes its own player through the API (CI is unseeded).
 import { expect, test, type Page } from "@playwright/test";
 import { answerFor, randomUsername, scheduleToday } from "./support";
 
@@ -9,11 +9,12 @@ const CASE_ID = "ghost-in-the-network";
 const PASSWORD = "e2e-password-123";
 
 const ui = {
-  strip: (p: Page) => p.locator("section.q-strip"),
-  stripField: (p: Page) => p.locator("section.q-strip .answer-form input"),
-  stripCheck: (p: Page) => p.locator("section.q-strip .answer-form").getByRole("button", { name: "Check answer" }),
-  stripDone: (p: Page) => p.locator("section.q-strip .q-strip-done"),
-  stripToggle: (p: Page) => p.locator("section.q-strip .q-strip-toggle"),
+  dock: (p: Page) => p.getByRole("region", { name: "Answer the current stage" }),
+  dockField: (p: Page) => p.locator(".ws-dock .dock-form input"),
+  dockCheck: (p: Page) => p.locator(".ws-dock .dock-form").getByRole("button", { name: "Check" }),
+  dockSolved: (p: Page) => p.locator(".ws-dock .dock-solved"),
+  dockToggle: (p: Page) => p.locator(".ws-dock .dock-toggle"),
+  tab: (p: Page, name: string) => p.getByRole("tablist", { name: "Case" }).getByRole("tab", { name: new RegExp(`^${name}`) }),
   caseField: (p: Page) => p.locator("#stage .answer-form input"),
   caseKicker: (p: Page) => p.locator("#stage .stage-kicker"),
 };
@@ -33,91 +34,96 @@ test.beforeEach(async ({ request }) => {
 
 test.use({ viewport: { width: 1280, height: 800 } });
 
-test("Explorer: the strip shares the case page's draft, and a solve moves the case page on in this tab and another", async ({ page, context }) => {
+test("Evidence: the dock shares the Question tab's draft, and a solve moves on in place here and in another tab", async ({ page, context }) => {
   await onStageOne(page);
-  // A second tab on the case page, Stage 1.
+  // A second tab on the Question tab, Stage 1.
   const other = await context.newPage();
-  await other.goto(`/#/case/${CASE_ID}`);
+  await other.goto(`/#/case/${CASE_ID}?tab=question`);
   await expect(ui.caseKicker(other)).toContainText(/stage 1 of 6/i);
 
   await page.goto(`/#/case/${CASE_ID}/explorer?f=README_FIRST.txt`);
-  const strip = ui.strip(page);
-  await expect(strip).toHaveAccessibleName(/Current question/);
+  await expect(page).toHaveURL(/tab=evidence&f=README_FIRST\.txt/);
+  await expect(ui.dock(page)).toBeVisible();
   // One line until opened: the stage line is a disclosure that shows the prompt.
-  await expect(ui.stripToggle(page)).toHaveAttribute("aria-expanded", "false");
-  await expect(ui.stripToggle(page)).toContainText(/Stage 1 of 6/);
-  await ui.stripToggle(page).click();
-  await expect(ui.stripToggle(page)).toHaveAttribute("aria-expanded", "true");
-  await expect(strip.locator(".q-strip-prompt")).toBeVisible();
-  await ui.stripToggle(page).click();
-  await expect(strip.locator(".q-strip-prompt")).toBeHidden();
+  await expect(ui.dockToggle(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(ui.dockToggle(page)).toContainText(/Stage 1/);
+  await ui.dockToggle(page).click();
+  await expect(ui.dockToggle(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".dock-prompt")).toBeVisible();
+  await ui.dockToggle(page).click();
+  await expect(page.locator(".dock-prompt")).toBeHidden();
 
-  // The draft is the case page's draft: typed here, it is in the case's field after the round trip.
-  await ui.stripField(page).fill("01:02:03");
-  await page.getByRole("link", { name: /Back to case/ }).click();
+  // The draft is the Question tab's draft, both ways.
+  await ui.dockField(page).fill("01:02:03");
+  await ui.tab(page, "Question").click();
   await expect(ui.caseField(page)).toHaveValue("01:02:03");
-  await page.goBack();
-  await expect(ui.stripField(page)).toHaveValue("01:02:03");
+  await ui.caseField(page).fill("01:02:04");
+  await ui.tab(page, "Evidence").click();
+  await expect(ui.dockField(page)).toHaveValue("01:02:04");
 
-  // A solve announces itself in the strip, takes focus and offers the next stage on the case page.
-  await ui.stripField(page).fill(answerFor(CASE_ID, "q1"));
-  await ui.stripCheck(page).click();
-  await expect(ui.stripDone(page)).toHaveText(/Stage 1 solved/);
-  await expect(ui.stripDone(page)).toBeFocused();
+  // A solve says so in the dock, moves the dock to Stage 2 on the same tab and keeps the caret in the dock.
+  await ui.dockField(page).fill(answerFor(CASE_ID, "q1"));
+  await ui.dockCheck(page).click();
+  await expect(ui.dockSolved(page)).toHaveText(/Stage 1 solved/);
+  await expect(ui.dockToggle(page)).toContainText(/Stage 2/);
+  await expect(ui.dockField(page)).toBeFocused();
   await expect(page.locator("body > p[role=status]")).toHaveText(/Solved/);
+  await expect(page).toHaveURL(/tab=evidence/);
+  await expect(page.locator(".ex-title")).toContainText("README_FIRST.txt");
 
   // The other tab follows over the BroadcastChannel, with no reload.
   await expect(ui.caseKicker(other)).toContainText(/stage 2 of 6/i);
 
-  // "Answer stage 2 here" keeps the player in the Explorer with the next question.
-  await strip.getByRole("button", { name: "Answer stage 2 here" }).click();
-  await expect(ui.stripToggle(page)).toContainText(/Stage 2 of 6/);
-  await expect(ui.stripField(page)).toBeFocused();
-
   await page.reload();
-  await expect(ui.stripToggle(page)).toContainText(/Stage 2 of 6/);
+  await expect(ui.dockToggle(page)).toContainText(/Stage 2/);
 });
 
-test("Toolbox: a wrong answer and a solve from the strip reach the case page, and Next stage leads there", async ({ page, context }) => {
+test("Commands: a wrong answer and a solve from the dock reach the Question tab here and in another tab", async ({ page, context }) => {
   await onStageOne(page);
   const other = await context.newPage();
-  await other.goto(`/#/case/${CASE_ID}`);
+  await other.goto(`/#/case/${CASE_ID}?tab=question`);
   await expect(ui.caseKicker(other)).toContainText(/stage 1 of 6/i);
 
   await page.goto(`/#/case/${CASE_ID}/toolbox`);
-  await expect(page.getByRole("heading", { level: 1, name: "All commands" })).toBeVisible();
-  await expect(ui.stripToggle(page)).toContainText(/Stage 1 of 6/);
+  await expect(page).toHaveURL(/tab=commands/);
+  await expect(page.locator("h1")).toHaveText("Ghost in the Network");
+  await expect(ui.dockToggle(page)).toContainText(/Stage 1/);
 
-  // A wrong value is charged once and said in the strip; the other tab's meter counts it.
-  await ui.stripField(page).fill("12:00:00");
-  await ui.stripCheck(page).click();
-  await expect(ui.strip(page).locator(".feedback")).toContainText(/wrong value/i);
+  // A wrong value is charged once and said in the dock; the other tab's form counts it.
+  await ui.dockField(page).fill("12:00:00");
+  await ui.dockCheck(page).click();
+  await expect(ui.dock(page).locator(".feedback")).toContainText(/wrong value/i);
   await expect(other.locator("#stage .answer-form .feedback")).toContainText("1 wrong attempt so far");
 
-  await ui.stripField(page).fill(answerFor(CASE_ID, "q1"));
-  await ui.stripCheck(page).click();
-  await expect(ui.stripDone(page)).toHaveText(/Stage 1 solved/);
+  await ui.dockField(page).fill(answerFor(CASE_ID, "q1"));
+  await ui.dockCheck(page).click();
+  await expect(ui.dockSolved(page)).toHaveText(/Stage 1 solved/);
   await expect(ui.caseKicker(other)).toContainText(/stage 2 of 6/i);
+  await expect(ui.tab(page, "Commands")).toHaveAttribute("aria-selected", "true");
 
-  await ui.strip(page).getByRole("link", { name: "Next stage →" }).click();
-  await expect(page).toHaveURL(new RegExp(`#/case/${CASE_ID}$`));
+  // The Question tab has moved on too.
+  await ui.tab(page, "Question").click();
   await expect(ui.caseKicker(page)).toContainText(/stage 2 of 6/i);
 });
 
-test("signed out, the Explorer's strip is the gate prompt; a guest then gets the start-the-case prompt", async ({ page }) => {
+test("signed out there is no dock: the Question tab is the gate, and a guest gets the start prompt", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("il.lang", "en"));
-  await page.goto(`/#/case/${CASE_ID}/explorer`);
-  const strip = ui.strip(page);
-  await expect(strip).toContainText("Sign in to answer from here");
-  await expect(strip.locator("input")).toHaveCount(0);
-  await expect(strip.getByRole("link", { name: "Sign in on the case page" })).toHaveAttribute("href", `#/case/${CASE_ID}`);
-  await strip.getByRole("button", { name: "Play as guest" }).click();
-  await expect(strip).toContainText(/Start the case on the case page/);
-  await expect(strip.locator("input")).toHaveCount(0);
+  await page.goto(`/#/case/${CASE_ID}?tab=evidence`);
+  await expect(ui.tab(page, "Evidence")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".ws-dock")).toBeHidden();
+  await expect(page.getByRole("tablist", { name: "Case" }).getByRole("tab")).toHaveText([/^Question/, /^Evidence/, /^Commands/]);
+  await ui.tab(page, "Question").click();
+  await page.getByRole("button", { name: /Play now/ }).click();
+  await expect(ui.tab(page, "Hints")).toBeVisible();
+  await ui.tab(page, "Evidence").click();
+  await expect(ui.dock(page)).toContainText("Answers open once you start the case.");
+  await ui.dock(page).getByRole("button", { name: "Go to setup" }).click();
+  await expect(ui.tab(page, "Question")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("#stage .stage-goal")).toBeFocused();
 });
 
 test.describe("Explorer layout and filters (#217)", () => {
-  const route = "/#/case/3am-outage/explorer";
+  const route = "/#/case/3am-outage?tab=evidence";
   const count = (p: Page) => p.locator(".ex-count");
   const LOADED = / of [\d,]+ lines?/;
   const countOf = async (p: Page): Promise<number> => Number(/^([\d,]+) of/.exec((await count(p).textContent()) ?? "")?.[1]?.replace(/,/g, "") ?? "NaN");
@@ -127,7 +133,7 @@ test.describe("Explorer layout and filters (#217)", () => {
   for (const [w, hgt, min] of [[1280, 800, 13], [1440, 900, 20]] as const) {
     test(`${w}x${hgt}: the log fills the height with no page scroll`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: hgt });
-      await page.goto(`${route}?f=nginx/access.log`);
+      await page.goto(`${route}&f=nginx/access.log`);
       await expect(count(page)).toHaveText(LOADED, { timeout: 60_000 });
       await expect.poll(() => page.locator(".ex-rows .ex-row[data-row]").count()).toBeGreaterThan(min);
       const m = await page.evaluate(() => {
@@ -161,7 +167,7 @@ test.describe("Explorer layout and filters (#217)", () => {
   });
 
   test("filter chips: each active filter is a chip whose × removes it and moves focus on", async ({ page }) => {
-    await page.goto(`${route}?f=deploys/deploys.log`);
+    await page.goto(`${route}&f=deploys/deploys.log`);
     await expect(count(page)).toHaveText(LOADED, { timeout: 60_000 });
     const total = await countOf(page);
     const chips = page.getByRole("list", { name: "Active filters" });
@@ -208,7 +214,7 @@ test.describe("Explorer layout and filters (#217)", () => {
   });
 
   test("Analyze: JSON conditions, columns and aggregations sit beside the log, with the count of active settings", async ({ page }) => {
-    await page.goto(`${route}?f=app/checkout-service.log`);
+    await page.goto(`${route}&f=app/checkout-service.log`);
     await expect(count(page)).toHaveText(LOADED, { timeout: 60_000 });
     const total = await countOf(page);
     const more = page.getByRole("button", { name: /^Analyze/ });

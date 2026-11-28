@@ -21,7 +21,7 @@ const ui = {
 const LOADED = / of [\d,]+ lines?/;
 
 test("first-shift: the Explorer tip for stage 4 counts the broken page's 404s", async ({ page }) => {
-  await page.goto(`/#/case/${CASE_ID}/explorer`);
+  await page.goto(`/#/case/${CASE_ID}?tab=evidence`);
   for (const path of ["README_FIRST.txt", "access.log", "deploy.log", "team-chat.txt"]) await expect(ui.file(page, path)).toBeVisible();
   await ui.file(page, "access.log").click();
   await expect(ui.count(page)).toHaveText(LOADED, { timeout: 60_000 });

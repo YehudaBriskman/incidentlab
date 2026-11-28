@@ -5,7 +5,7 @@ const CASE_ID = "ghost-in-the-network";
 
 test("a tooltip open on the Explorer is gone after going to the case page", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/#/case/${CASE_ID}/explorer`);
+  await page.goto(`/#/case/${CASE_ID}?tab=evidence`);
   const file = page.locator("#ex-files button").first();
   await expect(file).toBeVisible();
   await file.hover();
