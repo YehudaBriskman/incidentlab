@@ -190,6 +190,16 @@ export class EventProgressRepository {
     const rows = await mapWithConcurrency(keys, async (key) => parseVersioned(await this.kv.get(key), ProgressRecordSchema)?.data ?? null);
     return rows.filter((r): r is ProgressRecord => r !== null);
   }
+  /** How many event runs each case of one event occurrence has (#284): one key listing, no reads. */
+  async caseCounts(classId: string, eventKey: string): Promise<Map<string, number>> {
+    const prefix = this.prefix(classId, eventKey);
+    const counts = new Map<string, number>();
+    for (const key of await this.kv.listKeys(prefix)) {
+      const caseId = key.slice(prefix.length).split(":")[0];
+      if (caseId !== undefined && caseId !== "") counts.set(caseId, (counts.get(caseId) ?? 0) + 1);
+    }
+    return counts;
+  }
 }
 
 export const DEFAULT_SCHEDULE: Schedule = { timezone: "Asia/Jerusalem", defaultCaseId: null, days: {}, lockToToday: false };

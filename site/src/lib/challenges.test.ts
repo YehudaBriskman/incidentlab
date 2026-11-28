@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { achievementProgress, boardEntryFor, classEventPhase, classRoleKind, dateInZone, homeClasses, isClassBoardFrozen, nextAchievement, pickClassEvent } from "./challenges.ts";
+import { achievementProgress, assignedCases, boardEntryFor, classEventPhase, classRoleKind, classTodays, dateInZone, glancedClasses, homeClasses, isClassBoardFrozen, nextAchievement, pickClassEvent } from "./challenges.ts";
+import type { ClassSummary } from "../../shared/contract";
 
 const NOW = Date.parse("2026-11-27T20:00:00Z");
 const IDS = ["first-blood", "clean-case", "speedrun", "no-hints-5", "all-cases", "streak-3", "streak-7"];
@@ -85,4 +86,34 @@ test("the class event on a case page: live first (ending soonest), then one star
   // a class that assigned other cases doesn't count here; no assigned cases means any public case
   assert.equal(pickClassEvent([cls("a", live30m, ["case-b"]), cls("b", live1h, [])], "case-a", NOW)?.classId, "b");
   assert.equal(pickClassEvent([cls("a", live30m, ["case-a"])], "case-a", NOW)?.classId, "a");
+});
+
+test("class glances (#231): active classes only; assigned cases by name; class todays that aren't the site's", () => {
+  const event = { name: "", startsAt: null, endsAt: null, freezeAt: null, announcement: null };
+  const summary = (id: string, caseIds: string[], today: string | null, extra: Partial<ClassSummary> = {}): ClassSummary => ({
+    id,
+    name: `Class ${id}`,
+    status: "active",
+    membership: { role: "member", status: "active", isOwner: false },
+    glance: { event, caseIds, today: { date: "2026-11-27", caseId: today } },
+    ...extra,
+  });
+  const all = [
+    summary("a", ["c1", "c2"], "c1"),
+    summary("b", ["c2"], "c3"),
+    summary("c", [], "site"),
+    summary("p", ["c9"], "c9", { membership: { role: "member", status: "pending", isOwner: false } }),
+    summary("z", ["c8"], "c8", { status: "archived" }),
+  ];
+  const glanced = glancedClasses(all);
+  assert.deepEqual(glanced.map((c) => c.id), ["a", "b", "c"], "pending requests and archived classes carry nothing");
+  const assigned = assignedCases(glanced);
+  assert.deepEqual(assigned.get("c2"), ["Class a", "Class b"]);
+  assert.deepEqual(assigned.get("c1"), ["Class a"]);
+  assert.equal(assigned.has("site"), false, "a class with no assigned cases marks none");
+  assert.equal(assigned.has("c9"), false);
+  assert.deepEqual(classTodays(glanced, "site"), [
+    { classId: "a", className: "Class a", caseId: "c1" },
+    { classId: "b", className: "Class b", caseId: "c3" },
+  ]);
 });

@@ -41,6 +41,8 @@ export const ClassRecordSchema = z.object({
   event: ClassEventSchema.default({ ...DEFAULT_CLASS_EVENT }),
   /** assigned cases; [] = any public case */
   caseIds: z.array(z.string()).default([]),
+  /** additive (#232): the class's admins rank on its board and can take its first bloods; off by default */
+  boardIncludesAdmins: z.boolean().default(false),
 });
 export type ClassRecord = z.infer<typeof ClassRecordSchema>;
 

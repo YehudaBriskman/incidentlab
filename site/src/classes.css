@@ -153,3 +153,46 @@
 @media (min-width: 641px) and (max-width: 800px) {
   .app-content[data-layout="fit"] .classes-grid { grid-template-rows: minmax(12rem, 1fr) auto; }
 }
+
+/* ---- class tools (#230, #232, #284) ---- */
+/* The QR code (D7): dark modules on a light tile in every theme and in forced colours, because scanners read dark
+   on light; a 4-module quiet zone is part of the SVG. */
+.qr-code { --qr-ink: oklch(0 0 0); --qr-paper: oklch(1 0 0); display: block; inline-size: 100%; block-size: auto; border-radius: var(--radius-sm); forced-color-adjust: none; }
+.qr-code .qr-paper { fill: var(--qr-paper); }
+.qr-code .qr-ink { fill: var(--qr-ink); }
+.class-invite .admin-h2 { margin-block-end: var(--space-3); }
+.invite-body { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.invite-qr { margin: 0; inline-size: 11rem; }
+.invite-text { display: flex; flex-direction: column; gap: var(--gap-related); min-inline-size: 0; }
+.invite-text > p { margin: 0; }
+.invite-field { display: flex; flex-direction: column; gap: var(--space-1); min-inline-size: 0; }
+.invite-field .class-share { margin-block-end: 0; }
+.invite-code { font-family: var(--font-mono); font-size: var(--type-title-size); font-weight: 600; color: var(--text-1); }
+.invite-link { font-size: var(--type-small-size); }
+.invite-actions { display: flex; flex-wrap: wrap; gap: var(--gap-related); }
+.invite-large-body { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center; }
+.invite-large-body > p { margin: 0; }
+.invite-large-qr { inline-size: min(70vmin, 36rem); }
+.invite-large-code { font-family: var(--font-mono); font-size: clamp(2rem, 6vmin, 4rem); font-weight: 600; color: var(--text-1); }
+.invite-large-link { font-family: var(--font-mono); color: var(--text-2); overflow-wrap: anywhere; }
+/* approve all or the ticked requests; the refresh line above them */
+.class-refresh, .class-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related) var(--space-3); margin-block-end: var(--space-2); }
+.class-refresh[hidden], .class-bulk[hidden], .class-req-all[hidden], .class-bulk [hidden], .class-refresh [hidden] { display: none; }
+.class-bulk .class-req-all { margin-inline-end: auto; align-items: center; min-block-size: var(--target-min); }
+.class-bulk-status { margin: 0 0 var(--space-2); }
+.class-bulk-status:empty { display: none; }
+.class-request:has(.class-req-check) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.class-req-check { display: inline-flex; align-items: center; justify-content: center; min-inline-size: var(--target-min); min-block-size: var(--target-min); cursor: pointer; }
+/* Live during a class event (#284): the event's clock over the panel */
+.class-live-event { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related) var(--space-3); margin-block-end: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--info-bg); font-variant-numeric: tabular-nums; }
+.class-live-event[hidden] { display: none; }
+.class-live-event .home-class-event { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; color: var(--text-1); }
+.class-live-event .home-class-event-name { font-weight: 600; }
+.class-live-event .home-class-event.is-live .dot { background: var(--info-fg); }
+.class-live-event .home-class-event [hidden] { display: none; }
+.class-event-actions { display: flex; flex-wrap: wrap; gap: var(--gap-related); margin-block-start: var(--space-3); }
+@media (max-width: 600px) {
+  .invite-body { grid-template-columns: minmax(0, 1fr); }
+  .invite-qr { inline-size: min(100%, 14rem); justify-self: center; }
+  .class-request:has(.class-req-check) { grid-template-columns: auto minmax(0, 1fr) auto; }
+}

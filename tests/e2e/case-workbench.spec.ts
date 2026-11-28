@@ -130,7 +130,7 @@ test.describe("1280x800", () => {
     await expect(page.getByRole("dialog", { name: "Costs so far" })).toContainText(/1 of \d+ hints/);
   });
 
-  test("the status line shows the player's class event for this case", async ({ page }) => {
+  test("the top bar shows the player's class event for this case, the status line no second clock (#283)", async ({ page }) => {
     await onStageOne(page, {
       before: async () => {
         const created = await page.request.post("/api/classes", { data: { name: "E2E bench class" } });
@@ -143,11 +143,13 @@ test.describe("1280x800", () => {
         expect(patched.status(), await patched.text()).toBe(200);
       },
     });
-    const event = ui.status(page).locator(".cs-event");
-    await expect(event).toBeVisible();
-    await expect(event).toContainText("E2E bench class");
-    await expect(event).toContainText("Bench night");
-    await expect(event).toContainText(/ends in \d/);
+    const chip = page.locator(".topbar .status-chip.is-class");
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText("Class");
+    await expect(chip).toContainText("Bench night");
+    await expect(chip).toContainText(/ends in \d/);
+    await expect(chip).toHaveAccessibleName(/E2E bench class/);
+    await expect(ui.status(page).locator(".home-class-event")).toHaveCount(0);
   });
 });
 
@@ -168,7 +170,7 @@ test.describe("phones with a live class event (#275)", () => {
     test.describe(`${width}px`, () => {
       test.use({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
 
-      test("the status line keeps the stage, the costs and the event, none cut off", async ({ page }) => {
+      test("the status line keeps the stage and the costs, none cut off; the top bar names the event", async ({ page }) => {
         await onStageOne(page, {
           before: async () => {
             const created = await page.request.post("/api/classes", { data: { name: "E2E phone class" } });
@@ -182,7 +184,9 @@ test.describe("phones with a live class event (#275)", () => {
           },
         });
         const status = ui.status(page);
-        await expect(status.locator(".cs-event")).toContainText("Phone night");
+        // #283: the class event's clock is the top bar's chip, which keeps the event's name on phones
+        await expect(page.locator(".topbar .status-chip.is-class .status-title")).toHaveText("Phone night");
+        await expect(page.locator(".topbar .status-chip.is-class .status-title")).toBeVisible();
         const layout = await status.locator(".cs-line").evaluate((line) => ({
           clipped: [...line.querySelectorAll<HTMLElement>(".cs-item")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className),
           overflow: line.scrollWidth - line.clientWidth,
@@ -190,7 +194,7 @@ test.describe("phones with a live class event (#275)", () => {
         }));
         expect(layout.clipped).toEqual([]);
         expect(layout.overflow).toBeLessThanOrEqual(0);
-        expect(layout.height).toBeLessThanOrEqual(76); // two rows: the line, then the event
+        expect(layout.height).toBeLessThanOrEqual(76); // at most two rows
         await expect(status.getByRole("button", { name: "Costs so far" })).toBeInViewport({ ratio: 1 });
       });
     });

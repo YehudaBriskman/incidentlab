@@ -1,15 +1,25 @@
 // Class management (#/class/<id>/manage, #182): the manage panels of views/manage/* mounted with class-scoped
 // calls (lib/class-api.ts), for the class's admins and the site admin. Sections, in the global nav under Classes:
-// - Members (manage/classMembers.ts): requests, approve or decline, promote or demote, remove; the actions follow
-//   the permission matrix in docs/API.md. There is no password reset and no account delete here.
+// - Members (manage/classMembers.ts): the invite panel (code, link, QR code; #230), requests (approve one, the
+//   ticked ones or all), promote or demote, remove; the actions follow the permission matrix in docs/API.md. There
+//   is no password reset and no account delete here. While requests may arrive (a request is pending, the class
+//   asks for approval, or nobody has joined yet) the member list reloads every 20 s, only while Members is on
+//   screen and the tab is visible, for at most 30 minutes without a change.
 // - Live (manage/live.ts) on /api/classes/:id/progress: polled at most every 15 s, only while it is the section
-//   on screen and the tab is visible. Without restart or reset (site-admin actions).
-// - Schedule (manage/schedule.ts) and Event (manage/event.ts): the class's case of the day and event night, saved
-//   with PATCH. Cases: the assigned cases. Settings: name, join mode, join code and link, board link, archive.
+//   on screen and the tab is visible. Without restart or reset (site-admin actions). During a live class event
+//   Manage opens here, on the event's case (the server picks it, #284), under the event's clock.
+// - Daily case (manage/schedule.ts) and Event (manage/event.ts): the class's case of the day and event night,
+//   saved with PATCH. Assigned cases. Settings: name, join mode, join code and link, board link, admins on the
+//   board, ownership transfer, the results export and archive.
 // Nothing else polls. Class data is admin-authored and rendered as text only.
 import "../admin.css";
 import "../classes.css";
 import type { ClassDetail, ClassMember, ClassResetRequest, LiveEvent, Schedule, TodayResponse } from "../../shared/contract";
+import { eventStatus } from "../components/classEventStatus";
+import { TCT } from "../i18n/strings-class-tools";
+import { isolateText } from "../lib/bidi";
+import { classEventPhase } from "../lib/challenges";
+import { createInvitePanel } from "./manage/invitePanel";
 import { formActions, formField } from "../components/formLayout";
 import { caseSummaries } from "../content/load";
 import { getLang } from "../i18n/i18n";
@@ -19,8 +29,11 @@ import { ApiError } from "../lib/api";
 import type { AdminProgressResult } from "../lib/admin-api";
 import {
   approveClassMember,
+  approveClassMembers,
   archiveClass,
+  classResultsHref,
   classToday,
+  transferClass,
   fetchClass,
   fetchClassMembers,
   fetchClassResetRequests,
@@ -54,6 +67,10 @@ import { classChips } from "./classes";
 
 /** The live progress poll: at most every 15 s (budget: one function call per tick per open dashboard). */
 const LIVE_POLL_MS = 15_000;
+/** #230: the member list while requests may arrive (one call per tick, Members on screen, visible tab only). */
+const MEMBERS_POLL_MS = 20_000;
+/** The member poll stops after this long without a change; Refresh still works. */
+const MEMBERS_IDLE_MS = 30 * 60_000;
 const SAVED_NOTE_MS = 4000;
 
 type TabId = "members" | "live" | "schedule" | "event" | "cases" | "settings";
@@ -100,6 +117,8 @@ const classSchedule = (c: ClassDetail | null): Schedule | null =>
 const classEvent = (c: ClassDetail | null): LiveEvent | null => (c?.event === undefined ? null : asLiveEvent(c.event));
 const errText = (err: unknown): string => (err instanceof Error ? err.message : TC().unknownError);
 const tabHidden = (): boolean => document.visibilityState === "hidden";
+/** The class event is on now (#284): Manage then opens on Live. */
+const eventLive = (c: ClassDetail | null): boolean => c?.event !== undefined && classEventPhase(c.event, serverNow()).kind === "live";
 
 /** The dashboard the router re-attaches on Back/Forward between sections (same class, same language). */
 type Instance = { id: string; lang: string; container: HTMLElement; side: HTMLElement; alive: () => boolean; reattach: () => void; dispose: () => void };
@@ -153,7 +172,12 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     liveLoading: false,
     /** Why the last live-progress fetch failed (shown in the Live panel with Retry), or null. */
     liveError: null as string | null,
+    /** #230: when the member list last loaded, whether a load runs, and when it last changed (the idle cap). */
+    membersAt: null as number | null,
+    membersLoading: false,
+    membersChangedAt: Date.now(),
   };
+  let membersPollId: number | null = null;
 
   const caller = (): ClassCaller => ({ membership: state.cls?.membership ?? null, accountId: cachedAccount()?.id ?? null });
 
@@ -272,6 +296,7 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
   }
 
   // ---- header -------------------------------------------------------------------------------------------
+  const invite = createInvitePanel();
   const titleEl = h("h1", { class: "admin-title", dir: "auto" });
   const chipsEl = h("span", { class: "class-chips" });
   const projectorLink = h("a", { class: "btn btn-sm", hidden: true }, TC().projector);
@@ -285,6 +310,28 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     projectorLink.hidden = c.boardToken === undefined || c.status !== "active";
     if (c.boardToken !== undefined) projectorLink.href = `#/classboard/${encodeURIComponent(c.boardToken)}?projector=1`;
     document.title = `${TC().manageTitle} · ${c.name} · IncidentLab`;
+    const a = c.admin;
+    invite.update(a === undefined ? null : { className: c.name, joinCode: a.joinCode, joinMode: a.joinMode, archived: c.status === "archived" });
+    drawLiveEvent();
+  }
+
+  /** Live's event line (#284): the class event's clock over the panel, with a way to edit it. */
+  const liveEventEl = h("div", { class: "class-live-event", hidden: true });
+  const liveHostEl = h("div", { class: "class-live-host" });
+  let liveEventSig = "";
+  function drawLiveEvent(): void {
+    const ev = state.cls?.event;
+    const phase = ev === undefined ? "none" : classEventPhase(ev, serverNow()).kind;
+    liveEventEl.hidden = ev === undefined || (phase !== "live" && phase !== "before");
+    const sig = JSON.stringify([getLang(), ev, liveEventEl.hidden]);
+    if (ev === undefined || liveEventEl.hidden || sig === liveEventSig) return;
+    liveEventSig = sig;
+    setChildren(
+      liveEventEl,
+      h("span", { class: "visually-hidden" }, `${TCT().eventLive}: `),
+      eventStatus(ev),
+      h("a", { class: "btn btn-ghost btn-sm", href: manageHash(id, "event") }, TCT().editEvent),
+    );
   }
 
   function buildDashboard(): void {
@@ -303,7 +350,8 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     showSubNav(navSpec);
     drawHeader();
     setChildren(tabPanels.get("members") ?? container, members.sections());
-    live.mount(tabPanels.get("live") ?? container);
+    setChildren(tabPanels.get("live") ?? container, liveEventEl, liveHostEl);
+    live.mount(liveHostEl);
     buildCasesPanel();
     buildSettingsPanel();
     syncTabs();
@@ -330,6 +378,7 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     members: { get: () => state.members, set: (list) => void (state.members = list === null ? null : [...list]) },
     api: {
       approve: (accountId) => approveClassMember(id, accountId),
+      approveMany: (accountIds) => approveClassMembers(id, accountIds),
       remove: (accountId) => removeClassMember(id, accountId),
       setRole: (accountId, role) => setClassMemberRole(id, accountId, role),
       vouch: (accountId) => vouchResetRequest(id, accountId),
@@ -338,7 +387,52 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     memberLimit: () => state.cls?.admin?.memberLimit ?? null,
     joinMode: () => state.cls?.admin?.joinMode ?? null,
     resetRequests: { get: () => state.resetRequests, set: (list) => void (state.resetRequests = list === null ? null : [...list]) },
+    invite: invite.el,
+    onRefresh: () => void loadMembers(true),
+    refreshState: () => ({ at: state.membersAt, loading: state.membersLoading, auto: membersPollWanted() }),
   });
+
+  /** Requests may arrive (#230): one is pending, the class asks for approval, or no student joined yet. */
+  function membersPollWanted(): boolean {
+    const list = state.members;
+    if (list === null || state.cls?.status !== "active") return false;
+    if (Date.now() - state.membersChangedAt > MEMBERS_IDLE_MS) return false;
+    return list.some((m) => m.status === "pending") || state.cls.admin?.joinMode === "approval" || !list.some((m) => m.role === "member");
+  }
+
+  function stopMembersPoll(): void {
+    if (membersPollId !== null) window.clearTimeout(membersPollId);
+    membersPollId = null;
+  }
+
+  /**
+   * The member list (with the reset requests on a full load), then again in 20 s while requests may arrive and
+   * Members is on screen in a visible tab. `quiet`: a poll or Refresh (members only, no banner on failure).
+   */
+  async function loadMembers(quiet: boolean): Promise<void> {
+    stopMembersPoll();
+    if (disposed || state.tab !== "members" || state.membersLoading) return;
+    state.membersLoading = true;
+    if (quiet) members.render();
+    try {
+      const [list, resets] = await Promise.all([
+        fetchClassMembers(id),
+        // Reset requests (#254) ride along on a full load; a failure there must not hide the members.
+        quiet ? Promise.resolve(state.resetRequests) : fetchClassResetRequests(id).catch((): null => null),
+      ]);
+      if (JSON.stringify(list) !== JSON.stringify(state.members)) state.membersChangedAt = Date.now();
+      state.members = list;
+      state.resetRequests = resets;
+      state.membersAt = Date.now();
+    } catch (err: unknown) {
+      if (!quiet) showActionError(err);
+      else handleAuthError(err);
+    } finally {
+      state.membersLoading = false;
+      if (!disposed && state.tab === "members") members.render();
+      if (!disposed && state.tab === "members" && !tabHidden() && membersPollWanted()) membersPollId = window.setTimeout(() => void loadMembers(true), MEMBERS_POLL_MS);
+    }
+  }
 
   // ---- live ---------------------------------------------------------------------------------------------
   /** The cases the class plays: its assigned cases, or every published case. */
@@ -372,12 +466,22 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     api: {},
   });
 
+  /**
+   * The case Live shows. A case picked here stays while the class still has it. Otherwise, during a live event the
+   * server picks (null: the event's case, #284); else the case of the day, else the first case.
+   */
   function ensureLiveCase(): void {
     const cases = classCases();
     if (state.liveCaseId !== null && cases.includes(state.liveCaseId)) return;
+    if (eventLive(state.cls)) {
+      state.liveCaseId = null;
+      return;
+    }
     const today = todayCaseId();
     state.liveCaseId = today !== null && cases.includes(today) ? today : (cases[0] ?? null);
   }
+  /** Waiting for the server to name the event's case: keep the panel's loading line instead of an empty state. */
+  const awaitingLiveCase = (): boolean => state.liveCaseId === null && eventLive(state.cls) && classCases().length > 0;
 
   /** Fetches live progress now, then again in 15 s while Live is on screen and the tab is visible. */
   async function loadLive(): Promise<void> {
@@ -386,7 +490,7 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     if (disposed || state.tab !== "live" || tabHidden()) return;
     ensureLiveCase();
     const caseId = state.liveCaseId;
-    if (caseId === null) return live.render();
+    if (caseId === null && !awaitingLiveCase()) return live.render();
     if (state.liveLoading) return;
     state.liveLoading = true;
     try {
@@ -394,6 +498,7 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
       if (state.members === null) state.members = await fetchClassMembers(id).catch((): null => null);
       const progress = await fetchClassProgress(id, caseId);
       if (disposed) return;
+      if (state.liveCaseId === null) state.liveCaseId = progress.caseId; // the server named the event's case
       if (progress.caseId === state.liveCaseId) state.progress = progress;
       state.liveError = null;
       state.banner = null;
@@ -480,9 +585,10 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
   function buildCasesPanel(): void {
     setChildren(
       tabPanels.get("cases") ?? container,
+      // Not a second region: the tab panel around it already carries the same name ("Assigned cases", #284).
       h(
-        "section",
-        { class: "panel admin-panel", "aria-labelledby": "class-cases-title" },
+        "div",
+        { class: "panel admin-panel" },
         headWithHint(h("h2", { class: "admin-h2", id: "class-cases-title" }, TC().casesTitle), TC().casesHint),
         h("p", { class: "muted small admin-hint is-touch-only" }, TC().casesHint),
         casesForm,
@@ -618,6 +724,55 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
         });
     });
 
+    // admins on the board (#232)
+    const boardAdmins = h("input", { type: "checkbox", id: "class-board-admins", checked: a.boardIncludesAdmins, disabled: archived });
+    boardAdmins.addEventListener("change", () => {
+      const on = boardAdmins.checked;
+      void settingsCall(() => updateClass(id, { boardIncludesAdmins: on }), on ? TCT().boardAdminsOn : TCT().boardAdminsOff);
+    });
+
+    // ownership transfer (#232): owner and site admin, to an active co-admin
+    const coAdmins = (state.members ?? []).filter((m) => m.status === "active" && m.role === "admin" && !m.isOwner && m.accountId !== a.ownerId);
+    const transferSelect = h(
+      "select",
+      { id: "class-transfer-to", class: "admin-input", disabled: archived || coAdmins.length === 0 },
+      h("option", { value: "" }, TCT().transferPick),
+      coAdmins.map((m) => h("option", { value: m.accountId }, m.username)),
+    );
+    const transferField = formField({ label: TCT().transferLabel, input: transferSelect });
+    const transferBtn = h("button", { type: "submit", class: "btn btn-sm", disabled: archived || coAdmins.length === 0 }, TCT().transferButton);
+    const transferForm = h("form", { class: "class-inline-form", novalidate: true }, transferField.nodes, formActions(transferBtn));
+    transferForm.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const target = coAdmins.find((m) => m.accountId === transferSelect.value);
+      if (target === undefined) {
+        transferField.setError(TCT().transferPick);
+        transferSelect.focus();
+        return;
+      }
+      transferField.setError(null);
+      void host
+        .askConfirm({
+          title: TCT().transferConfirmTitle(isolateText(target.username), isolateText(c.name)),
+          body: TCT().transferConfirmBody,
+          confirmLabel: TCT().transferConfirm(isolateText(target.username)),
+          busyLabel: TCT().transferring,
+          tone: "danger",
+          run: async () => {
+            state.cls = await transferClass(id, target.accountId);
+          },
+          returnFocus: () => settingsEl.querySelector<HTMLElement>("#class-transfer-title"),
+        })
+        .then((ok) => {
+          if (!ok) return;
+          state.members = null; // roles changed: reload on the next visit
+          drawHeader();
+          // An old owner keeps managing as a co-admin, without the owner-only sections.
+          renderSettings();
+          toast({ tone: "success", text: TCT().transferDone(target.username) });
+        });
+    });
+
     // board link
     const boardUrl = c.boardToken === undefined ? "" : `${location.origin}${location.pathname}#/classboard/${encodeURIComponent(c.boardToken)}`;
     const rotateBoardBtn = h("button", { type: "button", class: "btn btn-ghost btn-sm", disabled: archived }, TC().rotateBoard);
@@ -686,8 +841,29 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
             TC().boardLinkTitle,
             TC().boardLinkHelp,
             h("div", { class: "class-share" }, h("code", { class: "admin-share-url", id: "class-board-url", tabindex: "0", dir: "ltr" }, boardUrl), copyButton(() => boardUrl, TC().copyBoardLink)),
-            h("div", { class: "admin-reset" }, h("a", { class: "btn btn-sm", href: `#/classboard/${encodeURIComponent(c.boardToken)}?projector=1` }, TC().openProjector), rotateBoardBtn),
+            // One projector button (#284): the header's. Here only the link and its rotation.
+            h("div", { class: "admin-reset" }, rotateBoardBtn),
           ),
+      settingsSection(
+        "class-board-admins-title",
+        TCT().boardAdminsTitle,
+        TCT().boardAdminsHelp,
+        h("label", { class: "check", for: "class-board-admins" }, boardAdmins, h("span", {}, TCT().boardAdminsLabel)),
+      ),
+      settingsSection(
+        "class-export-title",
+        TCT().exportTitle,
+        TCT().exportHelp,
+        h("div", { class: "admin-reset" }, h("a", { class: "btn btn-sm", href: classResultsHref(id), download: "", "data-testid": "class-export" }, TCT().exportButton)),
+      ),
+      owner
+        ? settingsSection(
+            "class-transfer-title",
+            TCT().transferTitle,
+            TCT().transferHelp,
+            coAdmins.length === 0 && state.members !== null ? h("p", { class: "muted small" }, TCT().transferNone) : transferForm,
+          )
+        : null,
       owner
         ? settingsSection("class-archive-title", TC().archiveTitle, archived ? TC().restoreHelp : TC().archiveHelp, h("div", { class: "admin-reset" }, archiveBtn))
         : h("p", { class: "muted small" }, TC().ownerOnly),
@@ -701,7 +877,9 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
         members.render();
         break;
       case "live":
-        live.render();
+        drawLiveEvent();
+        if (awaitingLiveCase() || (state.liveCaseId === null && eventLive(state.cls))) setChildren(liveHostEl.querySelector(".admin-live-body") ?? liveHostEl, h("p", { class: "muted admin-loading" }, TC().loading));
+        else live.render();
         break;
       case "schedule":
         schedule.render();
@@ -723,18 +901,10 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     if (disposed) return;
     if (pollId !== null) window.clearTimeout(pollId);
     pollId = null;
+    stopMembersPoll();
     switch (state.tab) {
       case "members":
-        try {
-          // Reset requests (#254) ride along; a failure there must not hide the members.
-          const [list, resets] = await Promise.all([fetchClassMembers(id), fetchClassResetRequests(id).catch((): null => null)]);
-          state.members = list;
-          state.resetRequests = resets;
-          if (!disposed && state.tab === "members") members.render();
-        } catch (err: unknown) {
-          showActionError(err);
-        }
-        return;
+        return loadMembers(false);
       case "live":
         return loadLive();
       case "schedule":
@@ -744,8 +914,15 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
         if (!eventForm.draft()) return eventForm.load();
         return;
       case "cases":
+        renderTab();
+        return;
       case "settings":
         renderTab();
+        // The transfer picker lists the co-admins: the member list once, if this visit hasn't loaded it.
+        if (state.members === null && isOwnerLike(caller())) {
+          state.members = await fetchClassMembers(id).catch((): null => null);
+          if (!disposed && state.tab === "settings") renderSettings();
+        }
         return;
     }
   }
@@ -766,7 +943,9 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     if (document.visibilityState === "hidden") {
       if (pollId !== null) window.clearTimeout(pollId);
       pollId = null;
+      stopMembersPoll();
     } else if (state.tab === "live") void loadLive();
+    else if (state.tab === "members" && membersPollWanted()) void loadMembers(true);
   }
   function onBeforeUnload(e: BeforeUnloadEvent): void {
     if (schedule.dirty() || eventForm.dirty()) e.preventDefault();
@@ -777,6 +956,7 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     renderTab();
   }
   function disposeTimers(): void {
+    stopMembersPoll();
     if (pollId !== null) window.clearTimeout(pollId);
     if (tickId !== null) window.clearInterval(tickId);
     if (savedNoteTimer !== null) window.clearTimeout(savedNoteTimer);
@@ -807,7 +987,7 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     dispose,
     reattach: () => {
       showSubNav(state.cls === null ? null : navSpec);
-      const tab = readTab() ?? "members";
+      const tab = readTab() ?? (eventLive(state.cls) ? "live" : "members");
       if (tab !== state.tab && !selectTab(tab, true)) history.replaceState(history.state, "", manageHash(id, state.tab));
       syncTabs();
     },
@@ -852,6 +1032,8 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
       );
       return;
     }
+    // #284: during a live class event, Manage opens on Live (a tab named in the URL still wins).
+    if (readTab() === null && eventLive(state.cls)) state.tab = "live";
     buildDashboard();
     history.replaceState(history.state, "", manageHash(id, state.tab));
     renderTab();
@@ -859,6 +1041,7 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     tickId = window.setInterval(() => {
       if (!container.isConnected) return;
       if (state.tab === "event") eventForm.renderStatus();
+      if (state.tab === "live") drawLiveEvent(); // the line appears or goes as the event starts or ends
     }, 1000);
   }
 }
