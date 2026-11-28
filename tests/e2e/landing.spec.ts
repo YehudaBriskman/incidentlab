@@ -50,7 +50,9 @@ test("a visitor on #/ sees the landing: one h1, one primary, every section and t
 test("the nav's Home goes to the dashboard at #/home", async ({ page }) => {
   await english(page);
   await page.goto("/#/");
-  await page.locator("#app-nav").getByRole("link", { name: "Home", exact: true }).click();
+  // a visitor's landing has no rail (#295): the nav opens from the top bar's menu button
+  await page.locator(".topbar-menu").click();
+  await page.getByRole("dialog").getByRole("link", { name: "Home", exact: true }).click();
   await expect(page).toHaveURL(/#\/home$/);
   await expect(page.locator("#app").getByRole("heading", { level: 1 })).toHaveText("Home");
   await expect(page).toHaveTitle("Home · IncidentLab");
@@ -142,4 +144,28 @@ test("the landing spends only CDN-cached public reads", async ({ page }) => {
   const landing = calls.filter((c) => !c.startsWith("/api/session ") && !c.startsWith("/api/me "));
   expect(landing.length).toBeGreaterThan(0);
   for (const call of landing) expect(call, call).toMatch(/public/);
+});
+
+test.describe("the visitor's landing stands on its own (#295)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("no app rail for a visitor on #/, the menu button opens the nav, and other pages keep the rail", async ({ page }) => {
+    await page.goto("/#/");
+    await expect(page.locator(".app-frame > .app-nav")).toBeHidden();
+    await page.locator(".topbar-menu").click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: "Cases" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.goto("/#/cases");
+    await expect(page.locator(".app-frame > .app-nav")).toBeVisible();
+  });
+
+  test("a signed-in player keeps the rail on #/, also right after signing in", async ({ page }) => {
+    await page.goto("/#/");
+    await expect(page.locator(".app-frame > .app-nav")).toBeHidden();
+    const username = `rail${Date.now()}`;
+    expect((await page.request.post("/api/auth/register", { data: { username, password: "e2e-password-123" } })).status()).toBe(201);
+    await page.reload();
+    await expect(page.locator(".app-frame > .app-nav")).toBeVisible();
+    await expect(page.locator(".topbar-menu")).toBeHidden();
+  });
 });

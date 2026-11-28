@@ -620,6 +620,11 @@ body { min-height: 0; overflow: hidden; }
   .app-frame { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "content"; }
   .app-frame > .app-nav { display: none; }
 }
+/* A visitor's landing stands on its own (#295): no app rail at any width; the top bar's menu button opens the
+   same nav as a drawer. Signed-in players keep the frame they use every day. */
+:root[data-landing]:not([data-signed]) .app-frame { grid-template-columns: minmax(0, 1fr); grid-template-areas: "top" "content"; }
+:root[data-landing]:not([data-signed]) .app-frame > .app-nav { display: none; }
+:root[data-landing]:not([data-signed]) .topbar-menu { display: inline-flex; }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion="reduce"]) .app-frame { transition: grid-template-columns var(--motion-dur-medium) var(--motion-ease-standard); }
 }
