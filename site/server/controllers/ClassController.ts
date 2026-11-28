@@ -92,6 +92,12 @@ export class ClassController {
     return json(200, { class: joined });
   }
 
+  /** POST /api/classes/lookup (#226): public, no session needed, never cached (json() is no-store). Not audited: it reads. */
+  async lookup(req: Request, ip: string): Promise<Response> {
+    const { code } = await parseBody(req, JoinClassRequestSchema);
+    return json(200, { invite: await this.classes.lookup(code, ip) });
+  }
+
   async detail(req: Request, classId: string): Promise<Response> {
     return json(200, { class: await this.classes.detail(await this.actor(req), classId) });
   }

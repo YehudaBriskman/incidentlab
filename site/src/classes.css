@@ -50,6 +50,24 @@
 .class-note-body p { margin: 0; color: var(--text-2); max-inline-size: var(--measure); }
 .class-note-actions { display: flex; flex-wrap: wrap; gap: var(--gap-related); margin-block-start: var(--space-2); }
 
+/* ---- #/join/<code>: the invitation, then the one form or button (#226) ---- */
+.join-landing { display: flex; flex-direction: column; gap: var(--gap-stack); }
+.join-invite { display: flex; flex-direction: column; gap: var(--gap-tight); }
+.join-invite .eyebrow { margin: 0; }
+.join-invite-title {
+  margin: 0; font-size: var(--type-page-title-size); line-height: var(--type-page-title-lh);
+  font-weight: var(--type-page-title-weight); letter-spacing: var(--type-page-title-track); overflow-wrap: anywhere;
+}
+.join-invite-meta { margin: 0; color: var(--text-2); }
+.join-owner { font-weight: 600; color: var(--text); }
+.join-code-line { white-space: nowrap; }
+.join-code { color: var(--text); }
+.join-landing .gate { margin: 0; max-inline-size: var(--read); }
+.join-as { margin: 0; color: var(--text-2); }
+.join-as-name { font-weight: 600; color: var(--text); }
+.join-guest-first .btn { inline-size: 100%; }
+@media (min-width: 640px) { .join-guest-first .btn { inline-size: auto; } }
+
 /* ---- #/class/<id> ---- */
 .class-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-stack); }
 .class-today { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap-tight); }

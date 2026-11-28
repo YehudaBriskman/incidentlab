@@ -111,6 +111,12 @@ export type GateOptions = {
   titleTag?: "h1" | "h2";
   /** Offer "Play as guest" beside the form (#176): playable views only. */
   allowGuest?: boolean;
+  /**
+   * The join link's landing (#226): the page above names the class, so the sign-up form drops its eyebrow and the
+   * class-code field (the code still goes with the sign-up), takes these title and help lines, and a sign-up that
+   * joined stays on the page (`onReady` shows the result) instead of moving to the class page.
+   */
+  joinLanding?: { signUpTitle: string; signUpHelp: string };
 };
 
 const pageTitle = (title: string): string => `${title} · IncidentLab`;
@@ -169,6 +175,7 @@ export function withApprovedAccount(
           signInTitle: guest ? TGu().haveAccount : options.signInTitle,
           titleTag: guest ? "h2" : options.titleTag,
           secondary: guest,
+          joinLanding: options.joinLanding,
         });
       } else if (isAdmin(account)) (options.onAdmin ?? (() => renderAdminCard(root, again)))();
       else if (account.status === "pending") renderPending(root, account, again);
@@ -178,7 +185,7 @@ export function withApprovedAccount(
         draft = null;
         const landing = classLanding;
         classLanding = null;
-        if (landing !== null) window.location.hash = `#/class/${encodeURIComponent(landing)}`;
+        if (landing !== null && options.joinLanding === undefined) window.location.hash = `#/class/${encodeURIComponent(landing)}`;
         else onReady(account);
       }
     })
@@ -354,6 +361,8 @@ export function renderAuthForm(
     titleTag?: "h1" | "h2";
     /** Below a lead choice (the case gate's Play now, #223): no eyebrow, a secondary submit, never autofocus. */
     secondary?: boolean;
+    /** On the join link's landing (#226): see GateOptions.joinLanding. */
+    joinLanding?: { signUpTitle: string; signUpHelp: string } | undefined;
   },
 ): void {
   stopAuthTimers();
@@ -415,6 +424,8 @@ export function renderAuthForm(
       })
     : null;
   const prefilled = invite !== null && opts.inviteCode !== undefined && opts.inviteCode.length > 0;
+  // The join landing names the class above the form: the code goes with the sign-up without a field for it.
+  const inviteHidden = prefilled && opts.joinLanding !== undefined;
   if (invite !== null && prefilled) invite.input.value = opts.inviteCode ?? "";
   if (recovered !== null) user.input.value = recovered.username;
   const fields: Field[] = [user, pw, ...(invite ? [invite] : [])];
@@ -459,12 +470,12 @@ export function renderAuthForm(
     "form",
     { class: "center-card gate", novalidate: true, "data-mode": opts.mode },
     summary.el,
-    opts.secondary === true ? null : h("p", { class: "eyebrow" }, opts.context),
-    h(opts.titleTag ?? "h1", {}, isSignUp ? TA().authTitleSignUp : (opts.signInTitle ?? TA().authTitleSignIn)),
-    h("p", { class: "muted" }, isSignUp ? TA().authHelpSignUp : TA().authHelpSignIn),
+    opts.secondary === true || opts.joinLanding !== undefined ? null : h("p", { class: "eyebrow" }, opts.context),
+    h(opts.titleTag ?? "h1", {}, isSignUp ? (opts.joinLanding?.signUpTitle ?? TA().authTitleSignUp) : (opts.signInTitle ?? TA().authTitleSignIn)),
+    h("p", { class: "muted" }, isSignUp ? (opts.joinLanding?.signUpHelp ?? TA().authHelpSignUp) : TA().authHelpSignIn),
     recovered !== null ? h("p", { class: "form-ok", role: "status" }, TA().recoveredNotice) : null,
     // A class link (`?code=`) leads with the prefilled code: it says which class this sign-up joins.
-    prefilled && invite ? invite.nodes : null,
+    prefilled && invite && !inviteHidden ? invite.nodes : null,
     user.nodes,
     pw.nodes,
     invite && !prefilled ? invite.nodes : null,
@@ -565,7 +576,7 @@ export function renderAuthForm(
           return;
         }
         const codeProblem = code === "bad-class-code" || code === "bad-invite-code" || code === "class-full";
-        const field = code === "username-taken" || code === "reserved" ? user : codeProblem ? invite : null;
+        const field = code === "username-taken" || code === "reserved" ? user : codeProblem && !inviteHidden ? invite : null;
         if (field !== null) {
           reportProblems([{ field, message: errorText(err) }], fields, summary);
           return;

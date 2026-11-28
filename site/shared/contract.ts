@@ -401,7 +401,10 @@ export const RegisterRequestSchema = CredentialsSchema.extend({
 // POST /api/me/password {currentPassword, newPassword} -> {account, recoveryCode?}  (also clears mustChangePassword;
 //                             when it was set, a new recovery code is issued and returned once, #254)
 export const ChangePasswordRequestSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: PasswordSchema });
-export const LoginRequestSchema = z.object({ username: z.string().trim().min(1).max(64), password: z.string().min(1).max(128) });
+// POST /api/auth/login {..., mergeGuest?: true} (#227): when the cookie is a guest's session, the guest's progress
+//                             moves to the account signed into (per case the further-along record), then the guest is
+//                             soft-deleted. The answer adds `merged: {cases}`; any other session ignores the flag.
+export const LoginRequestSchema = z.object({ username: z.string().trim().min(1).max(64), password: z.string().min(1).max(128), mergeGuest: z.boolean().optional() });
 export const AccountResponseSchema = z.object({ account: AccountViewSchema });
 /** Recovery codes (#174): 4 groups of 5 from an alphabet without 0/O, 1/I/L, so they read back unambiguously. */
 export const RECOVERY_CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
@@ -411,6 +414,11 @@ export const RECOVERY_CODE_GROUP_LENGTH = 5;
 export const normalizeRecoveryCode = (code: string): string => code.toUpperCase().replace(/[\s-]+/g, "");
 /** Register and login: the account, plus a freshly issued recovery code when there is one (shown once). */
 export const AuthResponseSchema = AccountResponseSchema.extend({ recoveryCode: z.string().optional() });
+/** What a guest merge (#227) did: how many of the guest's cases replaced or filled the account's own. */
+export const GuestMergeSchema = z.object({ cases: z.number().int().min(0) });
+export type GuestMerge = z.infer<typeof GuestMergeSchema>;
+/** POST /api/auth/login: `merged` only when the request asked for it and the session was a guest's. */
+export const LoginResponseSchema = AuthResponseSchema.extend({ merged: GuestMergeSchema.optional() });
 export const RecoverRequestSchema = z.object({
   username: z.string().trim().min(1).max(64),
   recoveryCode: z.string().trim().min(1).max(64),
@@ -713,6 +721,7 @@ export const AuditResponseSchema = z.object({
 // POST /api/classes {name}                          -> 201 {class: ClassDetail}  (creator = owner, active admin member)
 // GET  /api/classes                                 -> {classes: ClassSummary[]}  (mine, from memberof:)
 // POST /api/classes/join {code}                     -> {class: ClassSummary}  (code: active at once; approval: pending)
+// POST /api/classes/lookup {code}                   -> {invite: {name, ownerName}}  (public, #226: the join link's landing)
 // GET  /api/classes/:id                             -> {class: ClassDetail}  (sections by role, see ClassDetailSchema)
 // PATCH /api/classes/:id {name?, joinMode?, schedule?, event?, caseIds?} -> {class}   (class admins)
 // POST /api/classes/:id/archive {} | /restore {}    -> {class}   (owner or site admin)
@@ -764,6 +773,14 @@ export const UpdateClassRequestSchema = z
   .refine((patch) => Object.keys(patch).length > 0, "nothing to change");
 export type UpdateClassRequest = z.infer<typeof UpdateClassRequestSchema>;
 export const JoinClassRequestSchema = z.object({ code: z.string().trim().min(1).max(64) }).strict();
+/**
+ * POST /api/classes/lookup {code} (#226): what the join link names before anyone signs in. Public and no-store, rate
+ * limited per address; misses have their own limit, never the join one. Only the name and the owner's username (null for the
+ * site-owned class or a deleted owner): never members, codes or settings. 404 for an unknown or archived code.
+ */
+export const ClassInviteSchema = z.object({ name: z.string(), ownerName: z.string().nullable() });
+export type ClassInvite = z.infer<typeof ClassInviteSchema>;
+export const ClassInviteResponseSchema = z.object({ invite: ClassInviteSchema });
 export const SetClassRoleRequestSchema = z.object({ role: ClassRoleSchema }).strict();
 export const ClassLimitsRequestSchema = z.object({ memberLimit: z.number().int().min(1).max(CLASS_DEFAULTS.MAX_MEMBER_LIMIT) }).strict();
 export const AccountClassLimitRequestSchema = z.object({ classLimit: z.number().int().min(0).max(CLASS_DEFAULTS.MAX_CLASS_LIMIT).nullable() }).strict();

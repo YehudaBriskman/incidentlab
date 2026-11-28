@@ -89,6 +89,7 @@ a.home-row:hover { background: var(--hover); }
    on the same 7:5 columns as the cards above so the edges line up */
 .home-chal { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--gap-stack); flex: none; }
 .home-chal[hidden] { display: none; }
+.home-chal.is-single { grid-template-columns: minmax(0, 1fr); }
 .home-chal-card { block-size: 11rem; }
 .home-card-link { color: var(--text-2); font-size: var(--type-label-size); white-space: nowrap; }
 .home-card-link:hover { color: var(--text); }

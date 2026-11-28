@@ -3,7 +3,7 @@
 // today's case, #125), then the cases table, which scrolls inside its own panel so
 // the page itself fits the viewport on desktop. It lives at #/home (#279); #/ is the landing (views/landing.ts),
 // which carries the value statement and the sign-up and guest actions. Signed in, a challenge row sits between the cards and the table
-// (views/homeChallenges.ts, #183): your classes (or a call to action, or the upgrade card for a guest) and your
+// (views/homeChallenges.ts, #183): your classes (or a call to action; a guest gets only the streak, #227) and your
 // streak, then the top few recommended cases and a link to the catalog.
 // #/cases (#221) is the catalog: the same table with every case, search, the Filter popover and Sort, whose state
 // lives in the URL query (#/cases?difficulty=hard). Each route has its own visible h1 and title.
@@ -45,7 +45,7 @@ import { T } from "../i18n/strings-player";
 import { TS } from "../i18n/strings-shell";
 import type { ViewResult } from "../shell/types";
 import { eventDisplayPhase, eventWhen } from "./leaderboard";
-import { classesCard, everySecond, guestCard, loadHomeClasses, streakCard, type ClassesState, type StreakState } from "./homeChallenges";
+import { classesCard, everySecond, loadHomeClasses, streakCard, type ClassesState, type StreakState } from "./homeChallenges";
 
 type HomeState = {
   /** true until /api/today and the player's stats have both answered */
@@ -754,7 +754,9 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
       return;
     }
     const streak: StreakState = state.loading ? { kind: "loading" } : state.me === null ? { kind: "failed" } : { kind: "ready", stats: state.me, today: state.today };
-    setChildren(chal, mode === "guest" ? guestCard() : classesCard(state.classes, reloadClasses), streakCard(streak));
+    // A guest has no classes card and no second save prompt here: the guest banner is the one quiet ask (#227).
+    chal.classList.toggle("is-single", mode === "guest");
+    setChildren(chal, mode === "guest" ? null : classesCard(state.classes, reloadClasses), streakCard(streak));
     fit();
   }
   function reloadClasses(): void {

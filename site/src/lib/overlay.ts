@@ -879,6 +879,8 @@ export interface BannerOptions {
   className?: string;
   /** One button after the text (e.g. "Create account"); its label is re-read on every update. */
   action?: { label: () => string; run: () => void };
+  /** A quieter second button after `action` (a ghost button, e.g. "Sign in"); its label is re-read on every update. */
+  secondaryAction?: { label: () => string; run: () => void };
 }
 
 export interface BannerHandle {
@@ -905,17 +907,21 @@ export function banner(opts: BannerOptions): BannerHandle {
       : null;
   const action = opts.action === undefined ? null : h("button", { type: "button", class: "btn btn-sm banner-action" });
   if (action !== null && opts.action !== undefined) action.addEventListener("click", opts.action.run);
+  const second = opts.secondaryAction === undefined ? null : h("button", { type: "button", class: "btn btn-sm btn-ghost banner-action" });
+  if (second !== null && opts.secondaryAction !== undefined) second.addEventListener("click", opts.secondaryAction.run);
+  const actions = action !== null && second !== null ? h("div", { class: "banner-actions" }, action, second) : (action ?? second);
   const el = h(
     "div",
     { class: `banner${opts.className ? ` ${opts.className}` : ""}`, role: opts.label !== undefined ? "region" : null, "aria-label": opts.label ?? null },
     icon,
     live,
-    action,
+    actions,
     close,
   );
   const paint = (): void => {
     el.dataset.tone = tone;
     if (action !== null && opts.action !== undefined) action.textContent = opts.action.label();
+    if (second !== null && opts.secondaryAction !== undefined) second.textContent = opts.secondaryAction.label();
     icon.textContent = TONE_ICON[tone];
     toneEl.textContent = `${toneLabel(tone)} `;
     close?.setAttribute("aria-label", TV().dismiss);
