@@ -67,9 +67,6 @@
 
 /* ---- moderation (#236) ---- */
 .ban-reason { white-space: pre-wrap; overflow-wrap: anywhere; }
-.rejected-reason { margin: var(--gap-related) 0; padding: var(--space-3); border-radius: var(--radius-control); background: var(--fill-inset); max-inline-size: var(--measure); }
-.rejected-reason > p { margin: 0; }
-.rejected-reason > p + p { margin-block-start: var(--gap-tight); white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; }
 
 /* ---- review preview (#235) and author access (#234) ---- */
 .preview-lang { display: flex; flex-wrap: wrap; gap: var(--gap-related); border: 0; margin: 0 0 var(--gap-stack); padding: 0; }
@@ -94,5 +91,5 @@
   .ov-key.is-guests, .ov-seg.is-guests { forced-color-adjust: none; background: repeating-linear-gradient(135deg, CanvasText 0 2px, Canvas 2px 5px); }
   .ov-bullet { border: 1px solid CanvasText; }
   .ov-bullet-mark { forced-color-adjust: none; background: Highlight; }
-  .ov-queue-link, .rejected-reason, .preview-source { border: 1px solid CanvasText; }
+  .ov-queue-link, .preview-source { border: 1px solid CanvasText; }
 }

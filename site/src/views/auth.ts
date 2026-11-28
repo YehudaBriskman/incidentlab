@@ -13,8 +13,6 @@ import { TA } from "../i18n/strings-account";
 import { TG } from "../i18n/strings-game";
 import { TGu } from "../i18n/strings-guest";
 import { TO } from "../i18n/strings-onboard";
-import { TOw } from "../i18n/strings-owner";
-import "../owner.css";
 import { T } from "../i18n/strings-player";
 import { guestChoice } from "./guest";
 
@@ -1178,7 +1176,14 @@ function renderRejected(root: HTMLElement, username: string, onBack: () => void,
       // The owner's reason (#236), their own words: plain text in the page direction, never markup.
       reason === null || reason === ""
         ? null
-        : h("div", { class: "rejected-reason" }, h("p", { class: "muted small" }, TOw().rejectedReason), h("p", { dir: "auto", "data-ban-reason": "" }, reason)),
+        : h(
+            "div",
+            { class: "notice rejected-reason" },
+            h("p", { class: "muted small" }, TA().rejectedReason),
+            // white-space and wrapping inline: this view adds no stylesheet of its own (a new CSS file would delay
+            // every route that imports it while it loads)
+            h("p", { dir: "auto", "data-ban-reason": "", style: "white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 600; margin: 0" }, reason),
+          ),
       h(
         "div",
         { class: "row-center" },

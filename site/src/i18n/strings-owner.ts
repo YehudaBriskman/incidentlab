@@ -101,9 +101,6 @@ export const TOw = defineStrings({
     banReasonDetail: "Ban reason",
     tempPwLimits: "There is no email, so the password reaches them only through you: tell them in person or in a channel you trust, after checking it is really them.",
 
-    // ---- the banned player (#236) ----
-    rejectedReason: "The site owner gave this reason:",
-
     // ---- review preview (#235) ----
     previewItem: "Preview content",
     previewTitle: (id: string, version: number) => `${id} v${num(version)}: what players read`,
@@ -251,8 +248,6 @@ export const TOw = defineStrings({
     banning: "חוסם…",
     banReasonDetail: "סיבת החסימה",
     tempPwLimits: "אין דואר אלקטרוני, ולכן הסיסמה מגיעה למשתתף רק דרככם: מסרו אותה פנים אל פנים או בערוץ שאתם סומכים עליו, אחרי שווידאתם שזה באמת הוא.",
-
-    rejectedReason: "בעל האתר נתן את הסיבה הזו:",
 
     previewItem: "תצוגה מקדימה של התוכן",
     previewTitle: (id: string, version: number) => `⁨${id}⁩ גרסה ${num(version)}: מה שהשחקנים קוראים`,
