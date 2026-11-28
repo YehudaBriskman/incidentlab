@@ -463,6 +463,10 @@ function startCase(root: HTMLElement, c: Case): void {
       .catch((err: unknown) => {
         // Session expired or approval revoked since the page loaded: re-run the gate with fresh state.
         if (handleAuthLoss(err)) return;
+        // Say so where it can be seen, whichever tab was asked for; Try again comes back to it.
+        const asked = wanted;
+        ws.show("question", { quiet: true });
+        wanted = asked;
         setChildren(
           qPane,
           h(
@@ -840,8 +844,9 @@ function startCase(root: HTMLElement, c: Case): void {
         else mountExplorer(); // it reads the file from the URL as it starts
       }
       const target = tab ?? (file !== null ? "evidence" : ws.tab());
-      if (mode === "gate" && (target === "hints" || target === "debrief")) wanted = target;
       ws.show(target);
+      // still behind the gate: Hints and the Debrief open once the progress says they can
+      if (mode === "gate" && (target === "hints" || target === "debrief")) wanted = target;
     },
     dispose: () => {
       if (disposed) return;

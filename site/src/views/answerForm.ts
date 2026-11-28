@@ -129,7 +129,7 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
   const inputId = `${pre}answer-${id}`;
   const input = h("input", {
     id: inputId,
-    class: "input input-lg mono",
+    class: dock ? "input mono" : "input input-lg mono",
     type: "text",
     dir: "ltr",
     autocomplete: "off",
@@ -210,11 +210,14 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
   tooltip(costInfo, dock ? h("span", {}, T().format, " ", formatText(q.answerFormat), h("br", {}), costText) : costText);
   const form = h(
     "form",
-    { class: `answer-form${dock ? " is-dock" : ""}`, id: `${pre}form-${id}`, novalidate: true },
+    // The dock's form is its own class, so `.answer-form` still names the Question tab's form alone.
+    { class: dock ? "dock-form" : "answer-form", id: `${pre}form-${id}`, novalidate: true },
     dock
-      ? h("label", { class: "answer-label visually-hidden", for: inputId }, TP().answerBarInput(opts.index))
+      ? h("label", { class: "visually-hidden", for: inputId }, TP().answerBarInput(opts.index))
       : h("div", { class: "answer-label-row" }, h("label", { class: "answer-label", for: inputId }, T().yourAnswer), costInfo),
-    h("p", { id: `${pre}fmt-${id}`, class: `muted small answer-format-line${dock ? " visually-hidden" : ""}` }, T().format, " ", formatText(q.answerFormat)),
+    dock
+      ? h("p", { id: `${pre}fmt-${id}`, class: "visually-hidden" }, T().format, " ", q.answerFormat)
+      : h("p", { id: `${pre}fmt-${id}`, class: "muted small answer-format-line" }, T().format, " ", formatText(q.answerFormat)),
     h("div", { class: "answer-row" }, input, dock ? costInfo : null, submit),
     feedback,
     costNote,

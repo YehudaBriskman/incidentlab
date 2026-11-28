@@ -150,13 +150,13 @@
 .dock-prompt > * { margin-block: 0 var(--space-2); }
 .dock-look { padding-inline-start: 1.2em; }
 /* the compact answer form */
-.answer-form.is-dock { flex: 0 1 26rem; min-inline-size: 0; display: grid; gap: var(--space-1); margin: 0; }
-.answer-form.is-dock .answer-row { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
-.answer-form.is-dock .answer-row .input { flex: 1 1 auto; min-inline-size: 0; min-block-size: var(--control-md); font-size: var(--type-small-size); }
-.answer-form.is-dock .info-dot { margin: 0; flex: none; background: var(--fill-track); }
-.answer-form.is-dock .answer-submit { flex: none; min-block-size: var(--control-md); }
-.answer-form.is-dock .feedback { margin: 0; font-size: var(--type-small-size); }
-.answer-form.is-dock .feedback:empty { display: none; }
+.dock-form { flex: 0 1 26rem; min-inline-size: 0; display: grid; gap: var(--space-1); margin: 0; }
+.dock-form .answer-row { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.dock-form .answer-row .input { flex: 1 1 auto; min-inline-size: 0; min-block-size: var(--control-md); font-size: var(--type-small-size); }
+.dock-form .info-dot { margin: 0; flex: none; background: var(--fill-track); }
+.dock-form .answer-submit { flex: none; min-block-size: var(--control-md); }
+.dock-form .feedback { margin: 0; font-size: var(--type-small-size); }
+.dock-form .feedback:empty { display: none; }
 .feedback.is-ok { color: var(--success-fg); }
 
 /* sticky chrome never hides focus (WCAG 2.4.11): focus scrolling clears the head */
