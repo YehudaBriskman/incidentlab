@@ -113,6 +113,16 @@ plan allows 125,000 function calls a month.
   against the sign-up limit. 409 `username-taken`, `reserved` (also any `guest-` name) or `not-guest`.
   Guests are on no leaderboard. Idle guests are trashed after 30 days by the weekly hygiene job
   (`docs/DATA.md`). The upgrade response carries the account's one-time recovery code (`recoveryCode`), like a sign-up.
+- **Sign in and keep a guest's progress (#227):** `POST /api/auth/login {username, password, mergeGuest: true}`
+  from a guest's session checks the credentials first (a failed sign-in moves nothing), then moves the guest's
+  progress to the account and answers `merged: {cases}` (how many of the guest's cases were taken). Per case the
+  further-along record wins: more stages finished (solved or revealed), then the higher score, and the guest's
+  record is never taken when it holds fewer points, so a merge never lowers a score. A record of the account's
+  that is replaced goes to the trash first; the account's other cases are untouched. A first blood moves with the
+  guest record that earned it, only while the guest still holds it. The guest is then soft-deleted like an admin
+  delete (trash entry `guest guest-<id> merged into <name>`, restorable for 7 days), its sessions end, and the
+  account's score summary is resynced, so the global and class boards follow. Audited as `account.guest-merge`.
+  From any other session (signed out, a user, the admin) the flag is ignored: an ordinary sign-in, no `merged`.
 
 ## Paid content and scoring
 
@@ -137,7 +147,7 @@ it, and no public or CDN-cached response carries stage records. Constants: `SCOR
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
 | POST | `/api/auth/register` | none | `{username, password, inviteCode?, website?, elapsedMs?}` | 201 `{account, recoveryCode, class?}` + cookie (`class` when `inviteCode` was a class code) |
-| POST | `/api/auth/login` | none | `{username, password}` | `{account, recoveryCode?}` + cookie (`recoveryCode` only when this sign-in issued the account's first one) |
+| POST | `/api/auth/login` | none | `{username, password, mergeGuest?}` | `{account, recoveryCode?, merged?}` + cookie (`recoveryCode` only when this sign-in issued the account's first one; `merged: {cases}` only for `mergeGuest` from a guest session, #227) |
 | POST | `/api/auth/recover` | none | `{username, recoveryCode, newPassword}` | `{recoveryCode}` (the new code; no cookie) |
 | POST | `/api/auth/reset-request` | none | `{username, website?}` | 202 `{status: "received"}`, always the same (#254, see above) |
 | POST | `/api/auth/logout` | cookie | `{}` | 204, clears the cookie |

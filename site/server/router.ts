@@ -125,10 +125,11 @@ export const createApp = (deps: AppDeps): App => {
 
   // Teacher-vouched resets (#254): class admins vouch, only the site owner's approval sets a password.
   const resets = new PasswordResetService({ repos, classes, accounts, limiter, now });
-  const authController = new AuthController({ auth, schedule, stats, events, board, access, resets, audit });
+  const guests = new GuestService({ repos, auth, limiter, now, trash, scores, firstBlood });
+  const authController = new AuthController({ auth, schedule, stats, events, board, access, resets, audit, guests });
   const runs = new EventRunService({ repos, publicCaseIds: () => Object.keys(secrets.cases), now });
   const gameController = new GameController({ auth, game, access, runs });
-  const guestController = new GuestController({ guests: new GuestService({ repos, auth, limiter, now }) });
+  const guestController = new GuestController({ guests });
   const contentController = new ContentController({ cases, access });
   const adminGuard = new AdminAuthService({ adminKey: deps.adminKey, auth });
   const adminController = new AdminController({ accounts, schedule, stats, events, audit, trash, guard: adminGuard, now, resets });
