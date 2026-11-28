@@ -273,6 +273,8 @@ function route(): void {
   try {
     // #279: #/ is the landing for everyone; Home (#/home) is the dashboard (continue, today, classes, streak, a few
     // recommended cases); Cases is the catalog (#221).
+    // The landing's route flag (#295): CSS drops the app rail for visitors there (settings-boot.js sets it first).
+    document.documentElement.toggleAttribute("data-landing", parts.length === 0);
     if (parts.length === 0) {
       mount(landingView());
       return;
