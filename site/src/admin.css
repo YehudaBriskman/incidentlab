@@ -549,13 +549,23 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 .case-status.is-revealed { color: var(--warning-fg); }
 .case-status.is-active { color: var(--info-fg); }
 .case-status.is-locked { color: var(--text-muted); }
-.audit-target { overflow-wrap: anywhere; }
 .via-pill { font-weight: 400; --pill-bg: transparent; }
 .via-pill.is-session { --pill-fg: var(--info-fg); --pill-line: var(--info-fg); }
 .via-pill.is-owner { font-weight: 600; }
-/* The actor's account id stays readable after the account is deleted; it wraps rather than widening the row. */
-.audit-actor { overflow-wrap: anywhere; }
-.audit-actor-id { font-size: var(--step--1); }
+/* The audit log in words (#241): a sentence per row, names in <bdi>, the extra on its own line; the code and ids
+   open in a detail row (a definition list), and older pages load under the table. */
+.audit-activity { overflow-wrap: anywhere; }
+.audit-sentence .audit-name { font-weight: 600; }
+.audit-extra { display: block; margin-block-start: var(--space-1); }
+.audit-time .acct-toggle { white-space: nowrap; }
+.audit-detail { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; padding-block: var(--space-2); padding-inline: var(--space-5) 0; }
+.audit-detail-row { display: contents; }
+.audit-detail dt { color: var(--text-2); font-size: var(--type-label-size); font-weight: 500; }
+.audit-detail dd { margin: 0; overflow-wrap: anywhere; }
+.audit-detail > p { grid-column: 1 / -1; margin: 0; }
+.audit-pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-block-start: var(--space-3); }
+.audit-pager[hidden] { display: none; }
+.audit-more-status { margin: 0; }
 
 /* ---- responsive ---- */
 @media (max-width: 900px) {
