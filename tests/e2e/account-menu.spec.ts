@@ -118,7 +118,7 @@ test("signed in: identity first, then My stats, Settings, language, theme, displ
 
   // Tab walks the panel in reading order, one stop per radio group.
   const order: string[] = [];
-  for (let i = 0; i < 7; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     await page.keyboard.press("Tab");
     order.push(await page.evaluate(() => {
       const el = document.activeElement;
@@ -126,7 +126,8 @@ test("signed in: identity first, then My stats, Settings, language, theme, displ
       return (el?.textContent ?? "").trim();
     }));
   }
-  expect(order).toEqual(["My stats", "Settings", "radio:menu-set-lang", "radio:menu-set-theme", "Display options…", "Sign out", "Accessibility statement"]);
+  // #233: Notifications (the inbox) comes first in the account group
+  expect(order).toEqual(["Notifications", "My stats", "Settings", "radio:menu-set-lang", "radio:menu-set-theme", "Display options…", "Sign out", "Accessibility statement"]);
 
   // Escape from deep inside closes it and returns focus to the button.
   await page.keyboard.press("Escape");
