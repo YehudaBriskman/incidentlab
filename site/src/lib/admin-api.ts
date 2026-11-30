@@ -403,12 +403,16 @@ export async function fetchCaseStats(): Promise<AdminStatsResult> {
   return parseJson(await adminFetch(path), AdminStatsResponseSchema, path);
 }
 
-export type AdminAuditResult = { entries: AuditEntry[]; names: Readonly<Record<string, string>> };
+export type AdminAuditResult = { entries: AuditEntry[]; names: Readonly<Record<string, string>>; nextCursor: string | null };
 
-/** The newest audit entries, with the usernames and class names behind their actor and target ids (#185). */
-export async function fetchAudit(limit = 100): Promise<AdminAuditResult> {
-  const path = `/api/admin/audit?limit=${limit}`;
-  return parseJson(await adminFetch(path), AuditResponseSchema, "/api/admin/audit");
+/**
+ * One page of audit entries, newest first, with the usernames and class names behind their ids (#185). Without
+ * `before` it is the newest page; with the previous page's `nextCursor` it is the next older one (#241).
+ */
+export async function fetchAudit(limit = 100, before: string | null = null): Promise<AdminAuditResult> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (before !== null) params.set("before", before);
+  return parseJson(await adminFetch(`/api/admin/audit?${params.toString()}`), AuditResponseSchema, "/api/admin/audit");
 }
 
 /** Downloads the results CSV with the same auth as every other admin call. */

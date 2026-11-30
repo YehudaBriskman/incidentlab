@@ -75,7 +75,7 @@ export const TB = defineStrings({
     lbJumpToMe: "קפיצה אליי",
     lbBackToTop: "חזרה לראש הטבלה",
     lbNearCaption: "סביבך",
-    lbNearStatus: (rank: number, total: number): string => `מוצגים השחקנים סביבך: את/ה במקום ${rank} מתוך ${total}.`,
+    lbNearStatus: (rank: number, total: number): string => `מוצגים השחקנים סביבכם: אתם במקום ${rank} מתוך ${total}.`,
     lbEmptyWeek: "עוד אין ניקוד השבוע. פתרו שלב כדי להופיע כאן.",
     lbEmptyMonth: "עוד אין ניקוד החודש. פתרו שלב כדי להופיע כאן.",
     lbUnrankedWeek: "עוד אין לך נקודות השבוע: פתרו שלב כדי להיכנס לטבלה הזו.",

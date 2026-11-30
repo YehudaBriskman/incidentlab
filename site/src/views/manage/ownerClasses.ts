@@ -12,6 +12,7 @@ import { fmtInt, formatDateTime, ms, relativeIn } from "./format";
 import type { ManageHost } from "./host";
 import { limitDialog } from "./limitDialog";
 import { headWithHint } from "./ui";
+import { readHashParam, replaceHashParams, textParam } from "../../lib/hashState";
 
 export type OwnerClassesApi = {
   list(): Promise<AdminClass[]>;
@@ -45,7 +46,8 @@ export function createOwnerClassesPanel(opts: OwnerClassesOptions): OwnerClasses
   const { host } = opts;
   let classes: AdminClass[] | null = null;
   let error: string | null = null;
-  let search = "";
+  // The search lives in the URL with the table's sort (#241).
+  let search = textParam(readHashParam("classes.q")) ?? "";
   let now = Date.now();
   const busy = new Set<string>();
 
@@ -57,10 +59,12 @@ export function createOwnerClassesPanel(opts: OwnerClassesOptions): OwnerClasses
     enterkeyhint: "search",
     placeholder: T().admClassesSearch,
     "aria-label": T().admClassesSearchLabel,
+    value: search,
   });
   // The whole list is on screen (at most a few hundred rows): searching filters it locally.
   searchInput.addEventListener("input", () => {
     search = searchInput.value;
+    replaceHashParams({ "classes.q": textParam(search) });
     render();
   });
 
@@ -151,6 +155,7 @@ export function createOwnerClassesPanel(opts: OwnerClassesOptions): OwnerClasses
   }
 
   const table = dataTable<AdminClass>({
+    urlKey: "classes",
     columns: [
       {
         id: "name",

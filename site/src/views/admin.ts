@@ -84,12 +84,10 @@ import {
   type AdminProgressResult,
   type AdminStatsResult,
 } from "../lib/admin-api";
-import { caseTitle } from "./manage/caseInfo";
 import {
   errMessage,
   fmtInt,
   formatDateTime,
-  formatDateTimeSec,
   formatDateTimeSecZone,
   formatDateTimeZone,
   ms,
@@ -106,9 +104,11 @@ import { createStatsPanel } from "./manage/stats";
 import { createOwnerClassesPanel } from "./manage/ownerClasses";
 import { createResetRequestsPanel } from "./manage/resetRequests";
 import { createOverviewPanel } from "./manage/overview";
+import { AUDIT_CATEGORIES, auditCategory, auditText } from "./manage/auditText";
 import { TOw } from "../i18n/strings-owner";
 import type { MembersQuery } from "./manage/members";
 import { NARROW_QUERY, createManageHost } from "./manage/host";
+import { hashWith, pickParam, readHashParam, replaceHashParams, tableParams, textParam } from "../lib/hashState";
 
 const POLL_MS = 5000;
 /** The dashboard poll refetches /api/today at most this often (see load()). */
@@ -1015,6 +1015,7 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
   let trashNow = Date.now();
   // Stacks into labelled cards on phones (dt-stack): the Hebrew labels never wrap one letter per line.
   const trashTable = dataTable<TrashEntry>({
+    urlKey: "trash",
     columns: [
       { id: "item", header: T().admColItem, rowHeader: true, className: "trash-label", cell: (e) => h("span", { dir: "auto" }, e.label), sortValue: (e) => e.label },
       { id: "deleted", header: T().admColDeletedAt, className: "col-seen", cell: (e) => tipped(h("span", {}, formatDateTime(e.deletedAt)), formatDateTimeZone(e.deletedAt)), sortValue: (e) => ms(e.deletedAt), sortFirst: "desc" },
@@ -1152,7 +1153,8 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
     if (caseId === state.liveCaseId) return;
     state.liveCaseId = caseId;
     state.progress = null;
-    if (updateUrl && state.tab === "live") setUrl(adminHash("live", caseId), "replace");
+    // The grid's sort and filters (#241) stay in the URL across a case switch.
+    if (updateUrl && state.tab === "live") setUrl(hashWith(adminHash("live", caseId), tableParams()), "replace");
     if (state.ready) {
       live.render();
       void load("enter");
@@ -1212,23 +1214,35 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
   // Audit log
   // =====================================================================================
 
+  // The log in words (#241): each row is a sentence naming who did what to whom (manage/auditText.ts); the code,
+  // ids and raw detail open under the row. Pages of 100 from the server; "Load older" follows the cursor.
   const auditBodyEl = h("div", { class: "admin-table-wrap" });
   const auditCountEl = h("span", { class: "muted small" });
   let auditSig = "";
   let auditNames: ReadonlyMap<string, string> = new Map();
-  const AUDIT_KINDS = ["all", "account", "progress", "event", "schedule", "settings", "trash"] as const;
-  const auditKindOf = (action: string): string => action.split(".")[0] ?? action;
-  let auditQuery = "";
-  let auditKind = "all";
+  const AUDIT_KINDS = ["all", ...AUDIT_CATEGORIES] as const;
+  /** rows whose code and ids are open (keyed by time + code + target) */
+  const auditOpen = new Set<string>();
+  const auditKey = (e: AuditEntry): string => `${e.at}|${e.action}|${e.target ?? ""}|${e.actor ?? ""}`;
+  /** the older pages after the newest one (cleared when the newest page reloads) */
+  let auditOlder: { entries: AuditEntry[]; names: Record<string, string>; nextCursor: string | null } | null = null;
+  let auditOlderBusy = false;
+  let auditOlderError: string | null = null;
+  // The log's search and filter live in the URL with its sort (#241).
+  let auditQuery = textParam(readHashParam("audit.q")) ?? "";
+  let auditKind: string = pickParam(readHashParam("audit.kind"), AUDIT_KINDS) ?? "all";
+  const writeAuditFilters = (): void => replaceHashParams({ "audit.q": textParam(auditQuery), "audit.kind": auditKind === "all" ? null : auditKind });
   const auditSearch = h("input", {
     type: "search",
     class: "admin-input audit-search",
     enterkeyhint: "search",
     placeholder: T().admAuditSearch,
     "aria-label": T().admAuditSearch,
+    value: auditQuery,
   });
   auditSearch.addEventListener("input", () => {
     auditQuery = auditSearch.value;
+    writeAuditFilters();
     auditSig = "";
     renderAudit();
   });
@@ -1237,41 +1251,122 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
     { class: "admin-input", "aria-label": T().admAuditKindLabel },
     AUDIT_KINDS.map((k) => h("option", { value: k }, T().admAuditKind(k))),
   );
+  auditKindSelect.value = auditKind;
   auditKindSelect.addEventListener("change", () => {
     auditKind = auditKindSelect.value;
+    writeAuditFilters();
     auditSig = "";
     renderAudit();
   });
-  const auditDetailText = (e: AuditEntry): string => {
-    const isAccount = e.action.startsWith("account.") || e.action === "progress.restart";
-    const name = e.target === null ? "" : (auditNames.get(e.target) ?? (isAccount ? T().admUnknownAccount : e.target));
-    let detail = e.detail ?? "";
-    if (e.detail !== null && (e.action === "progress.restart" || e.action === "progress.reset")) detail = e.detail === "all cases" ? T().admAllCases : caseTitle(e.detail);
-    return [name, detail].filter((x) => x !== "").join(" · ");
+
+  /** Who did it, as text: the site owner, the account's username, or "deleted account" (CSV). */
+  function auditActorText(e: AuditEntry): string {
+    if (e.actor === null) return "";
+    if (e.actor === AUDIT_ADMIN_ACTOR) return T().admActorOwner;
+    return auditNames.get(e.actor) ?? T().admActorGone;
+  }
+  /** The sentence and its extra as one line of text (search, sort, CSV). */
+  const auditLine = (e: AuditEntry): string => {
+    const t = auditText(e, auditNames);
+    return t.extra === "" ? t.text : `${t.text} (${t.extra})`;
   };
+
+  function auditToggle(e: AuditEntry): HTMLButtonElement {
+    const key = auditKey(e);
+    const open = auditOpen.has(key);
+    const detailId = `audit-detail-${auditIds.get(key) ?? 0}`;
+    return h(
+      "button",
+      {
+        type: "button",
+        class: "acct-toggle audit-toggle",
+        "aria-expanded": String(open),
+        "aria-controls": detailId,
+        "aria-label": T().admAuditDetailsLabel(formatDateTime(e.at)),
+        onclick: () => {
+          if (auditOpen.has(key)) auditOpen.delete(key);
+          else auditOpen.add(key);
+          auditTable.refresh();
+          auditBodyEl.querySelector<HTMLButtonElement>(`[aria-controls="${CSS.escape(detailId)}"]`)?.focus();
+        },
+      },
+      h("span", { class: "acct-caret", "aria-hidden": "true" }, "▸"),
+      h("time", { datetime: e.at }, formatDateTime(e.at)),
+    );
+  }
+  /** Stable small ids for the detail rows (aria-controls), per entry key. */
+  const auditIds = new Map<string, number>();
+  const auditDetail = (e: AuditEntry): HTMLElement => {
+    const row = (label: string, value: Child): HTMLElement => h("div", { class: "audit-detail-row" }, h("dt", {}, label), h("dd", {}, value));
+    const named = (id: string | null): Child => (id === null ? "—" : [h("bdi", {}, auditNames.get(id) ?? (id === AUDIT_ADMIN_ACTOR ? T().admActorOwner : "—")), " ", h("code", { dir: "ltr" }, id)]);
+    return h(
+      "dl",
+      { class: "audit-detail" },
+      row(T().admAuditCodeLabel, h("code", { dir: "ltr" }, e.action)),
+      row(T().admAuditActorIdLabel, named(e.actor)),
+      row(T().admAuditTargetIdLabel, named(e.target)),
+      row(T().admAuditRawLabel, e.detail === null ? "—" : h("span", { dir: "auto" }, e.detail)),
+      tipped(h("p", { class: "muted small" }, formatDateTimeSecZone(e.at)), e.at),
+    );
+  };
+
   const auditTable = dataTable<AuditEntry>({
+    urlKey: "audit",
     columns: [
       {
         id: "time",
         header: T().admColTime,
-        className: "col-seen",
-        // Seconds matter here: a class's approvals land within the same minute.
-        cell: (e) => tipped(h("time", { datetime: e.at }, formatDateTimeSec(e.at)), formatDateTimeSecZone(e.at)),
+        className: "col-seen audit-time",
+        cell: (e) => auditToggle(e),
         sortValue: (e) => ms(e.at),
         sortFirst: "desc",
         csv: (e) => e.at,
       },
-      { id: "action", header: T().admColAction, cell: (e) => h("span", { title: e.action }, T().admAuditAction(e.action)), sortValue: (e) => T().admAuditAction(e.action), csv: (e) => e.action },
-      { id: "actor", header: T().admColActor, className: "audit-actor", cell: (e) => auditActor(e, auditNames), sortValue: (e) => auditActorText(e), csv: (e) => (e.actor === null ? "" : `${auditActorText(e)} (${e.actor})`) },
-      { id: "target", header: T().admColTarget, className: "audit-target", cell: (e) => auditTarget(e, auditNames), csv: auditDetailText },
-      { id: "via", header: T().admColVia, cell: (e) => h("span", { class: `via-pill is-${e.via}` }, T().admVia(e.via, e.actor === null || e.actor === AUDIT_ADMIN_ACTOR)), sortValue: (e) => e.via, csv: (e) => e.via },
+      {
+        id: "activity",
+        header: T().admColActivity,
+        rowHeader: true,
+        className: "audit-activity",
+        cell: (e) => {
+          const t = auditText(e, auditNames);
+          return [h("span", { class: "audit-sentence" }, t.nodes), t.extra === "" ? null : h("span", { class: "muted small audit-extra" }, h("bdi", {}, t.extra))];
+        },
+        sortValue: (e) => auditText(e, auditNames).text.toLowerCase(),
+        csv: auditLine,
+      },
+      {
+        id: "area",
+        header: T().admColCategory,
+        cell: (e) => h("span", { class: `chip audit-area is-${auditCategory(e.action)}` }, T().admAuditCategory(auditCategory(e.action))),
+        sortValue: (e) => auditCategory(e.action),
+        csv: (e) => auditCategory(e.action),
+      },
+      { id: "via", header: T().admColVia, optional: true, cell: (e) => h("span", { class: `via-pill is-${e.via}` }, T().admVia(e.via, e.actor === null || e.actor === AUDIT_ADMIN_ACTOR)), sortValue: (e) => e.via, csv: (e) => e.via },
+      { id: "code", header: T().admAuditCodeLabel, hideable: true, defaultHidden: true, cell: (e) => h("code", { dir: "ltr" }, e.action), csv: (e) => e.action },
+      { id: "actorId", header: T().admColActor, hideable: true, defaultHidden: true, cell: (e) => auditActorText(e), csv: (e) => (e.actor === null ? "" : `${auditActorText(e)} (${e.actor})`) },
+      { id: "detail", header: T().admAuditRawLabel, hideable: true, defaultHidden: true, cell: (e) => e.detail ?? "—", csv: (e) => e.detail ?? "" },
     ],
     rows: [],
+    rowKey: auditKey,
+    rowSig: (e) => JSON.stringify([getLang(), e, auditOpen.has(auditKey(e)), auditLine(e)]),
+    detail: (e) => {
+      const key = auditKey(e);
+      if (!auditOpen.has(key)) return null;
+      return { attrs: { class: "acct-detail", id: `audit-detail-${auditIds.get(key) ?? 0}` }, content: auditDetail(e) };
+    },
     className: "admin-table audit-table",
     wrapClass: "admin-dt",
     labelledBy: "admin-audit-title",
     initialSort: { id: "time", dir: "desc" },
     stackOnPhone: true,
+    // The raw code, the actor and the detail as columns on demand (and in the CSV once shown).
+    columnPicker: {
+      label: T().admColumns,
+      legend: T().admColumnsLegend,
+      resetLabel: T().admColumnsReset,
+      storageKey: "il.adminAuditCols",
+      countLabel: T().admColumnsCount,
+    },
   });
   const auditExportBtn = h(
     "button",
@@ -1284,6 +1379,53 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
     T().admExportView,
   );
 
+  // Paging (#241): the newest page comes with the section; older pages are read on demand, 100 at a time.
+  const auditMoreBtn = h("button", { type: "button", class: "btn btn-sm audit-more" }, T().admAuditLoadOlder);
+  const auditMoreStatus = h("p", { class: "muted small audit-more-status", role: "status" });
+  const auditPager = h("div", { class: "audit-pager" }, auditMoreBtn, auditMoreStatus);
+  auditMoreBtn.addEventListener("click", () => void loadOlderAudit());
+
+  function auditCursor(): string | null {
+    return auditOlder !== null ? auditOlder.nextCursor : (state.audit?.nextCursor ?? null);
+  }
+
+  async function loadOlderAudit(): Promise<void> {
+    const cursor = auditCursor();
+    if (cursor === null || auditOlderBusy) return;
+    auditOlderBusy = true;
+    auditOlderError = null;
+    renderAuditPager();
+    try {
+      const page = await fetchAudit(AUDIT_LIMIT, cursor);
+      if (disposed) return;
+      auditOlder = {
+        entries: [...(auditOlder?.entries ?? []), ...page.entries],
+        names: { ...(auditOlder?.names ?? {}), ...page.names },
+        nextCursor: page.nextCursor,
+      };
+      auditSig = "";
+    } catch (err: unknown) {
+      if (disposed || handleAuthError(err)) return;
+      auditOlderError = errMessage(err);
+    } finally {
+      auditOlderBusy = false;
+    }
+    renderAudit();
+    renderAuditPager();
+  }
+
+  function renderAuditPager(): void {
+    const loaded = (state.audit?.entries.length ?? 0) + (auditOlder?.entries.length ?? 0);
+    const more = auditCursor() !== null;
+    auditPager.hidden = state.audit === null || loaded === 0;
+    auditMoreBtn.hidden = !more;
+    auditMoreBtn.disabled = auditOlderBusy;
+    auditMoreBtn.textContent = auditOlderBusy ? T().admAuditLoadingOlder : T().admAuditLoadOlder;
+    auditMoreStatus.classList.toggle("admin-error", auditOlderError !== null);
+    auditMoreStatus.textContent =
+      auditOlderError !== null ? T().admAuditOlderFailed(auditOlderError) : more ? T().admAuditLoaded(loaded) : `${T().admAuditLoaded(loaded)}. ${T().admAuditAtStart}`;
+  }
+
   function buildAuditPanel(): void {
     setChildren(
       tabPanels.get("audit") ?? container,
@@ -1294,68 +1436,28 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
           "div",
           { class: "admin-table-head" },
           headWithHint(h("h2", { class: "admin-h2", id: "admin-audit-title" }, T().admAuditTitle, " ", auditCountEl), T().admAuditHint),
-          h("div", { class: "admin-controls" }, auditSearch, auditKindSelect, auditExportBtn),
+          h("div", { class: "admin-controls" }, auditKindSelect, auditTable.pickerButton, auditExportBtn),
         ),
+        h("div", { class: "acct-searchbar" }, auditSearch),
         h("p", { class: "muted small admin-hint is-touch-only" }, T().admAuditHint),
         auditBodyEl,
+        auditPager,
       ),
     );
     auditSig = "";
   }
 
-  /** Who did it, as text: the site owner, the account's username, or "deleted account" (search, sort, CSV). */
-  function auditActorText(e: AuditEntry): string {
-    if (e.actor === null) return "";
-    if (e.actor === AUDIT_ADMIN_ACTOR) return T().admActorOwner;
-    return auditNames.get(e.actor) ?? T().admActorGone;
-  }
-
-  /** The actor cell (#185): the owner pill, or the account's name with its id (the id survives a delete). */
-  function auditActor(e: AuditEntry, names: ReadonlyMap<string, string>): Child[] {
-    if (e.actor === null) return ["—"];
-    if (e.actor === AUDIT_ADMIN_ACTOR) return [h("span", { class: "via-pill is-owner" }, T().admActorOwner)];
-    const name = names.get(e.actor);
-    return [
-      name !== undefined ? h("span", { class: "player-name", dir: "auto" }, name) : h("span", { class: "muted" }, T().admActorGone),
-      " ",
-      h("code", { class: "muted small audit-actor-id", dir: "ltr" }, e.actor),
-    ];
-  }
-
-  function auditTarget(e: AuditEntry, names: ReadonlyMap<string, string>): Child[] {
-    const out: Child[] = [];
-    if (e.target !== null) {
-      const name = names.get(e.target);
-      // Account targets that are gone say so; other targets (a case id, a trash entry) show as they are.
-      const isAccount = e.action.startsWith("account.") || e.action === "progress.restart";
-      out.push(
-        name !== undefined
-          ? h("span", { class: "player-name", dir: "auto" }, name)
-          : isAccount
-            ? h("span", { class: "muted", title: e.target }, T().admUnknownAccount)
-            : h("code", { class: "muted", dir: "ltr" }, e.target),
-      );
-    }
-    if (e.detail !== null) {
-      let detail = e.detail;
-      if (e.action === "progress.restart" || e.action === "progress.reset") {
-        detail = e.detail === "all cases" ? T().admAllCases : caseTitle(e.detail);
-      }
-      if (out.length > 0) out.push(" · ");
-      out.push(h("span", { class: "muted", dir: "auto" }, detail));
-    }
-    if (out.length === 0) out.push("—");
-    return out;
-  }
-
   function renderAudit(): void {
-    const entries = state.audit?.entries ?? null;
-    const names = new Map(Object.entries(state.audit?.names ?? {}));
+    const newest = state.audit;
+    const entries = newest === null ? null : [...newest.entries, ...(auditOlder?.entries ?? [])];
+    const names = new Map(Object.entries({ ...(auditOlder?.names ?? {}), ...(newest?.names ?? {}) }));
     const sig = JSON.stringify([getLang(), entries, [...names]]);
     if (sig === auditSig) return;
     auditSig = sig;
     auditNames = names;
+    for (const e of entries ?? []) if (!auditIds.has(auditKey(e))) auditIds.set(auditKey(e), auditIds.size + 1);
     auditCountEl.textContent = "";
+    renderAuditPager();
     if (entries === null) {
       setChildren(auditBodyEl, h("p", { class: "muted admin-empty-small" }, T().admLoading));
       return;
@@ -1367,8 +1469,8 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
     const q = auditQuery.trim().toLowerCase();
     const shown = entries.filter(
       (e) =>
-        (auditKind === "all" || auditKindOf(e.action) === auditKind) &&
-        (q === "" || `${T().admAuditAction(e.action)} ${e.action} ${auditActorText(e)} ${e.actor ?? ""} ${auditDetailText(e)}`.toLowerCase().includes(q)),
+        (auditKind === "all" || auditCategory(e.action) === auditKind) &&
+        (q === "" || `${auditLine(e)} ${e.action} ${auditActorText(e)} ${e.actor ?? ""} ${e.target ?? ""} ${e.detail ?? ""}`.toLowerCase().includes(q)),
     );
     auditCountEl.textContent = `(${shown.length === entries.length ? fmtInt(entries.length) : T().admAuditShown(fmtInt(shown.length), fmtInt(entries.length))})`;
     if (shown.length === 0) {
@@ -1547,7 +1649,12 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
       }
       if (trashReq) applyTrash(await trashReq);
       if (event && eventRev === eventForm.rev() && !eventForm.saving()) eventForm.applyPoll(event);
-      if (audit) state.audit = audit;
+      if (audit) {
+        // The newest page came again: older pages start over from its cursor (#241).
+        state.audit = audit;
+        auditOlder = null;
+        auditOlderError = null;
+      }
       ensureLiveCase();
       state.lastUpdated = Date.now();
       state.banner = null;
@@ -1615,8 +1722,8 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
     buildDashboard();
     renderNeeds();
     void loadNeeds();
-    // Canonical deep link for the current view (no new history entry).
-    if (isAdminHash(location.hash)) setUrl(adminHash(state.tab, state.liveCaseId), "replace");
+    // Canonical deep link for the current view (no new history entry), keeping the tables' sort and filters (#241).
+    if (isAdminHash(location.hash)) setUrl(hashWith(adminHash(state.tab, state.liveCaseId), tableParams()), "replace");
     stopTimers();
     renderData();
     renderActiveTab();

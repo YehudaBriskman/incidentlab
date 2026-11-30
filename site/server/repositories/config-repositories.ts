@@ -97,10 +97,37 @@ export class AuditRepository {
   }
   /** Newest first. Keys sort by ISO timestamp, so the tail of the listing is the newest. */
   async latest(limit: number): Promise<AuditEntry[]> {
-    const keys = (await this.kv.listKeys("audit:")).sort().slice(-Math.min(limit, MAX_AUDIT_READ)).reverse();
-    const rows = await mapWithConcurrency(keys, async (key) => parse(AuditEntrySchema, (await this.kv.get(key))?.data));
-    return rows.filter((r): r is AuditEntry => r !== null);
+    return (await this.page(limit, null)).entries;
   }
+  /**
+   * One page, newest first, of the entries older than `before` (a key without its `audit:` prefix; null = from the
+   * newest). `nextCursor` is the last key of the page, while older entries remain (#241). One key listing, then
+   * one read per entry on the page.
+   */
+  async page(limit: number, before: string | null): Promise<{ entries: AuditEntry[]; nextCursor: string | null }> {
+    const all = (await this.kv.listKeys("audit:")).sort();
+    const end = before === null ? all.length : lowerBound(all, `audit:${before}`);
+    const start = Math.max(0, end - Math.min(limit, MAX_AUDIT_READ));
+    const keys = all.slice(start, end).reverse();
+    const rows = await mapWithConcurrency(keys, async (key) => parse(AuditEntrySchema, (await this.kv.get(key))?.data));
+    const last = keys[keys.length - 1];
+    return {
+      entries: rows.filter((r): r is AuditEntry => r !== null),
+      nextCursor: start > 0 && last !== undefined ? last.slice("audit:".length) : null,
+    };
+  }
+}
+
+/** The index of the first key that is not below `key` in a sorted list (binary search). */
+function lowerBound(sorted: readonly string[], key: string): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if ((sorted[mid] ?? "") < key) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
 }
 
 /** The last Netlify usage answer (#235), so the owner overview asks the Netlify API at most once an hour. */

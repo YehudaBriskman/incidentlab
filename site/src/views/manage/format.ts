@@ -46,44 +46,45 @@ export function formatSeconds(sec: number | null): string {
   return sec === null ? "—" : formatDuration(sec * 1000);
 }
 
-/** Date and time in the app locale (en-GB / he-IL), never the browser's (often en-US) default. */
+// ---- dates: one format everywhere in the console and class management (#251) ----
+// "30 Nov 2026" and "30 Nov 2026, 09:37" (he-IL: "30 בנוב׳ 2026, 09:37"): day, short month, year, 24-hour time. The
+// zone is named only where a value came from a browser picker or in the full-time tooltip.
+
+/** The date part of every console date. */
+export const DATE_OPTS: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" };
+/** The date and time of every console timestamp. */
+export const DATE_TIME_OPTS: Intl.DateTimeFormatOptions = { ...DATE_OPTS, hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(key: string, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const k = `${locale()}|${key}`;
+  let f = dateFormats.get(k);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale(), opts);
+    dateFormats.set(k, f);
+  }
+  return f;
+}
+
+/** "30 Nov 2026": a day in the app locale (en-GB / he-IL), never the browser's (often en-US) default. */
+export function formatDate(iso: string | null): string {
+  const t = ms(iso);
+  return t === null ? "—" : dateFormat("date", DATE_OPTS).format(t);
+}
+
+/** "30 Nov 2026, 09:37": date and time in the app locale. */
 export function formatDateTime(iso: string | null): string {
   const t = ms(iso);
-  if (t === null) return "—";
-  return new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(t);
+  return t === null ? "—" : dateFormat("datetime", DATE_TIME_OPTS).format(t);
 }
 
-/** Date and time to the second ("25 Nov 2026, 14:04:11"), for the audit log. */
-export function formatDateTimeSec(iso: string | null): string {
-  const t = ms(iso);
-  return t === null ? "—" : new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "medium" }).format(t);
-}
-
-/** Same, with the browser's time zone named ("25 Nov 2026, 14:04:11 GMT+2"): the audit log's full-time tooltip. */
+/** Same, to the second and with the browser's time zone named ("30 Nov 2026, 09:37:35 GMT+2"): full-time tooltips. */
 export function formatDateTimeSecZone(iso: string | null): string {
   const t = ms(iso);
-  if (t === null) return "—";
-  return new Intl.DateTimeFormat(locale(), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    timeZoneName: "short",
-  }).format(t);
+  return t === null ? "—" : dateFormat("datetime-sec-zone", { ...DATE_TIME_OPTS, second: "2-digit", timeZoneName: "short" }).format(t);
 }
 
-const dateTimeZoneFmt = (): Intl.DateTimeFormat =>
-  new Intl.DateTimeFormat(locale(), {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZoneName: "short",
-  });
+const dateTimeZoneFmt = (): Intl.DateTimeFormat => dateFormat("datetime-zone", { ...DATE_TIME_OPTS, timeZoneName: "short" });
 
 /** Same, with the time zone named ("25 Nov 2026, 18:30 GMT+2"): for values typed in a browser-formatted picker. */
 export function formatDateTimeZone(iso: string | null): string {
@@ -136,9 +137,11 @@ export function relativeIn(iso: string | null, now: number): string {
   if (t === null) return "—";
   const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
   const diffMin = Math.max(0, Math.round((t - now) / 60000));
-  if (diffMin >= 24 * 60) return rtf.format(Math.round(diffMin / (24 * 60)), "day");
-  if (diffMin >= 60) return rtf.format(Math.round(diffMin / 60), "hour");
-  return rtf.format(diffMin, "minute");
+  // ICU's Hebrew dual adds the number in parentheses ("בעוד שעתיים (2)"): the dual already says it (#251).
+  const fmt = (n: number, unit: "day" | "hour" | "minute"): string => rtf.format(n, unit).replace(/\s*\(\d+\)$/, "");
+  if (diffMin >= 24 * 60) return fmt(Math.round(diffMin / (24 * 60)), "day");
+  if (diffMin >= 60) return fmt(Math.round(diffMin / 60), "hour");
+  return fmt(diffMin, "minute");
 }
 
 export function median(values: readonly number[]): number | null {

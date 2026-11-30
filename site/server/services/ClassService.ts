@@ -178,10 +178,24 @@ export class ClassService {
     return this.toDetail(record, null, true);
   }
 
-  /** My classes, from the reverse index. Repairs it on the way: stale rows go, rows that differ are rewritten. */
+  /**
+   * My classes, from the reverse index. Repairs it on the way: stale rows go, rows that differ are rewritten.
+   * Active members also get the class at a glance (#231) and its member count and owner (#241): one member-key
+   * listing per class and one account read per distinct owner.
+   */
   async mine(actor: ClassActor): Promise<ClassSummary[]> {
     if (actor.kind === "site-admin") return [];
     const accountId = actor.account.id;
+    const owners = new Map<string, Promise<string | null>>();
+    const ownerName = (ownerId: string): Promise<string | null> => {
+      if (ownerId === SITE_OWNER_ID) return Promise.resolve(null);
+      let name = owners.get(ownerId);
+      if (name === undefined) {
+        name = this.repos.accounts.get(ownerId).then((found) => found?.data.username ?? null);
+        owners.set(ownerId, name);
+      }
+      return name;
+    };
     const rows = await mapWithConcurrency(await this.classes.listMemberOf(accountId), async ({ classId, entry }) => {
       const [found, member] = await Promise.all([this.classes.get(classId), this.classes.getMember(classId, accountId)]);
       if (!found || !member) {
@@ -190,8 +204,11 @@ export class ClassService {
       }
       if (entry === null || !sameReverse(entry, reverseOf(member.data))) await this.classes.saveMemberOf(accountId, classId, reverseOf(member.data));
       const summary = toClassSummary(found.data, member.data);
+      if (member.data.status !== "active") return summary;
+      const [memberCount, owner] = await Promise.all([this.classes.countMembers(classId), ownerName(found.data.ownerId)]);
+      const listed: ClassSummary = { ...summary, memberCount, ownerName: owner };
       // #231: what home and the case page show of each class, so they need no detail call per class
-      return member.data.status === "active" && found.data.status === "active" ? { ...summary, glance: classGlanceOf(found.data, this.now()) } : summary;
+      return found.data.status === "active" ? { ...listed, glance: classGlanceOf(found.data, this.now()) } : listed;
     });
     return rows.filter((r): r is ClassSummary => r !== null).sort((a, b) => a.name.localeCompare(b.name));
   }
