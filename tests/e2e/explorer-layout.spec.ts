@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { TAGS } from "./a11y-support";
 
-const ROUTE = "/#/case/3am-outage/explorer";
+const ROUTE = "/#/case/3am-outage?tab=evidence";
 const LOADED = /[\d,]+ (of|מתוך) [\d,]+/;
 
 const ui = {
@@ -26,7 +26,7 @@ const ui = {
 const countOf = async (p: Page): Promise<number> => Number(/^([\d,]+)/.exec((await ui.count(p).textContent()) ?? "")?.[1]?.replace(/,/g, "") ?? "NaN");
 
 async function openLoaded(page: Page, file = "nginx/access.log"): Promise<void> {
-  await page.goto(`${ROUTE}?f=${encodeURIComponent(file)}`);
+  await page.goto(`${ROUTE}&f=${encodeURIComponent(file)}`);
   await expect(ui.count(page)).toHaveText(LOADED, { timeout: 60_000 });
 }
 
@@ -80,7 +80,7 @@ for (const lang of ["en", "he"] as const) {
       await page.getByRole("textbox", { name: lang === "en" ? "Step 1 filter text" : "טקסט הסינון בשלב 1" }).fill(" 404 ");
       await page.getByRole("button", { name: lang === "en" ? "+ add filter" : "+ הוספת סינון" }).click();
       await page.getByRole("textbox", { name: lang === "en" ? "Step 2 filter text" : "טקסט הסינון בשלב 2" }).fill("GET");
-      await page.getByRole("tab").nth(1).click();
+      await page.locator(".ex-analyze").getByRole("tab").nth(1).click();
       await page.locator("#ex-unique").press("Enter");
       await expect(page.locator(".ex-agg-out table")).toBeVisible({ timeout: 30_000 });
       await expect(page.locator(".ex-analyze")).toBeVisible();

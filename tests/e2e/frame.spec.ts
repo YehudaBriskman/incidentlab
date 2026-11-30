@@ -11,7 +11,8 @@ const PASSWORD = "e2e-password-123";
 // ---- selectors: keep every UI hook here so UI changes need edits in one place ----------------
 const ui = {
   nav: (p: Page) => p.getByRole("navigation", { name: /^(main|ראשי)$/i }),
-  stages: (p: Page) => ui.nav(p).getByRole("list", { name: "Investigation stages" }),
+  // the stepper is the case workspace's own stage nav (#281), not the global nav's
+  stages: (p: Page) => p.locator("main").getByRole("list", { name: "Investigation stages" }),
   stage: (p: Page, n: number) => ui.stages(p).getByRole("button", { name: new RegExp(`^Stage ${n}:`) }),
   aside: (p: Page, name: string | RegExp) => p.getByRole("complementary", { name }),
   collapse: (p: Page) => p.getByRole("button", { name: "Collapse navigation" }),
@@ -58,9 +59,11 @@ test("desktop: the nav marks the page, nests the case's stages and tools, and ke
   await page.goto(`/#/case/${CASE_ID}`);
   await expect(ui.stages(page)).toBeVisible();
   await expect(ui.stage(page, 2)).toHaveAttribute("aria-current", "step");
-  // Cases is the ancestor of the page; the nested section is headed by the case title.
+  // Cases is the ancestor of the page; under it the nav names just the case (#281): no stages, tools or second way back.
   await expect(ui.nav(page).getByRole("link", { name: "Cases", exact: true })).toHaveAttribute("aria-current", "true");
-  await expect(ui.nav(page).getByRole("link", { name: "Toolbox: all commands" })).toHaveAttribute("href", `#/case/${CASE_ID}/toolbox`);
+  await expect(ui.nav(page).getByRole("link", { name: "Ghost in the Network" })).toHaveAttribute("aria-current", "page");
+  await expect(ui.nav(page).getByRole("list", { name: "Investigation stages" })).toHaveCount(0);
+  await expect(ui.nav(page).getByRole("link", { name: /Toolbox|Explorer|Investigation/ })).toHaveCount(0);
   // The hint budget is in the status line's "Costs so far" popover (#216).
   await page.getByRole("button", { name: "Costs so far" }).click();
   await expect(page.getByRole("dialog", { name: "Costs so far" })).toContainText(/hints|Nothing spent yet/);
@@ -69,18 +72,17 @@ test("desktop: the nav marks the page, nests the case's stages and tools, and ke
   // The breadcrumb names the case.
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Ghost in the Network");
 
-  await page.goto(`/#/case/${CASE_ID}/toolbox`);
-  await expect(ui.nav(page).getByRole("link", { name: "Toolbox: all commands" })).toHaveAttribute("aria-current", "page");
-  const toolbox = ui.aside(page, "Toolbox contents");
-  await expect(toolbox.getByRole("searchbox")).toBeVisible();
-  const second = toolbox.getByRole("navigation").getByRole("link").nth(1);
+  // The Commands tab keeps its search and section jumps in the page, not in the nav or a frame panel.
+  await page.goto(`/#/case/${CASE_ID}?tab=commands`);
+  await expect(ui.nav(page).getByRole("link", { name: "Ghost in the Network" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".ws-pane-commands").getByRole("searchbox")).toBeVisible();
+  await page.getByRole("radio", { name: "All sections" }).check();
+  const second = page.getByRole("navigation", { name: "Jump to a section" }).getByRole("link").nth(1);
   await second.click();
-  await expect(second).toHaveAttribute("aria-current", "location");
-  await expect(page.locator(".tb-section h2").nth(1)).toBeFocused();
+  await expect(page.locator(".tb-section .tb-h").nth(1)).toBeFocused();
 
-  // A deep link still opens the file, and the file list (a page panel, not the nav) marks it.
-  await page.goto(`/#/case/${CASE_ID}/explorer?f=README_FIRST.txt`);
-  await expect(ui.nav(page).getByRole("link", { name: "Evidence Explorer" })).toHaveAttribute("aria-current", "page");
+  // A deep link still opens the file, and the file list (the Explorer's own pane, not the nav) marks it.
+  await page.goto(`/#/case/${CASE_ID}?tab=evidence&f=README_FIRST.txt`);
   const files = ui.aside(page, "Files & time");
   await expect(files.getByRole("button", { name: /^README_FIRST\.txt\b/ })).toHaveAttribute("aria-current", "true");
   // Only one top-level page mark at a time.
@@ -210,7 +212,7 @@ test.describe("phone", () => {
     await trigger.click();
     const drawer = ui.drawer(page, "Navigation");
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole("list", { name: "Investigation stages" })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "Ghost in the Network" })).toBeVisible();
 
     // Tab and Shift+Tab never leave the drawer
     for (let i = 0; i < 25; i++) {
@@ -226,10 +228,8 @@ test.describe("phone", () => {
     await expect(drawer).toBeHidden();
     await expect(trigger).toBeFocused();
 
-    // Picking a stage in the drawer shows it and closes the drawer; focus lands on the stage heading.
-    await trigger.click();
-    await drawer.getByRole("button", { name: /^Stage 1:/ }).click();
-    await expect(drawer).toBeHidden();
+    // Picking a stage in the workspace's stepper shows it; focus lands on the stage heading.
+    await ui.stages(page).getByRole("button", { name: /^Stage 1:/ }).click();
     await expect(ui.stageKicker(page)).toContainText(/stage 1 of 6/i);
     await expect(ui.stageGoal(page)).toBeFocused();
   });
@@ -237,16 +237,13 @@ test.describe("phone", () => {
   test("Hebrew: the drawer opens from the right and no page scrolls sideways", async ({ page, request }) => {
     await playerOnStage2(page, request);
     await freshSettings(page, "he");
-    for (const hash of ["#/", `#/case/${CASE_ID}`, `#/case/${CASE_ID}/toolbox`, `#/case/${CASE_ID}/explorer`, "#/leaderboard"]) {
+    for (const hash of ["#/", `#/case/${CASE_ID}`, `#/case/${CASE_ID}?tab=commands`, `#/case/${CASE_ID}?tab=evidence`, "#/leaderboard"]) {
       await page.goto(`/${hash}`);
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
       await expect(ui.menu(page)).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow, `${hash} scrolls sideways`).toBeLessThanOrEqual(0); // a reserved scrollbar gutter makes it negative
     }
-    // The page panel opens from its page-header button.
-    await page.goto(`/#/case/${CASE_ID}/toolbox`);
-    await expect(page.locator(".page-header .aside-trigger")).toBeVisible();
 
     await page.goto(`/#/case/${CASE_ID}`);
     await ui.menu(page).click();

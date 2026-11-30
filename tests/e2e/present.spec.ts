@@ -61,10 +61,10 @@ test("presentation keys: arrows move slides, the long body scrolls inside, contr
   await page.keyboard.press("End");
   await expect(page.getByRole("button", { name: "Next" })).toBeDisabled();
   await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(new RegExp(`#/case/${CASE}$`));
+  await expect(page).toHaveURL(new RegExp(`#/case/${CASE}(\\?tab=\\w+)?$`));
 });
 
 test("presentation mode is for the instructor only", async ({ page }) => {
   await page.goto(`/#/case/${CASE}/present`);
-  await expect(page).toHaveURL(new RegExp(`#/case/${CASE}$`));
+  await expect(page).toHaveURL(new RegExp(`#/case/${CASE}(\\?tab=\\w+)?$`));
 });

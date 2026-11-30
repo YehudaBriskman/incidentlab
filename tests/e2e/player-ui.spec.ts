@@ -67,7 +67,7 @@ test("case page: \"not you? switch\" asks before it signs out", async ({ page })
   await expect(prompt).toContainText(/progress is saved/i);
   await prompt.getByRole("button", { name: /cancel/i }).click();
   await expect(prompt).toBeHidden();
-  await expect(page).toHaveURL(new RegExp(`#/case/${CASE_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`#/case/${CASE_ID}(\\?tab=\\w+)?$`));
   expect((await page.request.get("/api/me")).status(), "still signed in after Cancel").toBe(200);
 
   await link.click();

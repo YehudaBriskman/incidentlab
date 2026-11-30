@@ -320,7 +320,7 @@ test("visitor routes: one visible h1 each and a title of their own", async ({ pa
     await checkRoute(page, "/#/login", /^Sign in · IncidentLab$/),
     await checkRoute(page, "/#/signup", /Create account · IncidentLab$/),
     await checkRoute(page, "/#/join/ABCDE-FGHJK", /Join a class · IncidentLab$/),
-    await checkRoute(page, `/#/case/${CASE_ID}/explorer`, /^Evidence · Ghost in the Network · IncidentLab$/),
+    await checkRoute(page, `/#/case/${CASE_ID}?tab=evidence`, /^Evidence · Ghost in the Network · IncidentLab$/),
     await checkRoute(page, "/#/settings/display", /Settings · IncidentLab$/),
   ];
   expect(new Set(titles).size).toBe(titles.length);
@@ -335,8 +335,8 @@ test("player routes: one visible h1 each and a title of their own; no back link 
     await checkRoute(page, "/#/", /^IncidentLab: /),
     await checkRoute(page, "/#/cases", /^Cases · IncidentLab$/),
     await checkRoute(page, `/#/case/${CASE_ID}`, /Ghost in the Network · IncidentLab$/),
-    await checkRoute(page, `/#/case/${CASE_ID}/toolbox`, /Ghost in the Network/),
-    await checkRoute(page, `/#/case/${CASE_ID}/explorer`, /^Evidence · Ghost in the Network · IncidentLab$/),
+    await checkRoute(page, `/#/case/${CASE_ID}?tab=commands`, /Ghost in the Network/),
+    await checkRoute(page, `/#/case/${CASE_ID}?tab=evidence`, /^Evidence · Ghost in the Network · IncidentLab$/),
     await checkRoute(page, "/#/leaderboard", /^Leaderboard · IncidentLab$/),
     await checkRoute(page, "/#/classes", /^Classes · IncidentLab$/),
     await checkRoute(page, "/#/me", /^Your stats · IncidentLab$/),

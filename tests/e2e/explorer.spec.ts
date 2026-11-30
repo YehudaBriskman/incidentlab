@@ -3,7 +3,7 @@
 // download cache that spares a refetch when the worker restarts.
 import { expect, test, type Page } from "@playwright/test";
 
-const ROUTE = "/#/case/3am-outage/explorer";
+const ROUTE = "/#/case/3am-outage?tab=evidence";
 
 // ---- selectors: keep every UI hook here so UI changes need edits in one place ----------------
 const ui = {
@@ -141,7 +141,7 @@ test("explorer CSV: epoch times inline, content-sized columns, sortable headers"
   await expect(ui.rows(page).first().locator(".ex-ln")).toHaveText("2");
 
   // A shared link keeps the sort.
-  await page.goto(`${ROUTE}?f=metrics%2Fcheckout_metrics.csv&s=-4`);
+  await page.goto(`${ROUTE}&f=metrics%2Fcheckout_metrics.csv&s=-4`);
   await page.reload();
   await expect(p99).toHaveAccessibleName(/sorted descending/);
   await expect.poll(async () => { const v = await p99Values(); return v.length > 1 && v.every((x, i) => i === 0 || (v[i - 1] ?? 0) >= x); }).toBe(true);
@@ -210,7 +210,7 @@ test("explorer JSON: field picker and several conditions", async ({ page }) => {
 });
 
 test("explorer files: grouped by folder, searchable by path and format", async ({ page }) => {
-  await page.goto("/#/case/kubernetes-crime-scene/explorer");
+  await page.goto("/#/case/kubernetes-crime-scene?tab=evidence");
   const side = page.getByRole("complementary", { name: /files/i });
   await expect(side.getByRole("heading", { name: /^helm\// })).toBeVisible();
   await expect(side.getByRole("heading", { name: /^Top level/ })).toBeVisible();
@@ -241,7 +241,7 @@ test("explorer cache: a worker restart reloads a big file without downloading it
 
 test("explorer on a phone: the quick filter is on the page, and Analyze opens in a bottom sheet that applies live", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${ROUTE}?f=deploys/deploys.log`);
+  await page.goto(`${ROUTE}&f=deploys/deploys.log`);
   await expect(ui.count(page)).toHaveText(LOADED, { timeout: 60_000 });
   const before = await countOf(page);
   await ui.stepText(page, 1).fill("DEPLOY");

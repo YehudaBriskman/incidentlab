@@ -240,7 +240,8 @@ export function showSubNav(spec: NavSection | null): void {
     const slot = items[spec.under].sub;
     const id = `nav-sub-${spec.under}`;
     if (!spec.content.hasAttribute("aria-label") && !spec.content.hasAttribute("aria-labelledby")) spec.content.setAttribute("aria-labelledby", id);
-    setChildren(slot, h("p", { class: "nav-sub-title", id }, nameNode(spec.label)), spec.content);
+    // A section that is a single named link (a case, #281) needs no heading repeating its name.
+    setChildren(slot, spec.titled === false ? null : h("p", { class: "nav-sub-title", id }, nameNode(spec.label)), spec.content);
     slot.hidden = false;
   }
   draw();

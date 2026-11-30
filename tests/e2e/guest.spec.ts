@@ -121,5 +121,5 @@ test("a guest's \"not you? switch\" on a case warns and offers the account first
   await expect(prompt).not.toContainText(/saved on the server/i);
   await prompt.getByRole("button", { name: /create an account first/i }).click();
   await expect(page.getByRole("dialog", { name: /create your account/i })).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`#/case/${CASE_ID}$`)); // still a guest, still on the case
+  await expect(page).toHaveURL(new RegExp(`#/case/${CASE_ID}(\\?tab=\\w+)?$`)); // still a guest, still on the case
 });
