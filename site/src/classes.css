@@ -29,6 +29,14 @@
 .class-empty { padding-block: var(--space-2) var(--space-4); }
 .class-link { font-weight: 600; }
 .classes-table .col-actions { text-align: end; inline-size: 1%; white-space: nowrap; }
+/* The list's event column (#241): status map, live = info; upcoming and over stay neutral. Text on every pill. */
+.classes-table .status-pill { --pill-fg: var(--text-2); --pill-bg: transparent; --pill-line: var(--edge-control); }
+.classes-table .status-pill.is-event-live { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); --pill-line: var(--info-line); }
+.class-event-cell { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+.class-event-when { flex-basis: 100%; }
+.classes-table th.col-class { inline-size: 24%; }
+/* Seven columns since #241: the list takes three quarters of a wide screen, the join and help cards the rest. */
+@media (min-width: 1200px) { .classes-grid { grid-template-columns: minmax(0, 3fr) minmax(18rem, 1fr); } }
 .classes-body.is-narrow { max-inline-size: var(--read); }
 .class-form { display: flex; flex-direction: column; gap: var(--gap-stack); }
 .class-form > p { margin: 0; }

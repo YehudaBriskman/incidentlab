@@ -157,6 +157,7 @@ export function caseSummaryPanel(s: CaseSummary, opts: CaseSummaryOptions): HTML
     }),
   );
   const qTable = dataTable<QuestionFunnel>({
+    urlKey: "questions",
     columns: [
       { id: "q", header: T().admColQuestion, rowHeader: true, cell: (row) => [h("span", { class: "q-id" }, row.q.toUpperCase()), " ", questionTitle(s.caseId, row.q)] },
       { id: "reached", header: T().admColReached, numeric: true, cell: (row) => fmtInt(row.reached), sortValue: (row) => row.reached, sortFirst: "desc" },
