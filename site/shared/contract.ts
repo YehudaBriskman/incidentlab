@@ -829,6 +829,10 @@ export const ClassSummarySchema = z.object({
   membership: ClassMembershipSchema.nullable(),
   /** additive (#231): only in `GET /api/classes`, only for active members */
   glance: ClassGlanceSchema.optional(),
+  /** additive (#241): only in `GET /api/classes`, only for active members: members and requests (what the cap counts) */
+  memberCount: z.number().int().min(0).optional(),
+  /** additive (#241): with memberCount: the owner's username (null for the site owner or a deleted account) */
+  ownerName: z.string().nullable().optional(),
 });
 export type ClassSummary = z.infer<typeof ClassSummarySchema>;
 

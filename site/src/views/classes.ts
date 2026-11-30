@@ -21,6 +21,10 @@ import { openGuestUpgrade, openKeepProgress } from "../shell/frame";
 import { routeParts } from "../shell/nav";
 import type { ViewResult } from "../shell/types";
 import { withApprovedAccount } from "./auth";
+import { classEventPhase } from "../lib/challenges";
+import { serverNow } from "../lib/event";
+import { caseSummary, catalogReady } from "../content/load";
+import { fmtInt, relativeIn } from "./manage/format";
 
 /** Class pages re-render when the account changes under them (a guest upgrades, a sign-out elsewhere). */
 let watching = false;
@@ -50,6 +54,54 @@ export function classChips(c: ClassSummary): HTMLElement[] {
 
 const canManage = (c: ClassSummary): boolean => c.membership === null || (c.membership.role === "admin" && c.membership.status === "active");
 const classHref = (id: string, sub = ""): string => `#/class/${encodeURIComponent(id)}${sub}`;
+const titleOf = (caseId: string): string => caseSummary(caseId)?.title ?? caseId;
+
+// ---- the list's cells (#241) ----
+
+/** Owner, co-admin, member (or the site admin, who manages every class without a membership). */
+function roleChip(c: ClassSummary): HTMLElement {
+  const m = c.membership;
+  if (m === null) return h("span", { class: "chip pill-info" }, TC().roleSiteAdmin);
+  return h("span", { class: m.role === "admin" ? "chip pill-info" : "chip" }, m.isOwner ? TC().roleOwner : m.role === "admin" ? TC().roleAdmin : TC().roleMember);
+}
+const roleRank = (c: ClassSummary): number => (c.membership === null ? 0 : c.membership.isOwner ? 1 : c.membership.role === "admin" ? 2 : 3);
+
+/** Waiting for approval, archived or active: text on a tinted pill, never colour alone. */
+function statusChip(c: ClassSummary): HTMLElement {
+  if (c.membership?.status === "pending") return h("span", { class: "chip pill-warning" }, TC().statusPending);
+  if (c.status === "archived") return h("span", { class: "chip chip-muted" }, TC().statusArchived);
+  return h("span", { class: "chip" }, TC().statusActive);
+}
+const statusRank = (c: ClassSummary): number => (c.membership?.status === "pending" ? 1 : c.status === "archived" ? 2 : 0);
+
+/** The class event: live (info, with when it ends), upcoming (with when it starts), over, or none. */
+function eventCell(c: ClassSummary, now: number): Child {
+  const ev = c.glance?.event;
+  const phase = classEventPhase(ev, now);
+  if (ev === undefined || phase.kind === "none") return "—";
+  const name = ev.name.trim() === "" ? null : h("bdi", { class: "class-event-name" }, ev.name);
+  const pill =
+    phase.kind === "live"
+      ? h("span", { class: "status-pill is-event-live" }, TC().eventLive)
+      : phase.kind === "before"
+        ? h("span", { class: "status-pill is-event-upcoming" }, TC().eventUpcoming)
+        : h("span", { class: "status-pill is-event-ended" }, TC().eventOver);
+  const when =
+    phase.kind === "live" && ev.endsAt !== null
+      ? TC().eventEndsIn(relativeIn(ev.endsAt, now))
+      : phase.kind === "before" && ev.startsAt !== null
+        ? TC().eventStartsIn(relativeIn(ev.startsAt, now))
+        : null;
+  return h("span", { class: "class-event-cell" }, pill, name === null ? null : [" ", name], when === null ? null : h("span", { class: "muted small class-event-when" }, when));
+}
+/** Live first, then upcoming (soonest first), then over, then none. */
+function eventRank(c: ClassSummary, now: number): number | null {
+  const phase = classEventPhase(c.glance?.event, now);
+  if (phase.kind === "live") return 0;
+  if (phase.kind === "before") return 1 + phase.msLeft / 1e13;
+  if (phase.kind === "over") return 2;
+  return null;
+}
 
 /** A centred message card: signed out, guest, a join result. */
 function noteCard(opts: { title: Child; body: Child; actions?: Child; tone?: "warning" | "danger"; titleId?: string }): HTMLElement {
@@ -132,7 +184,8 @@ function renderClasses(root: HTMLElement): void {
     async function load(): Promise<void> {
       setChildren(listBody, h("p", { class: "muted class-card-note" }, TC().loading));
       try {
-        const classes = await fetchMyClasses();
+        // The catalog names today's case (#241); a catalog failure only leaves the id on screen.
+        const [classes] = await Promise.all([fetchMyClasses(), catalogReady.catch(() => undefined)]);
         countEl.textContent = `(${classes.length})`;
         drawList(classes);
       } catch (err: unknown) {
@@ -147,15 +200,43 @@ function renderClasses(root: HTMLElement): void {
         setChildren(listBody, h("p", { class: "muted class-card-note class-empty" }, TC().noClasses));
         return;
       }
+      // #241: the list answers what the home card does, and more: who is in, what is on today, the event, the owner.
+      const now = serverNow();
       const columns: Column<ClassSummary>[] = [
         {
           id: "name",
           header: TC().colClass,
           rowHeader: true,
-          cell: (c) => h("a", { href: classHref(c.id), class: "class-link", dir: "auto" }, c.name),
+          className: "col-class",
+          cell: (c) => h("a", { href: classHref(c.id), class: "class-link", dir: "auto", title: c.name }, c.name),
           sortValue: (c) => c.name.toLowerCase(),
         },
-        { id: "role", header: TC().colStatus, cell: (c) => classChips(c), sortValue: (c) => (c.membership?.status === "pending" ? 1 : 0) },
+        { id: "role", header: TC().colRole, cell: (c) => roleChip(c), sortValue: (c) => roleRank(c) },
+        {
+          id: "members",
+          header: TC().colMembers,
+          numeric: true,
+          cell: (c) => (c.memberCount === undefined ? "—" : h("span", { title: TC().membersTip }, fmtInt(c.memberCount))),
+          sortValue: (c) => c.memberCount ?? null,
+          sortFirst: "desc",
+        },
+        {
+          id: "today",
+          header: TC().colToday,
+          cell: (c) => {
+            const id = c.glance?.today.caseId ?? null;
+            return id === null ? "—" : h("a", { href: `#/case/${encodeURIComponent(id)}`, class: "class-case-link" }, h("bdi", {}, titleOf(id)));
+          },
+          sortValue: (c) => (c.glance?.today.caseId ? titleOf(c.glance.today.caseId).toLowerCase() : null),
+        },
+        { id: "event", header: TC().colEvent, cell: (c) => eventCell(c, now), sortValue: (c) => eventRank(c, now) },
+        {
+          id: "owner",
+          header: TC().colOwner,
+          cell: (c) => (c.membership === null || c.ownerName === undefined ? "—" : c.ownerName === null ? TC().roleSiteAdmin : h("bdi", {}, c.ownerName)),
+          sortValue: (c) => (c.ownerName === undefined ? null : (c.ownerName ?? "").toLowerCase()),
+        },
+        { id: "status", header: TC().colStatus, cell: (c) => statusChip(c), sortValue: (c) => statusRank(c) },
         {
           id: "actions",
           header: TC().manage,
