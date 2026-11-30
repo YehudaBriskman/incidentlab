@@ -540,7 +540,7 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
       c.pending > 0 ? tile(T().admAcctStatus("pending"), fmtInt(c.pending), T().admAwaitingApproval) : null,
       tile(T().admTileBanned, fmtInt(c.rejected)),
     );
-    setTilesSummary(acctTiles, T().admUsersSummary(fmtInt(total), fmtInt(c.guests), fmtInt(c.active24h)));
+    setTilesSummary(acctTiles, T().admUsersSummary(total, c.guests, c.active24h));
     pending.render(page?.pending ?? [], c.pending);
     // Drop UI state for accounts that disappeared.
     const ids = new Set((page?.accounts ?? []).map((a) => a.accountId));

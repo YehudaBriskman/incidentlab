@@ -2,6 +2,7 @@
 // (#/join/<code>), the class page (views/classPage.ts), class management (views/classManage.ts and
 // views/manage/classMembers.ts) and the class board (views/leaderboard.ts with a board token).
 import { defineStrings } from "./i18n";
+import { plural } from "../lib/plural";
 
 export const TC = defineStrings({
   en: {
@@ -18,7 +19,7 @@ export const TC = defineStrings({
     adminNote: "As the site admin you can open and manage every class you created here.",
     // my classes
     myClasses: "My classes",
-    classCount: (n: number) => (n === 1 ? "1 class" : `${n} classes`),
+    classCount: (n: number) => plural("en", n, { one: "# class", other: "# classes" }),
     noClasses: "You're not in a class yet. Join one with the code your instructor shared, or create your own.",
     loading: "Loading…",
     loadFailed: "Couldn't load your classes.",
@@ -114,7 +115,7 @@ export const TC = defineStrings({
     announcement: "Announcement",
     casesTitle: "Assigned cases",
     anyCase: "Any public case counts on the board.",
-    casesCount: (n: number) => (n === 1 ? "1 case" : `${n} cases`),
+    casesCount: (n: number) => plural("en", n, { one: "# case", other: "# cases" }),
     boardTitle: "Class board",
     boardGone: "This board link no longer works. Ask a class admin for the new one.",
     projector: "Projector",
@@ -185,7 +186,8 @@ export const TC = defineStrings({
     tileMembersSub: (limit: number) => `of ${limit}, counting requests`,
     tileAdmins: "Admins",
     tileRequests: "Requests",
-    membersSummary: (members: number, requests: number) => `${members} members · ${requests} requests`,
+    membersSummary: (members: number, requests: number) =>
+      `${plural("en", members, { one: "# member", other: "# members" })} · ${plural("en", requests, { one: "# request", other: "# requests" })}`,
     // assigned cases
     casesHint: "Pick the cases that count on the class board. With none picked, any public case counts.",
     casesLegend: "Cases on the board",
@@ -250,7 +252,7 @@ export const TC = defineStrings({
     guestBody: "אורחים יכולים לשחק בכל מקרה, אבל כיתות דורשות חשבון. ההתקדמות שלכם כאורחים עוברת לחשבון החדש.",
     adminNote: "כמנהלי האתר אתם יכולים לפתוח ולנהל כאן כל כיתה שיצרתם.",
     myClasses: "הכיתות שלי",
-    classCount: (n: number) => (n === 1 ? "כיתה אחת" : `${n} כיתות`),
+    classCount: (n: number) => plural("he", n, { one: "כיתה אחת", two: "שתי כיתות", other: "# כיתות" }),
     noClasses: "אתם עדיין לא בכיתה. הצטרפו עם הקוד שקיבלתם מהמדריך, או צרו כיתה משלכם.",
     loading: "טוען…",
     loadFailed: "לא הצלחנו לטעון את הכיתות שלכם.",
@@ -342,7 +344,7 @@ export const TC = defineStrings({
     announcement: "הודעה",
     casesTitle: "מקרים לכיתה",
     anyCase: "כל מקרה ציבורי נספר בטבלה.",
-    casesCount: (n: number) => (n === 1 ? "מקרה אחד" : `${n} מקרים`),
+    casesCount: (n: number) => plural("he", n, { one: "מקרה אחד", two: "שני מקרים", other: "# מקרים" }),
     boardTitle: "טבלת הכיתה",
     boardGone: "קישור הטבלה הזה כבר לא עובד. בקשו ממנהל הכיתה את הקישור החדש.",
     projector: "מקרן",
@@ -410,7 +412,8 @@ export const TC = defineStrings({
     tileMembersSub: (limit: number) => `מתוך ${limit}, כולל בקשות`,
     tileAdmins: "מנהלים",
     tileRequests: "בקשות",
-    membersSummary: (members: number, requests: number) => `${members} חברים · ${requests} בקשות`,
+    membersSummary: (members: number, requests: number) =>
+      `${plural("he", members, { one: "חבר אחד", two: "שני חברים", other: "# חברים" })} · ${plural("he", requests, { one: "בקשה אחת", two: "שתי בקשות", other: "# בקשות" })}`,
     casesHint: "בחרו את המקרים שנספרים בטבלת הכיתה. בלי בחירה, כל מקרה ציבורי נספר.",
     casesLegend: "מקרים בטבלה",
     save: "שמירה",
