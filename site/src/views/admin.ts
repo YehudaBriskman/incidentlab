@@ -1329,7 +1329,7 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
         className: "audit-activity",
         cell: (e) => {
           const t = auditText(e, auditNames);
-          return [h("span", { class: "audit-sentence" }, t.nodes), t.extra === "" ? null : h("span", { class: "muted small audit-extra", dir: "auto" }, t.extra)];
+          return [h("span", { class: "audit-sentence" }, t.nodes), t.extra === "" ? null : h("span", { class: "muted small audit-extra" }, h("bdi", {}, t.extra))];
         },
         sortValue: (e) => auditText(e, auditNames).text.toLowerCase(),
         csv: auditLine,
