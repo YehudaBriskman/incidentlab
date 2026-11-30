@@ -429,8 +429,8 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
   const hist = makeAgg("histogram", T().exTsRegex, T().exHistPh);
   const aggs: Agg[] = [uniq, hist];
 
-  const timeInput = h("input", { class: "input ex-input mono", id: "ex-time", placeholder: "epoch / ISO / 13/Nov/2026:00:00:00 +0000 / Nov 18 07:00:07", spellcheck: "false", autocomplete: "off" });
-  const yearInput = h("input", { class: "input ex-input mono ex-year", id: "ex-year", type: "number", min: "1970", max: "2100", inputmode: "numeric" });
+  const timeInput = h("input", { class: "input ex-input mono", id: "ex-time", dir: "ltr", placeholder: "epoch / ISO / 13/Nov/2026:00:00:00 +0000 / Nov 18 07:00:07", spellcheck: "false", autocomplete: "off" });
+  const yearInput = h("input", { class: "input ex-input mono ex-year", id: "ex-year", dir: "ltr", type: "number", min: "1970", max: "2100", inputmode: "numeric" });
   const zoneSel = h("select", { class: "input ex-select", id: "ex-zone" }, ...ZONES.map((z) => h("option", { value: z }, zoneLabel(z))));
   const timeNote = h("p", { class: "ex-muted ex-time-note" });
   const timeOut = h("dl", { class: "ex-time-out", dir: "ltr" });
