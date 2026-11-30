@@ -14,7 +14,6 @@ import { cachedAccount, isAdmin, isGuest, loadAccount, signOut } from "../lib/se
 import { TGu } from "../i18n/strings-guest";
 import { confirmGuestSignOut } from "../shell/frame";
 import { withApprovedAccount } from "./auth";
-import { renderInstructorPreview } from "./present";
 import { copyButton, ensureAnnouncer, h, setChildren, type Child } from "../lib/dom";
 import { confirm, popover, toast, tooltip } from "../lib/overlay";
 import { eventRunOpen, readRunChoice, runClassOf, runOffer, writeRunChoice, type RunChoice } from "../lib/case-run";
@@ -438,7 +437,10 @@ function startCase(root: HTMLElement, c: Case): void {
     withApprovedAccount(qPane, c.title, () => loadProgress(), {
       onAdmin: () => {
         gateKind = "admin";
-        renderInstructorPreview(qPane, c);
+        // Only the instructor sees the preview: its code loads for that session alone (#244).
+        void import("./present").then((m) => {
+          if (!disposed && mode === "gate" && gateKind === "admin") m.renderInstructorPreview(qPane, c);
+        });
         commands?.update({ kind: "admin" });
         onShowTitle(ws.tab());
       },
