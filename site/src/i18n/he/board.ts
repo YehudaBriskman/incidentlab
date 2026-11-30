@@ -41,4 +41,5 @@ export const he: BoardStrings = {
   lbEmptyMonth: "עוד אין ניקוד החודש. פתרו שלב כדי להופיע כאן.",
   lbUnrankedWeek: "עוד אין לך נקודות השבוע: פתרו שלב כדי להיכנס לטבלה הזו.",
   lbUnrankedMonth: "עוד אין לך נקודות החודש: פתרו שלב כדי להיכנס לטבלה הזו.",
+  lbUpdating: "מתעדכן…",
 };

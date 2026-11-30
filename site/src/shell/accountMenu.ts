@@ -16,7 +16,7 @@ import { TB } from "../i18n/strings-board";
 import { TGu } from "../i18n/strings-guest";
 import { TSe } from "../i18n/strings-settings";
 import { TS } from "../i18n/strings-shell";
-import { fetchMyClasses } from "../lib/class-api";
+import { cachedMyClasses } from "../lib/class-api";
 import { classRoleKind } from "../lib/challenges";
 import { h, html, setChildren } from "../lib/dom";
 import { openSheet, popover, type DialogHandle } from "../lib/overlay";
@@ -64,7 +64,7 @@ const hasClasses = (a: AccountView): boolean => a.kind === "user" && a.status ==
 function ensureClassLine(account: AccountView, done: () => void): void {
   if (!hasClasses(account) || classLine?.forAccount === account.id || classLineLoading === account.id) return;
   classLineLoading = account.id;
-  fetchMyClasses()
+  cachedMyClasses(account.id) // home and the other views share this copy (#245)
     .then((classes) => {
       classLine = { forAccount: account.id, text: classRoleLine(classes) };
     })

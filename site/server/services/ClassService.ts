@@ -84,11 +84,15 @@ export const classTodayOf = (schedule: ClassSchedule, now: Date): ClassGlance["t
   return { date, caseId: schedule.days[date] ?? schedule.defaultCaseId };
 };
 
-/** What `GET /api/classes` adds for an active member (#231): no extra reads, the class record already has it. */
+/**
+ * What `GET /api/classes` adds for an active member (#231): no extra reads, the class record already has it. The
+ * board token (#245) is the one the class detail already gives the same members, so My stats needs no detail call.
+ */
 export const classGlanceOf = (record: ClassRecord, now: Date): ClassGlance => ({
   event: record.event,
   caseIds: record.caseIds,
   today: classTodayOf(record.schedule, now),
+  boardToken: record.boardToken,
 });
 
 const notFound = (): AppError => new AppError(404, "class not found");

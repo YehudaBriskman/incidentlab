@@ -80,6 +80,13 @@ const en = {
   setupPathTerminal: "In your terminal",
   setupPathTerminalBody: "Unzip the evidence and use grep, awk, sed and sort. The Commands tab has each stage's commands.",
   setupOpenCommands: "Open Commands",
+  // the Question tab's side column on wide screens (#300)
+  sideLabel: "This stage",
+  sideOpenEvidence: "Open in Evidence",
+  sideCmdsHead: "Commands for this stage",
+  sideCmdsAll: "All commands",
+  sideCmdRevealed: "revealed",
+  sideHintsHead: "Your hints",
   debriefNextCase: "Next case →",
   debriefKeepScore: "Create an account to keep this score",
   debriefKeepScoreNote: "Guest progress lives in this browser only.",

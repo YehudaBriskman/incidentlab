@@ -18,6 +18,7 @@ import { ApiError, fetchLeaderboard } from "../lib/api";
 import { boardPollDecision, boardSignature } from "../lib/boardPoll";
 import { nearWindow, searchEntries } from "../lib/boardView";
 import { fetchClassBoard } from "../lib/class-api";
+import { ownGains, withOwnGains } from "../lib/own-score";
 import { TC } from "../i18n/strings-classes";
 import { dataTable, type Column } from "../components/dataTable";
 import { h, setChildren } from "../lib/dom";
@@ -151,7 +152,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
       me = account;
       myKey = nextKey;
       drawOptIn();
-      if (lastData !== null && root.contains(body)) drawTable(lastData);
+      if (lastRaw !== null && root.contains(body)) drawTable(withMine(lastRaw)); // the raw answer: never merge twice
     },
     () => undefined,
   );
@@ -301,9 +302,25 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
   let lastSignature: string | null = null;
   /** The event this board follows: the site event on the global board, the class's own on a class board. */
   const followedPhase = () => eventPhase(board === null ? cachedEvent() : classEvent);
+  /** The player's row includes points this answer can't have seen yet (#245): it says "updating…". */
+  let mineUpdating = false;
+  /**
+   * The answer with the player's own fresh points merged into their row (lib/own-score.ts): the board is CDN-cached
+   * and a solve doesn't purge it, so until an answer generated after the solve arrives, the row shows what this tab
+   * already knows. The projector marks no one, so it shows the board as it is.
+   */
+  let lastRaw: LeaderboardResponse | null = null;
+  const withMine = <D extends LeaderboardResponse>(data: D): D => {
+    lastRaw = data;
+    mineUpdating = false;
+    if (myKey === null || me === null) return data;
+    const merged = withOwnGains(data, { accountId: me.id, username: me.username }, ownGains(me.id));
+    mineUpdating = merged.updating;
+    return merged.updating ? { ...data, entries: merged.entries } : data;
+  };
   /** Draws an answer unless it shows exactly what is on screen already. */
   const drawIfChanged = (data: LeaderboardResponse): void => {
-    const signature = boardSignature(data);
+    const signature = `${boardSignature(data)}${mineUpdating ? "~" : ""}`;
     if (signature === lastSignature) return;
     lastSignature = signature;
     drawTable(data);
@@ -340,13 +357,16 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
     );
   };
 
+  /** "updating…" beside the player's own row while it shows points the board hasn't counted yet. */
+  const updatingMark = (): HTMLElement | null => (mineUpdating ? h("span", { class: "lb-updating" }, TB().lbUpdating) : null);
+
   const row = (e: LeaderboardEntry, overall: boolean): HTMLElement => {
     const isMe = myKey !== null && usernameKey(e.username) === myKey;
     return h(
       "tr",
       { class: `rank-${Math.min(e.rank, 4)}${isMe ? " is-me" : ""}` },
       h("td", { class: "num lb-rank" }, formatNumber(e.rank)),
-      h("th", { scope: "row", class: "lb-name" }, h("bdi", {}, e.username), isMe ? h("span", { class: "chip lb-you" }, TG().lbYou) : null),
+      h("th", { scope: "row", class: "lb-name" }, h("bdi", {}, e.username), isMe ? h("span", { class: "chip lb-you" }, TG().lbYou) : null, isMe ? updatingMark() : null),
       h("td", { class: "num lb-score" }, formatNumber(e.score)),
       h("td", { class: "num lb-opt" }, formatNumber(e.stagesSolved)),
       overall ? h("td", { class: "num lb-opt" }, formatNumber(e.casesCompleted)) : null,
@@ -433,7 +453,10 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
         header: TG().lbPlayer,
         rowHeader: true,
         className: "lb-name",
-        cell: (e) => [h("bdi", {}, e.username), myKey !== null && usernameKey(e.username) === myKey ? h("span", { class: "chip lb-you" }, TG().lbYou) : null],
+        cell: (e) => {
+          const isMe = myKey !== null && usernameKey(e.username) === myKey;
+          return [h("bdi", {}, e.username), isMe ? h("span", { class: "chip lb-you" }, TG().lbYou) : null, isMe ? updatingMark() : null];
+        },
       },
       { id: "score", header: TG().lbScore, numeric: true, className: "lb-score", cell: (e) => formatNumber(e.score) },
       { id: "stages", header: TG().lbStages, numeric: true, className: "lb-opt", cell: (e) => formatNumber(e.stagesSolved) },
@@ -481,12 +504,12 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
       if (board === null) {
         const data = await fetchLeaderboard(wanted, wantedPeriod);
         // A reply for a case or period the viewer has since left is dropped (its own load follows).
-        if (wanted === caseId && wantedPeriod === period && root.contains(body)) drawIfChanged(data);
+        if (wanted === caseId && wantedPeriod === period && root.contains(body)) drawIfChanged(withMine(data));
       } else {
         const data = await fetchClassBoard(board, wanted);
         if (!root.contains(body)) return;
         applyClass(data);
-        if (wanted === caseId) drawIfChanged(data);
+        if (wanted === caseId) drawIfChanged(withMine(data));
       }
     } catch (err: unknown) {
       if (!root.contains(body)) return;

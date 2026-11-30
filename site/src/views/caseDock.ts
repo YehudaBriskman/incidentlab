@@ -71,7 +71,7 @@ export function drawDock(ctx: CaseCtx, p: ProgressView): void {
     h("span", { class: "dock-chev", "aria-hidden": "true" }),
     h("span", { class: "dock-stage" }, TW().dockStage(index)),
     h("span", { class: "dock-sep", "aria-hidden": "true" }, " · "),
-    contentText("span", { class: "dock-goal" }, q.stage?.goal ?? q.title),
+    contentText("span", { class: "dock-goal", title: q.stage?.goal ?? q.title }, q.stage?.goal ?? q.title),
     h("span", { class: "visually-hidden" }, ` (${TW().dockPromptMore})`),
   );
   toggle.addEventListener("click", () => {

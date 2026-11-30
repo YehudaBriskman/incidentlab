@@ -40,6 +40,8 @@ const en = {
   lbEmptyMonth: "No scores this month yet. Solve a stage to appear here.",
   lbUnrankedWeek: "No points this week yet: solve a stage to get on this board.",
   lbUnrankedMonth: "No points this month yet: solve a stage to get on this board.",
+  // #245: the player's own row shows points the cached board hasn't counted yet
+  lbUpdating: "updating…",
 };
 export type BoardStrings = typeof en;
 export const TB = defineStrings("board", en);
