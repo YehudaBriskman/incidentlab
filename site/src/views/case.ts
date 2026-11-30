@@ -7,6 +7,7 @@
 import { QUESTION_ORDER, type ProgressView, type QuestionId } from "../../shared/contract";
 import type { Case } from "../../shared/case";
 import { ApiError, getProgress } from "../lib/api";
+import { takeProgress } from "../lib/early-progress";
 import { recordVisit } from "../lib/recent";
 import { handleAuthLoss, onAuthLoss } from "../lib/auth-loss";
 import { followProgress, type ProgressFollower } from "../lib/progress-bus";
@@ -467,7 +468,8 @@ function startCase(root: HTMLElement, c: Case): void {
   const loadProgress = (): void => {
     setChildren(qPane, h("section", { class: "center-card" }, h("p", { class: "muted" }, T().loadingInvestigation)));
     const onEventRun = runClassOf(c.id) !== null;
-    getProgress(c.id)
+    // The router may have asked already, beside the content and code (#244): take that answer instead of asking twice.
+    (takeProgress(c.id) ?? getProgress(c.id))
       .catch((err: unknown) => {
         // A stored event run that the server no longer opens (#253): back to the own run, and say so.
         if (!onEventRun || !(err instanceof ApiError) || (err.code !== "event-not-live" && err.code !== "not-a-member")) throw err;

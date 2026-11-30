@@ -33,6 +33,8 @@ import { applySettings, loadSettings } from "./shell/settings";
 import { focusRoute } from "./shell/routeFocus";
 import { parseSettingsRoute } from "./lib/settings-route";
 import { legacyCaseRedirect, paneRedirect } from "./lib/case-tabs";
+import { likelyFrame } from "./lib/session";
+import { startProgress } from "./lib/early-progress";
 
 const root = document.getElementById("app");
 if (!(root instanceof HTMLElement)) throw new Error("#app root missing");
@@ -472,6 +474,9 @@ function route(): void {
       if (sub === "present") {
         lazyView(() => Promise.all([loadCase(id), import("./views/present")]).then(([c, m]): View => (c === undefined ? missing : () => m.presentView(c))));
       } else {
+        // A likely player's progress starts now, beside the content and code, not after them and the gate (#244).
+        // Only for a case the catalog lists, so a mistyped link costs no call the page wouldn't have made.
+        if (likelyFrame().plays) startProgress(id);
         // The one case workspace (#281): Question, Evidence, Commands, Hints and Debrief as tabs of one page.
         lazyView(() => Promise.all([loadCase(id), loadCaseViews()]).then(([c, views]): View => (c === undefined ? missing : () => views.caseView(c))));
       }
