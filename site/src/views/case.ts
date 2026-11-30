@@ -214,7 +214,7 @@ function startCase(root: HTMLElement, c: Case): void {
       h("span", { class: "cs-n cs-n-long" }, `${TW().statusStage(n, total)}:`),
       h("span", { class: "cs-n cs-n-short", "aria-hidden": "true", dir: "ltr" }, TW().statusStageShort(n, total)),
       " ",
-      contentText("bdi", { class: "cs-name" }, stepName(now)),
+      contentText("bdi", { class: "cs-name", title: stepName(now) }, stepName(now)),
     );
   };
 
@@ -224,7 +224,7 @@ function startCase(root: HTMLElement, c: Case): void {
    */
   const titleEl = (): HTMLElement => {
     const tag = mode === "gate" && ws.tab() === "question" ? "p" : "h1";
-    return h(tag, { class: "cs-title" }, nameNode(c.title));
+    return h(tag, { class: "cs-title", title: c.title }, nameNode(c.title)); // it ellipsises: the full title on hover
   };
 
   const drawStatus = (): void => {
@@ -280,7 +280,7 @@ function startCase(root: HTMLElement, c: Case): void {
     const label: Child[] = [
       h("span", { class: "visually-hidden" }, `${onEventRun ? TR().runSr : `${TW().classEventSr}:`} `),
       onEventRun ? h("span", { class: "chip pill-info cs-run-chip", "aria-hidden": "true" }, TR().runChip) : null,
-      h("bdi", { class: "cs-class" }, className),
+      h("bdi", { class: "cs-class", title: className }, className),
     ];
     eventSlot.classList.toggle("cs-run", onEventRun);
     eventSlot.hidden = false;

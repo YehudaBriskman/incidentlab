@@ -1102,6 +1102,7 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
       });
       // The label opens the place the filter is edited (a maximized log is restored first).
       const label = h("button", { class: "ex-fchip-label", type: "button", "aria-describedby": "ex-edit-help" }, ...chip.label);
+      label.title = label.textContent ?? ""; // the chip ellipsises at 22rem: its full filter on hover
       label.addEventListener("click", () => {
         if (maxed) setMax(false);
         chip.edit();

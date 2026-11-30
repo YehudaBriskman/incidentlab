@@ -139,10 +139,9 @@ function draw(): void {
     if (rail) it.link.title = labels[key];
     else it.link.removeAttribute("title");
   }
-  for (const el of navEl.querySelectorAll<HTMLElement>("[data-nav-tip]")) {
-    if (rail) el.title = el.dataset.navTip ?? "";
-    else el.removeAttribute("title");
-  }
+  // Nested items (a case title, a class name) ellipsise in the full nav too, so their full name is always the
+  // native title (#287); on the rail it also names the icon.
+  for (const el of navEl.querySelectorAll<HTMLElement>("[data-nav-tip]")) el.title = el.dataset.navTip ?? "";
   syncCollapse();
 }
 
