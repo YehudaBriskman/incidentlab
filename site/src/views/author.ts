@@ -26,7 +26,7 @@ import { formActions, formField, formSection } from "../components/formLayout";
 import { TAu } from "../i18n/strings-author";
 import { TRv } from "../i18n/strings-review";
 import { TA } from "../i18n/strings-account";
-import { locale } from "../i18n/i18n";
+import { formatDate, formatDateTime } from "./manage/format";
 import { rawApiFetch } from "../lib/api";
 import { h, setChildren, type Child } from "../lib/dom";
 import { confirm, menu, showDialog, toast } from "../lib/overlay";
@@ -115,11 +115,10 @@ function renderAskAccess(root: HTMLElement, isGuest: boolean): void {
   const field = formField({ input: note, label: TOw().askNoteLabel, help: TOw().askNoteHelp });
   const submit = h("button", { type: "submit", class: "btn btn-primary", "data-testid": "ask-author" }, TOw().askBtn);
   const form = h("form", { class: "author-ask-form", novalidate: true }, field.nodes, formActions(submit), status);
-  const dateFmt = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric" });
   const showPending = (request: AuthorAccessRequest | null): void => {
     submit.textContent = request === null ? TOw().askBtn : TOw().askUpdate;
     if (request !== null) {
-      status.textContent = TOw().askPending(dateFmt.format(new Date(request.createdAt)));
+      status.textContent = TOw().askPending(formatDate(request.createdAt));
       if (note.value === "" && request.note !== null) note.value = request.note;
     }
   };
@@ -179,7 +178,6 @@ function visibilityCell(c: AuthorCase): Child[] {
 function draw(root: HTMLElement, isOwner: boolean): void {
   /* ---------- cases table ---------- */
   let cases: readonly AuthorCase[] = [];
-  const dateFmt = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const versionText = (v: number | null): Child => (v === null ? h("span", { class: "muted" }, TAu().none) : `v${v}`);
 
   const table: DataTable<AuthorCase> = dataTable<AuthorCase>({
@@ -190,7 +188,7 @@ function draw(root: HTMLElement, isOwner: boolean): void {
       { id: "visibility", header: TRv().colVisibility, sortValue: (c) => `${c.visibility}:${c.review}`, cell: (c) => visibilityCell(c) },
       { id: "published", header: TAu().colPublished, numeric: true, sortValue: (c) => c.publishedVersion, cell: (c) => versionText(c.publishedVersion) },
       { id: "latest", header: TAu().colLatest, numeric: true, optional: true, sortValue: (c) => c.latestVersion, cell: (c) => `v${c.latestVersion}` },
-      { id: "updated", header: TAu().colUpdated, optional: true, sortFirst: "desc", sortValue: (c) => c.updatedAt, cell: (c) => dateFmt.format(new Date(c.updatedAt)) },
+      { id: "updated", header: TAu().colUpdated, optional: true, sortFirst: "desc", sortValue: (c) => c.updatedAt, cell: (c) => formatDateTime(c.updatedAt) },
       { id: "actions", header: TAu().colActions, cell: (c) => actionsButton(c) },
     ],
     rows: [],

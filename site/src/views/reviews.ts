@@ -12,7 +12,7 @@ import { formField } from "../components/formLayout";
 import { TA } from "../i18n/strings-account";
 import { TRv } from "../i18n/strings-review";
 import { TS } from "../i18n/strings-shell";
-import { locale } from "../i18n/i18n";
+import { formatDateTime } from "./manage/format";
 import { rawApiFetch } from "../lib/api";
 import { h, setChildren, type Child } from "../lib/dom";
 import { confirm, menu, showDialog, toast } from "../lib/overlay";
@@ -71,7 +71,6 @@ export function renderReviews(root: HTMLElement): void {
 }
 
 function draw(root: HTMLElement): void {
-  const dateFmt = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   const versionCell = (r: ReviewItem): Child[] => [
     `v${r.version}`,
@@ -88,7 +87,7 @@ function draw(root: HTMLElement): void {
       },
       { id: "author", header: TRv().colAuthor, sortValue: (r) => r.author ?? "", cell: (r) => (r.author === null ? h("span", { class: "muted" }, TRv().unknownAuthor) : h("bdi", {}, r.author)) },
       { id: "version", header: TRv().colVersion, sortValue: (r) => r.version, cell: (r) => versionCell(r) },
-      { id: "submitted", header: TRv().colSubmitted, optional: true, sortFirst: "desc", sortValue: (r) => r.submittedAt ?? "", cell: (r) => (r.submittedAt === null ? "" : dateFmt.format(new Date(r.submittedAt))) },
+      { id: "submitted", header: TRv().colSubmitted, optional: true, sortFirst: "desc", sortValue: (r) => r.submittedAt ?? "", cell: (r) => (r.submittedAt === null ? "" : formatDateTime(r.submittedAt)) },
       { id: "actions", header: TRv().colActions, cell: (r) => actionsButton(r) },
     ],
     rows: [],
@@ -255,7 +254,7 @@ function draw(root: HTMLElement): void {
     columns: [
       { id: "user", header: TOw().reqColUser, rowHeader: true, sortValue: (q) => q.username, cell: (q) => h("bdi", {}, q.username) },
       { id: "note", header: TOw().reqColNote, cell: (q) => (q.note === null ? h("span", { class: "muted" }, TOw().reqNoNote) : h("span", { class: "req-note", dir: "auto" }, q.note)) },
-      { id: "asked", header: TOw().reqColAsked, sortFirst: "desc", sortValue: (q) => q.createdAt, cell: (q) => dateFmt.format(new Date(q.createdAt)) },
+      { id: "asked", header: TOw().reqColAsked, sortFirst: "desc", sortValue: (q) => q.createdAt, cell: (q) => formatDateTime(q.createdAt) },
       { id: "actions", header: TOw().reqColActions, cell: (q) => requestActions(q) },
     ],
     rows: [],
