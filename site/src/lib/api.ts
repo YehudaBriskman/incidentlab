@@ -377,7 +377,17 @@ const playBody = <B extends object>(caseId: string, body: B): B | (B & { run: { 
 export async function getProgress(caseId: string): Promise<ProgressView> {
   const progress = (await request("GET", caseGetPath(caseId, "progress"), ProgressResponseSchema)).progress;
   noteProgress(progress); // the baseline the next write's gains are measured from (lib/own-score.ts)
+  // Opening a case starts it (a read that writes): when my stats copy says otherwise, it is out of date (#245).
+  if (progress.run === null && statsDisagree(progress)) forgetMyStats();
   return progress;
+}
+
+/** My stats copy shows this case in another state than its progress (not started, in progress, completed). */
+function statsDisagree(progress: ProgressView): boolean {
+  const copy = statsSnapshot.peek(progress.accountId);
+  if (copy === null) return false;
+  const status = progress.completedAt !== null ? "completed" : progress.startedAt !== null ? "in-progress" : "not-started";
+  return (copy.value.cases.find((c) => c.caseId === progress.caseId)?.status ?? "not-started") !== status;
 }
 
 /** A write's progress: this tab's boards learn its gains (#245), the other tabs get it over the bus (#203). */
