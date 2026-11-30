@@ -575,8 +575,12 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 }
 @media (max-width: 560px) {
   .admin-search { width: 100%; }
+  /* Phone toolbars wrap instead of truncating (#241, #251): the search takes its own row; selects keep the width of
+     their longest option and share a row only when both fit. */
   .admin-controls { width: 100%; }
-  .admin-controls > * { flex: 1 1 140px; }
+  .admin-controls > * { flex: 1 1 auto; }
+  .admin-controls > input[type="search"] { flex-basis: 100%; }
+  .admin-controls > select.admin-input { min-inline-size: fit-content; max-inline-size: 100%; }
   .admin-board-row { grid-template-columns: 1.8em minmax(0, 1fr) 3em; }
   .board-time { display: none; }
   .admin-toolbar .admin-input { min-width: 0; flex: 1 1 100%; }
@@ -600,6 +604,8 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
   background: var(--level-1);
 }
 .acct-searchbar .admin-search { width: min(100%, 24rem); }
+/* The touch help under a search bar keeps the form-field gap instead of the hint's tuck under a heading (#251). */
+.acct-searchbar + .admin-hint { margin-block-start: var(--space-2); }
 /* ---- KPI tiles that fold on phones/tablets ---- */
 .tiles-fold { display: grid; gap: var(--space-2); }
 .tiles-toggle {
