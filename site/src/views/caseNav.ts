@@ -10,7 +10,8 @@ import type { NavSection } from "../shell/types";
 
 export type CasePage = "case" | "present";
 
-export function createCaseNav(c: Case, page: CasePage): NavSection {
+/** `c` needs only the id and title: the router draws it from the catalog while the case loads (#237). */
+export function createCaseNav(c: Pick<Case, "id" | "title">, page: CasePage): NavSection {
   const base = `#/case/${encodeURIComponent(c.id)}`;
   const content = h(
     "ul",

@@ -117,6 +117,8 @@ export type GateOptions = {
    * joined stays on the page (`onReady` shows the result) instead of moving to the class page.
    */
   joinLanding?: { signUpTitle: string; signUpHelp: string };
+  /** What shows while the session loads (#237): the page's own skeleton; default, a small loading card. */
+  loading?: () => HTMLElement;
 };
 
 const pageTitle = (title: string): string => `${title} · IncidentLab`;
@@ -144,7 +146,7 @@ export function withApprovedAccount(
   const again = (): void => withApprovedAccount(root, context, onReady, options);
   // A language switch re-renders this route: keep what was typed (the loading card below would wipe it).
   draft = isRelabel() ? captureDraft(root) : null;
-  setChildren(root, h("section", { class: "center-card" }, h("p", { class: "muted" }, T().loading)));
+  setChildren(root, options.loading?.() ?? h("section", { class: "center-card" }, h("p", { class: "muted" }, T().loading)));
   loadAccount()
     .then((account) => {
       // A fresh recovery code comes first: it is shown once and only lives in memory until it is saved.

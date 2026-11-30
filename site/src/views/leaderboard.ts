@@ -29,6 +29,7 @@ import { formatNumber, getLang } from "../i18n/i18n";
 import { TB } from "../i18n/strings-board";
 import { TG } from "../i18n/strings-game";
 import { TO } from "../i18n/strings-onboard";
+import { delayed, tableSkeleton } from "../shell/skeleton";
 
 type LeaderboardEntry = LeaderboardResponse["entries"][number];
 
@@ -263,7 +264,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
   const resumeBtn = h("button", { type: "button", class: "btn btn-sm" }, TB().lbResume);
   const pausedEl = h("div", { class: "lb-paused", hidden: true }, h("p", { class: "muted small" }, TB().lbIdlePaused), resumeBtn);
   const pausedRegion = h("div", { role: "status" }, pausedEl);
-  const body = h("div", { class: "lb-body", "aria-busy": "true" });
+  const body = h("div", { class: "lb-body", "aria-busy": "true" }, delayed(tableSkeleton(6, 5))); // #237: rows until the board answers
   const projectorLink = h(
     "a",
     { class: projector ? "lb-exit" : "btn btn-sm btn-ghost", href: hashFor(caseId, !projector, board, period) },
@@ -498,7 +499,8 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
         setChildren(body, h("p", { class: "muted lb-empty", role: "alert" }, TC().boardGone));
         return;
       }
-      if (body.childElementCount === 0) setChildren(body, h("p", { class: "muted", role: "alert" }, TG().lbFailed));
+      // no board drawn yet (only the skeleton): say so; a later failure keeps the last board on screen
+      if (body.childElementCount === 0 || body.querySelector(".sk-table") !== null) setChildren(body, h("p", { class: "muted", role: "alert" }, TG().lbFailed));
     } finally {
       inFlight = false;
       if (again) {

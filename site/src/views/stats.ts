@@ -23,6 +23,7 @@ import { TG, achievementInfo } from "../i18n/strings-game";
 import { TO } from "../i18n/strings-onboard";
 import { T } from "../i18n/strings-player";
 import { withApprovedAccount } from "./auth";
+import { routeSkeleton } from "../shell/skeleton";
 import { TSe } from "../i18n/strings-settings";
 import { settingsHref } from "../lib/settings-route";
 import { TS, achievementCountText } from "../i18n/strings-stats";
@@ -419,7 +420,7 @@ export function renderStats(root: HTMLElement): void {
     root,
     TA().statsTitle,
     (account) => {
-      setChildren(root, h("section", { class: "center-card" }, h("p", { class: "muted" }, TA().statsLoading)));
+      setChildren(root, routeSkeleton("stats", { label: TA().statsLoading })); // #237: the page's own layout
       const board = fetchLeaderboard(null).catch(() => null); // comparisons only: never blocks the page
       Promise.all([fetchMyStats(), board])
         .then(([stats, leaderboard]) => draw(root, account, stats, leaderboard))
@@ -436,6 +437,6 @@ export function renderStats(root: HTMLElement): void {
           );
         });
     },
-    { signInTitle: TO().signInForStats },
+    { signInTitle: TO().signInForStats, loading: () => routeSkeleton("stats", { label: TA().statsLoading }) },
   );
 }

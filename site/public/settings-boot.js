@@ -1,5 +1,6 @@
 // Applies the saved display settings before first paint (no flash of the wrong theme or text size), and
-// reserves the page-panel column on routes that have one (no layout shift when the panel mounts).
+// reserves the page-panel column on routes that have one (no layout shift when the panel mounts), the route's
+// skeleton and the announcement's place (#237).
 // A classic script loaded synchronously from <head>: the CSP (script-src 'self') blocks inline scripts.
 // Same key, shape and attribute mapping as site/src/shell/settings.ts; keep the two in step.
 (function () {
@@ -35,7 +36,24 @@
     if (preload.href !== "") document.head.appendChild(preload);
   }
   if (path !== "") root.setAttribute("data-boot", "app");
+  // which skeleton the first paint shows (#237): the case workspace, or a generic page (src/shell/skeleton.ts)
+  if (path !== "") root.setAttribute("data-boot-route", /^case\/[^/]+\/?$/.test(path) ? "case" : "page");
   if (signedIn) root.setAttribute("data-signed", "");
+  // The announcement's place (#237): the remembered event (src/lib/event.ts, 10 minutes at most) has one this
+  // browser hasn't dismissed (src/shell/frame.ts), so index.html's static copy shows its text until the app's own
+  // banner replaces it. The text goes in as a CSS string, quotes and backslashes escaped: it is never markup.
+  try {
+    var snap = JSON.parse(window.localStorage.getItem("il.snap.event") || "null");
+    var event = snap && snap.value && snap.value.event;
+    var note = event && event.announcement;
+    var age = snap && typeof snap.at === "number" ? Date.now() - snap.at : Infinity;
+    if (note && typeof note.text === "string" && note.text !== "" && age <= 600000 && age >= -60000 && note.text !== window.localStorage.getItem("il.announce.dismissed")) {
+      root.style.setProperty("--boot-notice", '"' + note.text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r\n|[\r\n\f]/g, "\\A ") + '"');
+      root.setAttribute("data-boot-notice", note.level === "warning" ? "warning" : "info");
+    }
+  } catch (e) {
+    /* storage blocked or a bad snapshot: no reserved place */
+  }
   // the landing has no app rail for visitors (#295); index.html starts with the flag, so a no-JS paint matches
   if (path !== "") root.removeAttribute("data-landing");
   var raw = null;

@@ -40,8 +40,10 @@
       <!-- src/shell/topbar.ts fills it: menu button, breadcrumb, status chips, language, ⚙ and the account -->
       <header class="topbar"></header>
       <main class="app-content">
-        <!-- the admin's announcement (src/shell/frame.ts) -->
-        <div class="app-notice"></div>
+        <!-- the admin's announcement (src/shell/frame.ts). Until the app draws it, the static copy below holds its place
+             (#237): settings-boot.js fills it from the remembered event when that has an announcement this browser
+             hasn't dismissed, so the page doesn't move down when the real one arrives. main.ts removes it. -->
+        <div class="app-notice"><div class="banner boot-notice" aria-hidden="true"><span class="banner-icon"></span><p class="banner-text"><span class="banner-text-body"></span></p><span class="banner-close">×</span></div></div>
         <!-- a view's page header and, up to 1024px, the button that opens its page panel -->
         <div class="page-header"></div>
         <div class="page-body">
@@ -88,7 +90,31 @@
                 </figure>
               </section>
             </div>
-            <section class="center-card boot-loading" aria-busy="true"><p class="muted mono">Loading…</p></section>
+            <!-- Every other route's first paint (#237): its skeleton, the same markup as routeSkeleton() in
+                 src/shell/skeleton.ts ("case" on #/case/<id>, "page" elsewhere; settings-boot.js sets data-boot-route).
+                 Invisible for its first 150 ms. Keep the two in step. -->
+            <div class="sk sk-wait boot-loading" aria-busy="true">
+              <p class="visually-hidden" role="status"><span class="boot-t" lang="en">Loading…</span><span class="boot-t" lang="he" dir="rtl">טוען…</span></p>
+              <div class="sk-body boot-sk-case" aria-hidden="true">
+                <div class="sk-case">
+                  <div class="sk-case-head">
+                    <div class="sk-case-status"><span class="dt-skeleton sk-case-title-bar"></span><span class="dt-skeleton sk-chip"></span></div>
+                    <div class="sk-case-nav">
+                      <div class="sk-steps" aria-hidden="true"><span class="dt-skeleton sk-step"></span><span class="dt-skeleton sk-step"></span><span class="dt-skeleton sk-step"></span><span class="dt-skeleton sk-step"></span><span class="dt-skeleton sk-step"></span><span class="dt-skeleton sk-step"></span><span class="dt-skeleton sk-step"></span><span class="dt-skeleton sk-step"></span></div>
+                      <div class="sk-tabs"><span class="dt-skeleton sk-tab"></span><span class="dt-skeleton sk-tab"></span><span class="dt-skeleton sk-tab"></span><span class="dt-skeleton sk-tab"></span><span class="dt-skeleton sk-tab"></span></div>
+                    </div>
+                  </div>
+                  <div class="sk-card sk-stage" aria-hidden="true">
+                    <span class="dt-skeleton sk-kicker"></span><span class="dt-skeleton sk-card-title is-wide"></span><span class="dt-skeleton sk-line"></span><span class="dt-skeleton sk-line"></span><span class="dt-skeleton sk-line is-short"></span>
+                    <div class="sk-answer"><span class="dt-skeleton sk-input"></span><span class="dt-skeleton sk-button"></span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="sk-body boot-sk-page" aria-hidden="true">
+                <div class="sk-head"><span class="dt-skeleton sk-h1"></span><span class="dt-skeleton sk-sub"></span></div>
+                <div class="sk-card"><span class="dt-skeleton sk-card-title"></span><span class="dt-skeleton sk-line"></span><span class="dt-skeleton sk-line"></span><span class="dt-skeleton sk-line"></span><span class="dt-skeleton sk-line"></span><span class="dt-skeleton sk-line is-short"></span></div>
+              </div>
+            </div>
           </div>
         </div>
       </main>

@@ -4,14 +4,8 @@
    patches. DESIGN.md "Case workspace". Pulled into player.css with @import, so the case route chunk has no
    stylesheet of its own (its own CSS made Vite preload the chunk before importing it).
    ===================================================================== */
-:root {
-  /* component values: the status line's row, the nav row under it, and the second row a live class event takes
-     on phones (#275) */
-  --case-status-h: 44px;
-  --case-status-row2: 28px;
-  --case-nav-h: 48px;
-  --case-sticky-top: calc(var(--case-status-h) + var(--case-nav-h) + var(--space-3));
-}
+/* The head's row sizes (--case-status-h, --case-nav-h…) live in styles.css: the route skeleton uses them before
+   this file loads (#237). */
 
 /* ---- the workspace and its sticky head ---- */
 .case-ws { display: flex; flex-direction: column; min-inline-size: 0; }
@@ -263,7 +257,6 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
 
 /* ---- phones: two rows (the line, the stepper), then a segmented control that includes Hints ---- */
 @media (max-width: 640px) {
-  :root { --case-nav-h: 104px; }
   /* the top bar's crumb names the case on phones: the h1 stays for screen readers */
   .cs-title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .cs-line { gap: var(--space-2); }

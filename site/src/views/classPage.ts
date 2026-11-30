@@ -25,6 +25,7 @@ import { dateTimeZoneEl, locale } from "./manage/format";
 import { nameNode } from "../lib/bidi";
 import { formatIsoDay } from "../lib/bidi-core";
 import { classChips } from "./classes";
+import { routeSkeleton } from "../shell/skeleton";
 
 let tickTimer: number | null = null;
 
@@ -63,7 +64,7 @@ function note(title: string, body: string, actions?: Child): HTMLElement {
 
 function renderClassPage(root: HTMLElement, id: string): void {
   stopClassPage();
-  setChildren(root, h("p", { class: "muted" }, TC().loading));
+  setChildren(root, routeSkeleton("class", { label: TC().loading })); // #237: the page's own layout
   void loadAccount()
     .then(async (account) => {
       if (account === null) {

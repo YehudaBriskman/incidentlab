@@ -14,9 +14,10 @@ import { he as onboard } from "./onboard";
 import { he as overlay } from "./overlay";
 import { he as pages } from "./pages";
 import { he as play } from "./play";
+import { he as present } from "./present";
 import { he as player } from "./player";
 import { he as settings } from "./settings";
 import { he as shell } from "./shell";
 import { he as stats } from "./stats";
 
-export const tables: Readonly<Record<string, unknown>> = { account, board, challenges, "class-tools": classTools, classes, errors, "event-run": eventRun, game, guest, home, landing, onboard, overlay, pages, play, player, settings, shell, stats };
+export const tables: Readonly<Record<string, unknown>> = { account, board, challenges, "class-tools": classTools, classes, errors, "event-run": eventRun, game, guest, home, landing, onboard, overlay, pages, play, player, present, settings, shell, stats };
