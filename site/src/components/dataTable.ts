@@ -10,6 +10,7 @@
 import { getLang } from "../i18n/i18n";
 import { h, setChildren, type Attrs, type Child } from "../lib/dom";
 import { popover } from "../lib/overlay";
+import { formatSort, parseSort, readHashParam, replaceHashParams, sameSort, tableParam } from "../lib/hashState";
 import {
   nextSort,
   parseColumnChoice,
@@ -111,6 +112,11 @@ export type DataTableOptions<R> = {
   /** below the media query the rows render as caller-built cards in a list (phones and tablets) */
   readonly cards?: { readonly query: string; readonly build: (row: R) => HTMLElement; readonly className?: string; readonly labelledBy?: string };
   readonly onSortChange?: (sort: SortState | null) => void;
+  /**
+   * Keeps the sort in the hash query as `<urlKey>.sort=<column>:<dir>` (#241): read when the table is built (it wins
+   * over `initialSort`), written on every change (header, `setSort`), and dropped while it equals `initialSort`.
+   */
+  readonly urlKey?: string;
   readonly onColumnsChange?: (visible: readonly string[]) => void;
 };
 
@@ -174,7 +180,14 @@ export function dataTable<R>(options: DataTableOptions<R>): DataTable<R> {
   const uid = `dt${++tableSeq}`;
   let rows = options.rows;
   let extraRows = options.extraRows;
-  let sort: SortState | null = options.initialSort ?? null;
+  const defaultSort: SortState | null = options.initialSort ?? null;
+  const sortParamName = options.urlKey === undefined ? null : tableParam(options.urlKey, "sort");
+  const urlSort = sortParamName === null ? null : parseSort(readHashParam(sortParamName), options.columns.filter(isSortable).map((c) => c.id));
+  let sort: SortState | null = urlSort ?? defaultSort;
+  /** The sort into the URL (replaceState: a sort is not a Back step), or out of it while it is the default. */
+  const writeSort = (): void => {
+    if (sortParamName !== null) replaceHashParams({ [sortParamName]: sameSort(sort, defaultSort) ? null : formatSort(sort) });
+  };
   let state: TableState = options.state ?? { kind: "ready" };
   const selected = new Set<string>();
   const keyed = options.rowKey !== undefined;
@@ -324,6 +337,7 @@ export function dataTable<R>(options: DataTableOptions<R>): DataTable<R> {
             class: "dt-sort",
             onclick: () => {
               sort = nextSort(sort, column.id, column.sortFirst ?? "asc");
+              writeSort();
               options.onSortChange?.(sort);
               render();
               wrap.querySelector<HTMLButtonElement>(`th[data-col="${CSS.escape(column.id)}"] .dt-sort`)?.focus();
@@ -562,6 +576,7 @@ export function dataTable<R>(options: DataTableOptions<R>): DataTable<R> {
     setSort(next) {
       if (JSON.stringify(next) === JSON.stringify(sort)) return;
       sort = next;
+      writeSort();
       render();
     },
     getSort: () => sort,

@@ -27,6 +27,11 @@ import {
   type LiveSortKey,
 } from "./progressMetrics";
 import { tipped } from "./ui";
+import { readHashParam, replaceHashParams, textParam } from "../../lib/hashState";
+
+/** The grid's filters in the hash query (#241), next to the table's own `live.sort`. */
+const Q_PARAM = "live.q";
+const ACTIVE_PARAM = "live.active";
 
 const DENSITY_STORAGE = "il.adminDensity";
 
@@ -67,8 +72,9 @@ export type LiveGrid = {
 export function createLiveGrid(opts: LiveGridOptions): LiveGrid {
   const { host } = opts;
   let liveSort: LiveSortKey = "score";
-  let liveFilter = "";
-  let liveActiveOnly = false;
+  let liveFilter = textParam(readHashParam(Q_PARAM)) ?? "";
+  let liveActiveOnly = readHashParam(ACTIVE_PARAM) === "1";
+  const writeFilters = (): void => replaceHashParams({ [Q_PARAM]: textParam(liveFilter), [ACTIVE_PARAM]: liveActiveOnly ? "1" : null });
   let liveDensity: "compact" | "comfortable" = readPref(DENSITY_STORAGE) === "compact" ? "compact" : "comfortable";
   /** players whose score breakdown is open */
   const expandedIds = new Set<string>();
@@ -82,9 +88,11 @@ export function createLiveGrid(opts: LiveGridOptions): LiveGrid {
     placeholder: T().admSearchPlaceholder,
     "aria-label": T().admSearchLabel,
     enterkeyhint: "search",
+    value: liveFilter,
   });
   liveSearchInput.addEventListener("input", () => {
     liveFilter = liveSearchInput.value;
+    writeFilters();
     render();
   });
   const liveSortSelect = h(
@@ -105,9 +113,10 @@ export function createLiveGrid(opts: LiveGridOptions): LiveGrid {
   });
 
   // "Active only": hides finished and idle players (the ones the instructor can't help right now).
-  const activeOnlyInput = h("input", { type: "checkbox", id: "admin-live-active" });
+  const activeOnlyInput = h("input", { type: "checkbox", id: "admin-live-active", checked: liveActiveOnly });
   activeOnlyInput.addEventListener("change", () => {
     liveActiveOnly = activeOnlyInput.checked;
+    writeFilters();
     render();
   });
   const activeOnlyLabel = h("label", { class: "admin-check", for: "admin-live-active" }, activeOnlyInput, h("span", {}, T().admActiveOnly));
@@ -201,6 +210,7 @@ export function createLiveGrid(opts: LiveGridOptions): LiveGrid {
     name: { id: "name", dir: "asc" },
   };
   const liveTable = dataTable<AdminProgress>({
+    urlKey: "live",
     columns: liveColumns,
     rows: [],
     rowKey: (p) => p.accountId,
@@ -221,6 +231,8 @@ export function createLiveGrid(opts: LiveGridOptions): LiveGrid {
     cards: { query: NARROW_QUERY, build: (p) => buildLiveCard(p, liveStages, liveNow), className: "player-cards", labelledBy: "admin-players-title" },
     onSortChange: (s) => syncSortSelect(liveSortSelect, LIVE_SORTS, s),
   });
+  // A sort from the URL (#241): the select shows it (or "Custom" for a header sort it has no name for).
+  syncSortSelect(liveSortSelect, LIVE_SORTS, liveTable.getSort());
   const liveExportBtn = h(
     "button",
     {
@@ -245,6 +257,7 @@ export function createLiveGrid(opts: LiveGridOptions): LiveGrid {
       liveActiveOnly = false;
       activeOnlyInput.checked = false;
     }
+    writeFilters();
     render();
     const target = liveTableEl.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
     if (!target) return;

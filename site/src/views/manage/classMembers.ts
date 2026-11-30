@@ -224,6 +224,7 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
       h("p", { class: "ac-facts" }, roleChip(m), " ", h("span", { class: "muted small" }, relativeAgo(m.joinedAt, now))),
     );
   const table = dataTable<ClassMember>({
+    urlKey: "members",
     columns,
     rows: [],
     rowKey: (m) => m.accountId,

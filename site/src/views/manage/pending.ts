@@ -103,6 +103,7 @@ export function createPendingPanel(opts: PendingOptions): PendingPanel {
   }
   const signedUp = (a: UserStats): HTMLElement => tipped(h("span", {}, T().admSignedUp(relativeAgo(a.createdAt, pendingNow))), formatDateTime(a.createdAt));
   const pendingTable = dataTable<UserStats>({
+    urlKey: "pending",
     columns: [
       { id: "name", header: T().admColUser, rowHeader: true, className: "col-name", cell: (a) => h("span", { class: "player-name", dir: "auto" }, a.username), sortValue: (a) => a.username },
       { id: "signed", header: T().admColSignedUp, className: "col-seen muted", cell: signedUp, sortValue: (a) => ms(a.createdAt) },

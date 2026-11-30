@@ -2,6 +2,7 @@
 // reasons, the review screen's content preview and author access requests, and the author page's request button.
 // Usernames, case ids and class names are parameters; views wrap them in <bdi>.
 import { defineStrings, formatNumber as num } from "./i18n";
+import { plural } from "../lib/plural";
 
 /** A signed difference with a true minus sign (U+2212): "+3", "−2", "0". */
 const signed = (n: number): string => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : num(0));
@@ -66,12 +67,12 @@ export const TOw = defineStrings({
 
     // ---- "Needs you" strip (#285) ----
     needsLabel: "Needs you",
-    needsResets: (n: number) => `${num(n)} password ${n === 1 ? "reset" : "resets"} to approve`,
-    needsReviews: (n: number) => `${num(n)} case ${n === 1 ? "review" : "reviews"}`,
-    needsAuthors: (n: number) => `${num(n)} author access ${n === 1 ? "request" : "requests"}`,
-    needsSignups: (n: number) => `${num(n)} ${n === 1 ? "sign-up" : "sign-ups"} to approve`,
+    needsResets: (n: number) => plural("en", n, { one: "# password reset to approve", other: "# password resets to approve" }),
+    needsReviews: (n: number) => plural("en", n, { one: "# case review", other: "# case reviews" }),
+    needsAuthors: (n: number) => plural("en", n, { one: "# author access request", other: "# author access requests" }),
+    needsSignups: (n: number) => plural("en", n, { one: "# sign-up to approve", other: "# sign-ups to approve" }),
     needsNone: "Nothing needs you right now.",
-    usersBadge: (pending: number, resets: number) => [pending > 0 ? `${num(pending)} waiting for approval` : "", resets > 0 ? `${num(resets)} password resets` : ""].filter((x) => x !== "").join(", "),
+    usersBadge: (pending: number, resets: number) => [pending > 0 ? `${num(pending)} waiting for approval` : "", resets > 0 ? plural("en", resets, { one: "# password reset", other: "# password resets" }) : ""].filter((x) => x !== "").join(", "),
 
     // ---- moderation (#236) ----
     renameItem: "Rename…",
@@ -215,12 +216,12 @@ export const TOw = defineStrings({
       `${num(users)} משתמשים, ${num(guests)} אורחים, ${num(authors)} כותבים, ${num(banned)} חסומים, ${num(hidden)} מוסתרים מהלוחות`,
 
     needsLabel: "מחכה לכם",
-    needsResets: (n: number) => (n === 1 ? "איפוס סיסמה אחד לאישור" : `${num(n)} איפוסי סיסמה לאישור`),
-    needsReviews: (n: number) => (n === 1 ? "בדיקת תיק אחת" : `${num(n)} בדיקות תיקים`),
-    needsAuthors: (n: number) => (n === 1 ? "בקשה אחת להרשאת כתיבה" : `${num(n)} בקשות להרשאת כתיבה`),
-    needsSignups: (n: number) => (n === 1 ? "הרשמה אחת לאישור" : `${num(n)} הרשמות לאישור`),
+    needsResets: (n: number) => plural("he", n, { one: "איפוס סיסמה אחד לאישור", two: "שני איפוסי סיסמה לאישור", other: "# איפוסי סיסמה לאישור" }),
+    needsReviews: (n: number) => plural("he", n, { one: "בדיקת תיק אחת", two: "שתי בדיקות תיקים", other: "# בדיקות תיקים" }),
+    needsAuthors: (n: number) => plural("he", n, { one: "בקשה אחת להרשאת כתיבה", two: "שתי בקשות להרשאת כתיבה", other: "# בקשות להרשאת כתיבה" }),
+    needsSignups: (n: number) => plural("he", n, { one: "הרשמה אחת לאישור", two: "שתי הרשמות לאישור", other: "# הרשמות לאישור" }),
     needsNone: "שום דבר לא מחכה לכם כרגע.",
-    usersBadge: (pending: number, resets: number) => [pending > 0 ? `${num(pending)} מחכים לאישור` : "", resets > 0 ? `${num(resets)} איפוסי סיסמה` : ""].filter((x) => x !== "").join(", "),
+    usersBadge: (pending: number, resets: number) => [pending > 0 ? `${num(pending)} מחכים לאישור` : "", resets > 0 ? plural("he", resets, { one: "איפוס סיסמה אחד", two: "שני איפוסי סיסמה", other: "# איפוסי סיסמה" }) : ""].filter((x) => x !== "").join(", "),
 
     renameItem: "שינוי שם…",
     renameTitle: (name: string) => `שינוי השם של ⁨${name}⁩`,
