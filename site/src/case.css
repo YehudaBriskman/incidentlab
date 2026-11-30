@@ -101,6 +101,8 @@
   inline-size: 34px; min-block-size: var(--control-md); padding: 0; flex-direction: row; justify-content: center; align-items: center;
   border-radius: var(--radius-pill);
 }
+/* a touch target on coarse pointers is 44 by 44 (#287): the step widens to --target-min, the circle stays */
+@media (pointer: coarse) { .ws-steps .step { inline-size: max(34px, var(--target-min)); } }
 .ws-steps .step-icon { inline-size: 24px; block-size: 24px; border-width: 2px; font-size: var(--type-label-size); }
 .ws-steps .step.is-current .step-icon { border-width: 2px; box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--edge-selected); }
 .ws-steps .step.is-viewing { background: var(--fill-inset); }
@@ -261,6 +263,9 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
 .setup-paths .path-card { display: grid; gap: var(--gap-related); align-content: start; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--surface-lift); }
 .setup-paths .path-card > * { margin: 0; }
 .stage.setup .block > h3 { margin: 0 0 var(--gap-related); }
+/* the checklist's label is each checkbox's target (#287) */
+.stage.setup .check { min-block-size: var(--target-min); align-items: center; }
+.stage.setup .check input { margin-block-start: 0; }
 
 /* ---- the Debrief tab (F8): one reading column; the contents sticky beside it on wide screens ---- */
 .debrief { display: flex; flex-direction: column; gap: var(--gap-stack); }
@@ -315,7 +320,9 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
   .cs-event .home-class-event-name, .cs-event .cs-class { display: inline; }
   main.app-content:has(.cs-event:not([hidden])) { --case-status-h: calc(44px + var(--case-status-row2)); }
   .ws-nav { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-2); padding-block-end: var(--space-2); border: 0; }
-  .ws-steps { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  /* eight steps of at least --target-min (44 on touch, #287); below about 380px the row scrolls instead of shrinking */
+  .ws-stepper { overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; }
+  .ws-stepper .ws-steps { display: grid; grid-template-columns: repeat(8, minmax(var(--target-min), 1fr)); }
   .ws-steps .step { inline-size: 100%; }
   .ws-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); inline-size: 100%; padding: var(--space-1); border-radius: var(--radius-control); background: var(--segment-track); }
   .wb-tab { min-block-size: 44px; padding-inline: var(--space-1); border-radius: var(--radius-control); box-shadow: none; font-size: var(--type-label-size); }
