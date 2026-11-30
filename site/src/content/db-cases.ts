@@ -36,11 +36,11 @@ export async function fetchDbCatalog(): Promise<CatalogEntry[] | null> {
  * the HTTP cache keeps one entry per published version. Rejects on network errors so a later visit retries.
  */
 export async function loadDbCase(id: string, lang: Lang, version: number | undefined): Promise<Case | undefined> {
-  // The Explorer picks a file's parser from its English format label, whatever the UI language: load the
-  // English content first (once) so a Hebrew session parses files the same way.
-  if (lang !== "en" && !englishFormats.has(id)) await loadDbCase(id, "en", version);
+  // The Explorer picks a file's parser from its English format label, whatever the UI language: a Hebrew session
+  // loads the English content too (once), beside its own rather than before it (#244), so both parse files alike.
+  const english = lang !== "en" && !englishFormats.has(id) ? loadDbCase(id, "en", version) : null;
   const v = version === undefined ? "" : `&v=${version}`;
-  const res = await fetchPublic(`/api/cases/${encodeURIComponent(id)}/content?lang=${lang}${v}`, ContentResponseSchema);
+  const [res] = await Promise.all([fetchPublic(`/api/cases/${encodeURIComponent(id)}/content?lang=${lang}${v}`, ContentResponseSchema), english]);
   if (res.id !== id) return undefined;
   rememberEvidence(id, res.version, res.evidence);
   if (res.lang === "en") englishFormats.set(id, res.content.evidence.map((e) => ({ path: e.path, format: e.format })));
