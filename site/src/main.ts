@@ -33,8 +33,9 @@ import { applySettings, loadSettings } from "./shell/settings";
 import { focusRoute } from "./shell/routeFocus";
 import { parseSettingsRoute } from "./lib/settings-route";
 import { legacyCaseRedirect, paneRedirect } from "./lib/case-tabs";
-import { likelyFrame } from "./lib/session";
+import { likelyFrame, loadToday } from "./lib/session";
 import { startProgress } from "./lib/early-progress";
+import { initCasePrefetch, prefetchWhenIdle } from "./lib/prefetch";
 
 const root = document.getElementById("app");
 if (!(root instanceof HTMLElement)) throw new Error("#app root missing");
@@ -62,6 +63,7 @@ function start(): void {
 
   window.addEventListener("hashchange", route);
   route();
+  initCasePrefetch(loadCaseViews); // a resting pointer or focus on a case link loads that case ahead of the click
   // A case drawn from the catalog snapshot that the live catalog has since dropped or republished: draw it again
   // from the live catalog (its new content, or the "not found" card). Once per page load at most (#244).
   const redrawn = new Set<string>();
@@ -324,6 +326,12 @@ function route(): void {
     }
     if (parts[0] === "home" && parts.length === 1) {
       mount(homeView("home"));
+      // Today's case is the likeliest next click: its code and content load in idle time (the same /api/today answer).
+      void loadToday()
+        .then((t) => {
+          if (t.caseId !== null) prefetchWhenIdle(t.caseId);
+        })
+        .catch(() => undefined);
       return;
     }
     if (parts[0] === "cases" && parts.length === 1) {

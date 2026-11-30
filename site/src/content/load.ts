@@ -164,6 +164,11 @@ export function caseVersion(id: string): number | undefined {
   return catalog.get(id)?.version;
 }
 
+/** True for a case in the public catalog: its content is CDN-cached (a private class case's is not, #184). */
+export function isPublicCase(id: string): boolean {
+  return publicEntries.some((e) => e.en.id === id) && !privateEntries.some((e) => e.en.id === id);
+}
+
 export function caseSummary(id: string): CaseSummary | undefined {
   const entry = catalog.get(id);
   return entry === undefined ? undefined : summaryIn(entry, getLang());
