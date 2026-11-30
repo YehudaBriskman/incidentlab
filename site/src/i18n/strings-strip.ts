@@ -30,7 +30,7 @@ export const TQ = defineStrings({
     signedOutTitle: "היכנסו כדי לענות מכאן",
     signedOutBody: "התשובה, הטיוטה שלה והניקוד משותפים עם דף התיק.",
     signIn: "כניסה בדף התיק",
-    notStarted: "התחילו את התיק בדף התיק („מוכן/ה”), ואז ענו מכאן.",
+    notStarted: "התחילו את התיק בדף התיק („מוכנים”), ואז ענו מכאן.",
     openCase: "לפתוח את התיק",
     complete: "כל השלבים הושלמו.",
     readDebrief: "לקרוא את התחקיר",

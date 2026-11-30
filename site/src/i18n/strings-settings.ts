@@ -67,7 +67,7 @@ export const TSe = defineStrings({
     kind: "סוג חשבון",
     kindUser: "חשבון",
     kindGuest: "אורח",
-    memberSince: "חבר/ה מאז",
+    memberSince: "תאריך פתיחת החשבון",
     classesTitle: "הכיתות שלכם",
     classesLoading: "טוענים את הכיתות שלכם…",
     sessionTitle: "התחברות",

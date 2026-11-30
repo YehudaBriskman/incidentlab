@@ -417,6 +417,8 @@ Four durations and three curves, with no springs and no page transitions (after 
 ## Voice & Content Strategy
 
 - Terse and technical; numbers through `Intl`; code, commands, timestamps and IDs are LTR islands in Hebrew.
+- Hebrew speaks to the reader in the neutral plural ("היכנסו", "אתם"), never in slash forms (`את/ה`, `מוכן/ה`). Third persons are plural or a role noun ("הנהלת האתר", "תלמידים"); a sentence about one named person uses a noun phrase ("אישור החשבון של …") instead of a gendered verb (#251).
+- Counted nouns go through `plural()` in `src/lib/plural.ts` (Intl.PluralRules: English one/other, Hebrew one/two/other with the dual), never an `n === 1` ternary (#251).
 
 ## Components
 
