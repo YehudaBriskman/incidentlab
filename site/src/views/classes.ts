@@ -126,7 +126,7 @@ function renderClasses(root: HTMLElement): void {
       isAdmin(account) ? h("p", { class: "muted small class-card-note" }, TC().adminNote) : null,
       listBody,
     );
-    setChildren(body, h("div", { class: "classes-grid" }, listPanel, h("div", { class: "classes-side" }, joinCard(isAdmin(account)), aboutCard())));
+    setChildren(body, h("div", { class: "classes-grid" }, listPanel, h("div", { class: "classes-side" }, joinCard(isAdmin(account), () => void load()), aboutCard())));
     void load();
 
     async function load(): Promise<void> {
@@ -222,7 +222,8 @@ function renderClasses(root: HTMLElement): void {
 }
 
 /** "Join with a code": the code field and the result of the last try. */
-function joinCard(siteAdmin: boolean): HTMLElement {
+/** `joined`: after a join attempt, so the list shows the new class (the write dropped the shared copy, #245). */
+function joinCard(siteAdmin: boolean, joined: () => void): HTMLElement {
   const code: FormField = formField({
     label: TC().codeLabel,
     help: TC().joinBody,
@@ -263,6 +264,7 @@ function joinCard(siteAdmin: boolean): HTMLElement {
       submit.textContent = TC().joinSubmit;
       setChildren(result, card);
       card.querySelector<HTMLElement>(".class-note-title")?.focus();
+      joined();
     });
   });
   return h(
