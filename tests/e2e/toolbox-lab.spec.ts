@@ -30,15 +30,19 @@ test("Lab only where a lab variant exists; paid lab command only after the revea
   });
 
   await test.step("one page-wide switch, no per-row tabs; rows are one-line disclosures", async () => {
-    await page.goto(`/#/case/${CASE_ID}/toolbox`);
+    await page.goto(`/#/case/${CASE_ID}?tab=commands`);
+    // the Commands tab opens on "This stage" (#281); every section is one choice away
+    await expect(page.getByRole("radio", { name: /^This stage \(\d+\)$/ })).toBeChecked();
+    await page.getByRole("radio", { name: "All sections" }).check();
     await expect(row(page, "tcpdump-read")).toBeVisible();
-    await expect(page.getByRole("tab")).toHaveCount(0);
+    await expect(page.locator(".ws-pane-commands").getByRole("tab")).toHaveCount(0);
     await expect(shell(page, "Lab")).toHaveCount(1);
     await expect(row(page, "tcpdump-read").locator(".cmd-body")).toBeHidden();
     await expect(row(page, "tcpdump-read").locator("summary")).toContainText("−5");
   });
 
-  await test.step("the side panel says how to open the lab: docker run and the Codespaces template", async () => {
+  await test.step("the Commands tab says how to open the lab: docker run and the Codespaces template", async () => {
+    await page.locator(".tb-lab summary").click();
     const box = page.locator(".lab-open");
     await expect(box).toContainText(`docker run -it --rm ghcr.io/incidentslab/lab-${CASE_ID}:v1`);
     await expect(box.getByRole("link", { name: "Codespaces template" })).toHaveAttribute("href", `https://github.com/IncidentsLab/lab-${CASE_ID}`);
@@ -85,14 +89,14 @@ test("Lab only where a lab variant exists; paid lab command only after the revea
   });
 
   await test.step("\"This stage\" narrows the list; / focuses the filter but never while typing", async () => {
-    const chip = page.getByRole("button", { name: /^This stage \(\d+\)$/ });
-    await chip.click();
-    await expect(chip).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".tb-count")).toContainText(/^\d+ of 39 commands$/);
+    const stage = page.getByRole("radio", { name: /^This stage \(\d+\)$/ });
+    await stage.check();
+    await expect(page.locator(".tb-count")).toContainText(/^(\d+) of \1 commands$/);
     await expect(row(page, "dig-answers")).toBeHidden();
-    await chip.click();
+    await page.getByRole("radio", { name: "All sections" }).check();
+    await expect(page.locator(".tb-count")).toContainText(/^\d+ of 39 commands$/);
     await expect(row(page, "dig-answers")).toBeVisible();
-    await page.locator(".toolbox-page h1").click();
+    await page.locator(".ws-pane-commands .tb-count").click();
     await page.keyboard.press("/");
     const filter = page.getByRole("searchbox", { name: "Filter commands" });
     await expect(filter).toBeFocused();
@@ -101,7 +105,7 @@ test("Lab only where a lab variant exists; paid lab command only after the revea
   });
 
   await test.step("a case without lab variants has no Lab choice", async () => {
-    await page.goto("/#/case/3am-outage/toolbox");
+    await page.goto("/#/case/3am-outage?tab=commands");
     await expect(page.locator(".tool-list .cmd").first()).toBeVisible();
     await expect(shell(page, "Lab")).toHaveCount(0);
   });
@@ -121,11 +125,13 @@ test("toolbox load error offers Retry, which reloads in place", async ({ page, r
     if (failing) await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "boom" }) });
     else await route.fallback();
   });
-  await page.goto(`/#/case/${CASE_ID}/toolbox`);
-  const retry = page.getByRole("alert").getByRole("button", { name: "Retry", exact: true });
+  await page.goto(`/#/case/${CASE_ID}?tab=commands`);
+  // The failed load says so on the Question tab, whichever tab was asked for (#281).
+  const retry = page.getByRole("alert").getByRole("button", { name: "Try again", exact: true });
   await expect(retry).toBeVisible();
   failing = false;
   await retry.click();
   await expect(retry).toHaveCount(0);
+  await page.getByRole("tab", { name: /^Commands/ }).click();
   await expect(page.locator(".toolbox-page .notice").first()).toContainText(/start the case/i);
 });

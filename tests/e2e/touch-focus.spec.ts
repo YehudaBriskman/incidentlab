@@ -60,7 +60,7 @@ test.describe("phone with touch (390x844)", () => {
   test("player pages: every control has a 44px hit area on a coarse pointer", async ({ page }) => {
     await signedInPlayer(page, "touch44");
     expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
-    for (const path of ["/#/", "/#/home", `/#/case/${CASE_ID}`, `/#/case/${CASE_ID}/toolbox`, "/#/me", "/#/leaderboard", "/#/classes"]) {
+    for (const path of ["/#/", "/#/home", `/#/case/${CASE_ID}`, `/#/case/${CASE_ID}?tab=commands`, "/#/me", "/#/leaderboard", "/#/classes"]) {
       await page.goto(path);
       await settle(page);
       expect(await smallTargets(page), path).toEqual([]);
@@ -126,7 +126,7 @@ test("a route change moves focus to the new page's h1; a query change does not",
 test("the document never scrolls past the frame (hidden text stays in the content scroller)", async ({ page }) => {
   await signedInPlayer(page, "frame");
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const path of ["/#/me", `/#/case/${CASE_ID}/explorer`, `/#/case/${CASE_ID}`]) {
+  for (const path of ["/#/me", `/#/case/${CASE_ID}?tab=evidence`, `/#/case/${CASE_ID}`]) {
     await page.goto(path);
     await settle(page);
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);

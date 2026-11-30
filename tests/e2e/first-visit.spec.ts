@@ -118,14 +118,18 @@ test("the case gate leads with play and doesn't open the keyboard on a phone", a
   await context.close();
 });
 
-test("Stage 0 leads with the browser Explorer; the zip is the second path", async ({ page }) => {
+test("Stage 0 leads with the browser evidence; the zip is the second path", async ({ page }) => {
   await english(page);
   await page.goto("/#/case/3am-outage");
   await page.locator(".guest-choice").getByRole("button", { name: /play now/i }).click();
-  const top = page.locator(".setup-top");
-  await expect(top.getByRole("link", { name: "Open the Evidence Explorer" })).toHaveAttribute("href", "#/case/3am-outage/explorer");
-  await expect(top.getByRole("link", { name: /download the evidence/i })).toHaveAttribute("download", "");
-  await expect(page.locator(".paths a.path-card").first()).toHaveAttribute("href", "#/case/3am-outage/explorer");
+  // one action row: Open evidence first, then I'm ready (#281, F9)
+  const actions = page.locator(".setup-actions");
+  await expect(actions.getByRole("button")).toHaveText(["Open evidence", /I'm ready/]);
+  const paths = page.locator(".setup-paths .path-card");
+  await expect(paths.first()).toContainText("In your browser");
+  await expect(paths.nth(1).getByRole("link", { name: /download evidence/i })).toHaveAttribute("download", "");
+  await actions.getByRole("button", { name: "Open evidence" }).click();
+  await expect(page).toHaveURL(/#\/case\/3am-outage\?tab=evidence/);
 });
 
 test("About and Privacy are pages in English and Hebrew, linked from the nav", async ({ page }) => {

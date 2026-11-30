@@ -1,8 +1,7 @@
-// The case workspace (#213, #216): above 1024px the question column keeps the answer above the fold with "Need help?"
-// right under it, beside a Commands | Evidence | Hints workbench that follows the APG tabs pattern (arrows, Home/End,
-// RTL) and keeps its tab in the URL; G then C/E/H switches panes unless "Shortcut keys" is off; the case header is
-// one sticky status line with the page's only h1, "Costs so far" and the player's class event. Every test makes its
-// own data through the API (CI is unseeded).
+// The case workspace's head and tabs (#213, #216, #281): one sticky head on every tab (the status line with the
+// page's only h1, the stepper and the tab row), the APG tabs pattern (arrows, Home/End, RTL) with the tab in the
+// URL, G then Q/E/C/H switching tabs unless "Shortcut keys" is off, "Costs so far", the Hints tab owning hints, and
+// the player's class event. Every test makes its own data through the API (CI is unseeded).
 import { expect, test, type Page } from "@playwright/test";
 import { randomUsername, scheduleToday } from "./support";
 
@@ -10,9 +9,9 @@ const CASE_ID = "ghost-in-the-network";
 const PASSWORD = "e2e-password-123";
 
 const ui = {
-  tablist: (p: Page) => p.getByRole("tablist", { name: "Workbench" }),
+  tablist: (p: Page) => p.getByRole("tablist", { name: "Case" }),
   tab: (p: Page, name: string) => ui.tablist(p).getByRole("tab", { name: new RegExp(`^${name}`) }),
-  field: (p: Page) => p.locator(".answer-form input"),
+  field: (p: Page) => p.locator(".ws-pane-question .answer-form input"),
   status: (p: Page) => p.locator("header.case-status"),
 };
 
@@ -25,7 +24,19 @@ async function onStageOne(page: Page, opts: { lang?: "en" | "he"; before?: () =>
   await opts.before?.();
   await page.addInitScript((l) => localStorage.setItem("il.lang", l), opts.lang ?? "en");
   await page.goto(`/#/case/${CASE_ID}${opts.hash ?? ""}`);
-  await expect(ui.field(page)).toBeVisible();
+  await expect(ui.field(page)).toBeAttached();
+}
+
+/** A class with a live event, owned by the signed-in player. */
+async function liveClassEvent(page: Page, name: string, night: string): Promise<void> {
+  const created = await page.request.post("/api/classes", { data: { name } });
+  expect(created.status(), await created.text()).toBe(201);
+  const cls = ((await created.json()) as { class: { id: string } }).class;
+  const now = Date.now();
+  const patched = await page.request.patch(`/api/classes/${cls.id}`, {
+    data: { event: { name: night, startsAt: new Date(now - 10 * 60_000).toISOString(), endsAt: new Date(now + 2 * 3600_000).toISOString(), freezeAt: null, announcement: null } },
+  });
+  expect(patched.status(), await patched.text()).toBe(200);
 }
 
 test.beforeEach(async ({ request }) => {
@@ -35,23 +46,31 @@ test.beforeEach(async ({ request }) => {
 test.describe("1280x800", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("the answer is above the fold, help sits under it, and the status line is one line with the only h1", async ({ page }) => {
+  test("the answer is above the fold, Need help points to the Hints tab, and the head has the only h1", async ({ page }) => {
     await onStageOne(page);
     const field = await ui.field(page).boundingBox();
     expect(field).not.toBeNull();
     if (field !== null) expect(field.y + field.height).toBeLessThan(800);
-    // "Need help?": the hint and the reveal directly under the answer, not below the commands.
+    // "Need help?" no longer sells hints in the Question tab: it opens the Hints tab (F5).
     const help = page.getByRole("group", { name: "Need help?" });
-    await expect(help.locator(".hint-trigger")).toBeVisible();
-    await expect(help.locator(".reveal-trigger")).toBeVisible();
-    const hint = await help.locator(".hint-trigger").boundingBox();
-    if (field !== null && hint !== null) expect(hint.y - (field.y + field.height)).toBeLessThan(300);
+    await expect(help).toContainText("Hints (0 of 3 bought)");
+    await expect(help.locator(".hint-trigger")).toHaveCount(0);
+    await help.getByRole("button", { name: "Open Hints" }).click();
+    await expect(ui.tab(page, "Hints")).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator(".ws-pane-hints .hint-trigger")).toBeVisible();
+    await expect(page.locator(".ws-pane-hints .reveal-trigger")).toBeVisible();
 
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(ui.status(page).locator("h1")).toHaveText("Ghost in the Network");
     await expect(ui.status(page)).toContainText(/Stage 1 of 6/);
     const line = await ui.status(page).locator(".cs-line").boundingBox();
     expect(line?.height ?? 999).toBeLessThanOrEqual(48);
+    // the head is the same on every tab
+    for (const name of ["Evidence", "Commands", "Question"]) {
+      await ui.tab(page, name).click();
+      await expect(ui.status(page).locator("h1")).toHaveText("Ghost in the Network");
+      await expect(page.getByRole("list", { name: "Investigation stages" })).toBeVisible();
+    }
 
     // "Costs so far": a popover from lib/overlay.ts; Escape returns focus to its button.
     const costs = ui.status(page).getByRole("button", { name: "Costs so far" });
@@ -62,45 +81,47 @@ test.describe("1280x800", () => {
     await expect(costs).toBeFocused();
   });
 
-  test("workbench tabs: arrows, Home/End, the URL keeps the tab, and the pane shortcuts can be turned off", async ({ page }) => {
+  test("tabs: arrows, Home/End, the URL keeps the tab, and the tab shortcuts can be turned off", async ({ page }) => {
     await onStageOne(page);
-    const commands = ui.tab(page, "Commands");
-    await expect(commands).toHaveAttribute("aria-selected", "true");
-    await expect(ui.tab(page, "Question")).toBeHidden(); // the question column is always in view on wide screens
-    await expect(page.getByRole("tabpanel", { name: /^Commands/ }).locator(".tool-list .cmd").first()).toBeVisible();
+    const question = ui.tab(page, "Question");
+    await expect(question).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel", { name: /^Question/ })).toBeVisible();
+    // the debrief is shown, locked, and skipped by the arrows
+    await expect(ui.tab(page, "Debrief")).toHaveAttribute("aria-disabled", "true");
 
     // One tab stop; arrows move and select (automatic activation).
-    await commands.focus();
+    await question.focus();
     await page.keyboard.press("ArrowRight");
     await expect(ui.tab(page, "Evidence")).toBeFocused();
     await expect(ui.tab(page, "Evidence")).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tabpanel", { name: /^Evidence/ })).toBeVisible();
-    await expect(page.getByRole("tabpanel", { name: /^Commands/ })).toBeHidden();
-    await expect(page).toHaveURL(/[?&]pane=evidence/);
+    await expect(page.getByRole("tabpanel", { name: /^Question/ })).toBeHidden();
+    await expect(page).toHaveURL(/[?&]tab=evidence/);
     await page.keyboard.press("End");
     await expect(ui.tab(page, "Hints")).toBeFocused();
     await expect(page.getByRole("tabpanel", { name: /^Hints/ })).toContainText(/No hints bought/);
-    await page.keyboard.press("ArrowRight"); // wraps
-    await expect(commands).toBeFocused();
+    await page.keyboard.press("ArrowRight"); // wraps, past the locked debrief
+    await expect(question).toBeFocused();
     await page.keyboard.press("Home");
-    await expect(commands).toHaveAttribute("aria-selected", "true");
+    await expect(question).toHaveAttribute("aria-selected", "true");
     await expect(ui.tablist(page).locator('[role="tab"][tabindex="0"]')).toHaveCount(1);
 
     // The tab in the URL survives a reload.
-    await ui.tab(page, "Evidence").click();
+    await ui.tab(page, "Commands").click();
     await page.reload();
-    await expect(ui.tab(page, "Evidence")).toHaveAttribute("aria-selected", "true");
+    await expect(ui.tab(page, "Commands")).toHaveAttribute("aria-selected", "true");
 
-    // G then H shows the hints; not while typing in the answer field.
+    // G then H shows the hints; not while typing in a field.
     await page.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
     await page.keyboard.press("g");
     await page.keyboard.press("h");
     await expect(ui.tab(page, "Hints")).toHaveAttribute("aria-selected", "true");
     await expect(ui.tab(page, "Hints")).toBeFocused();
-    await ui.field(page).focus();
+    const dock = page.locator(".ws-dock input");
+    await dock.focus();
     await page.keyboard.type("gc");
     await expect(ui.tab(page, "Hints")).toHaveAttribute("aria-selected", "true");
-    await expect(ui.field(page)).toHaveValue("gc");
+    await expect(dock).toHaveValue("gc");
 
     // Turned off in the display settings (WCAG 2.1.4): G then C does nothing.
     await page.evaluate(() => {
@@ -116,33 +137,24 @@ test.describe("1280x800", () => {
     await expect(ui.tab(page, "Hints")).toHaveAttribute("aria-selected", "true");
   });
 
-  test("a bought hint opens the Hints tab and takes focus", async ({ page }) => {
-    await onStageOne(page);
-    await page.getByRole("group", { name: "Need help?" }).locator(".hint-trigger").click();
+  test("the Hints tab buys a hint, stays open and puts focus on it", async ({ page }) => {
+    await onStageOne(page, { hash: "?tab=hints" });
+    await page.locator(".ws-pane-hints .hint-trigger").click();
     await page.getByRole("alertdialog").getByRole("button", { name: /^yes, spend/i }).click();
-    await expect(page.locator('.hint[data-hint="0"]')).toBeFocused();
+    await expect(page.locator('.ws-pane-hints .hint[data-hint="0"]')).toBeFocused();
     await expect(ui.tab(page, "Hints")).toHaveAttribute("aria-selected", "true");
     await expect(ui.tab(page, "Hints")).toContainText("1/3");
-    await expect(page).toHaveURL(/[?&]pane=hints/);
-    // the penalty now shows on the meter and in "Costs so far"
+    await expect(page).toHaveURL(/[?&]tab=hints/);
+    // the penalty shows on the meter (Question tab) and in "Costs so far"
+    await ui.tab(page, "Question").click();
     await expect(page.locator(".stage-meter .meter-item.is-minus")).toHaveCount(1);
+    await expect(page.getByRole("group", { name: "Need help?" })).toContainText("Hints (1 of 3 bought)");
     await ui.status(page).getByRole("button", { name: "Costs so far" }).click();
     await expect(page.getByRole("dialog", { name: "Costs so far" })).toContainText(/1 of \d+ hints/);
   });
 
   test("the top bar shows the player's class event for this case, the status line no second clock (#283)", async ({ page }) => {
-    await onStageOne(page, {
-      before: async () => {
-        const created = await page.request.post("/api/classes", { data: { name: "E2E bench class" } });
-        expect(created.status(), await created.text()).toBe(201);
-        const cls = ((await created.json()) as { class: { id: string } }).class;
-        const now = Date.now();
-        const patched = await page.request.patch(`/api/classes/${cls.id}`, {
-          data: { event: { name: "Bench night", startsAt: new Date(now - 10 * 60_000).toISOString(), endsAt: new Date(now + 2 * 3600_000).toISOString(), freezeAt: null, announcement: null } },
-        });
-        expect(patched.status(), await patched.text()).toBe(200);
-      },
-    });
+    await onStageOne(page, { before: () => liveClassEvent(page, "E2E bench class", "Bench night") });
     const chip = page.locator(".topbar .status-chip.is-class");
     await expect(chip).toBeVisible();
     await expect(chip).toContainText("Class");
@@ -150,14 +162,21 @@ test.describe("1280x800", () => {
     await expect(chip).toContainText(/ends in \d/);
     await expect(chip).toHaveAccessibleName(/E2E bench class/);
     await expect(ui.status(page).locator(".home-class-event")).toHaveCount(0);
+    // the class is named once: the first visit's run choice card; after the choice, a status-line chip opens it (F6, #281)
+    const card = page.getByRole("region", { name: "A class event is live on this case" });
+    await expect(card).toContainText("E2E bench class");
+    await expect(ui.status(page).locator(".cs-event-chip")).toHaveCount(0);
+    await card.getByRole("button", { name: "Continue your own run" }).click();
+    await expect(card).toHaveCount(0);
+    await expect(ui.status(page).locator(".cs-event-chip")).toContainText("E2E bench class");
   });
 });
 
 test("Hebrew: the tabs run right to left (ArrowLeft is the next tab)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await onStageOne(page, { lang: "he" });
-  const commands = page.getByRole("tab", { name: /^פקודות/ });
-  await commands.focus();
+  const question = page.getByRole("tab", { name: /^שאלה/ });
+  await question.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("tab", { name: /^ראיות/ })).toBeFocused();
   await expect(page.getByRole("tab", { name: /^ראיות/ })).toHaveAttribute("aria-selected", "true");
@@ -165,24 +184,13 @@ test("Hebrew: the tabs run right to left (ArrowLeft is the next tab)", async ({ 
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test.describe("phones with a live class event (#275)", () => {
+test.describe("phones (#275, #281)", () => {
   for (const width of [390, 360]) {
     test.describe(`${width}px`, () => {
       test.use({ viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
 
-      test("the status line keeps the stage and the costs, none cut off; the top bar names the event", async ({ page }) => {
-        await onStageOne(page, {
-          before: async () => {
-            const created = await page.request.post("/api/classes", { data: { name: "E2E phone class" } });
-            expect(created.status(), await created.text()).toBe(201);
-            const cls = ((await created.json()) as { class: { id: string } }).class;
-            const now = Date.now();
-            const patched = await page.request.patch(`/api/classes/${cls.id}`, {
-              data: { event: { name: "Phone night", startsAt: new Date(now - 10 * 60_000).toISOString(), endsAt: new Date(now + 2 * 3600_000).toISOString(), freezeAt: null, announcement: null } },
-            });
-            expect(patched.status(), await patched.text()).toBe(200);
-          },
-        });
+      test("two rows, then four segments with Hints; the top bar names the event and nothing is cut off", async ({ page }) => {
+        await onStageOne(page, { before: () => liveClassEvent(page, "E2E phone class", "Phone night") });
         const status = ui.status(page);
         // #283: the class event's clock is the top bar's chip, which keeps the event's name on phones
         await expect(page.locator(".topbar .status-chip.is-class .status-title")).toHaveText("Phone night");
@@ -194,8 +202,21 @@ test.describe("phones with a live class event (#275)", () => {
         }));
         expect(layout.clipped).toEqual([]);
         expect(layout.overflow).toBeLessThanOrEqual(0);
-        expect(layout.height).toBeLessThanOrEqual(76); // at most two rows
+        expect(layout.height).toBeLessThanOrEqual(92); // two rows: the line, then the event chip (a 44px target)
         await expect(status.getByRole("button", { name: "Costs so far" })).toBeInViewport({ ratio: 1 });
+
+        // the stepper is its own row, and the segments are Question, Evidence, Commands and Hints (44px each)
+        const steps = await page.getByRole("list", { name: "Investigation stages" }).boundingBox();
+        const tabs = await ui.tablist(page).boundingBox();
+        expect(steps).not.toBeNull();
+        expect(tabs).not.toBeNull();
+        if (steps !== null && tabs !== null) expect(tabs.y).toBeGreaterThanOrEqual(steps.y + steps.height - 1);
+        await expect(ui.tablist(page).getByRole("tab")).toHaveText([/^Question/, /^Evidence/, /^Commands/, /^Hints/]);
+        for (const tab of await ui.tablist(page).getByRole("tab").all()) expect((await tab.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await ui.tab(page, "Hints").click();
+        await expect(page.locator(".ws-pane-hints .hint-trigger")).toBeVisible();
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
       });
     });
   }

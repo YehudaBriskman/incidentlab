@@ -26,7 +26,7 @@ for (const lang of ["en", "he"]) {
     page.on("request", (r) => {
       if (r.url().includes("/evidence/")) requested.push(new URL(r.url()).pathname);
     });
-    await page.goto("/#/case/db-demo/explorer?f=logs/app.log");
+    await page.goto("/#/case/db-demo?tab=evidence&f=logs/app.log");
     await expect(page.locator("main")).toContainText("hello");
     expect(requested).toContain("/evidence/db/db-demo/v1/files/logs/app.log");
     expect(requested.some((p) => p.startsWith("/evidence/db-demo/"))).toBe(false);
@@ -48,7 +48,7 @@ test("no request reaches the pre-#68 static case paths", async ({ page }) => {
     const path = new URL(r.url()).pathname;
     if ((path.startsWith("/evidence/") && !path.startsWith("/evidence/db/")) || /\/assets\/.*(3am-outage|ghost-in-the-network)[^/]*\.js$/.test(path)) stale.push(path);
   });
-  await page.goto("/#/case/3am-outage/explorer?f=README_FIRST.txt");
+  await page.goto("/#/case/3am-outage?tab=evidence&f=README_FIRST.txt");
   await expect(page.locator("main")).toContainText(/README|incident/i);
   expect(stale).toEqual([]);
 });

@@ -5,10 +5,10 @@
 (function () {
   "use strict";
   var root = document.documentElement;
-  // Same route test as asideRoute() in site/src/main.ts: a case's toolbox and its Explorer, and the settings
-  // sections (#219, lib/settings-route.ts), have a page panel.
+  // Same route test as asideRoute() in site/src/main.ts: the settings
+  // sections (#219, lib/settings-route.ts) have a page panel. The case workspace (#281) has none.
   var path = window.location.hash.replace(/^#\/?/, "").split("?")[0] || "";
-  if (/^case\/[^/]+\/(toolbox|explorer)\/?$/.test(path) || /^settings\/(account|security|privacy|display)\/?$/.test(path)) {
+  if (/^settings\/(account|security|privacy|display)\/?$/.test(path)) {
     root.setAttribute("data-aside-page", "");
   }
   // The static first paint in index.html (#225, #279): its language before the app boots (same rule as getLang() in
