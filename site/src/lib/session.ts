@@ -1,7 +1,8 @@
 // Client-side view of "who is signed in". The real session is the HttpOnly cookie; this module only
 // caches the account the server reported, and tells listeners (the header menu, views) when it changes.
-import type { AccountView, TodayResponse } from "../../shared/contract";
-import { fetchSession, fetchToday, logout } from "./api";
+import { EMPTY_NOTICES } from "../../shared/contract";
+import type { AccountView, Announcement, Notices, TodayResponse } from "../../shared/contract";
+import { fetchSession, fetchToday, logout, markNoticesRead } from "./api";
 
 type Listener = (account: AccountView | null) => void;
 
@@ -11,7 +12,12 @@ let known = false;
 let loaded: Promise<AccountView | null> | null = null;
 /** From the last /api/session answer (#184): the account may have private cases (content/load.ts then asks for them). */
 let privateCasesHint = false;
+/** From the last /api/session answer (#228): the site announcement meant for this account (never on /api/event). */
+let targetedAnnouncement: Announcement | null = null;
+/** From the last /api/session answer (#233): the account's inbox. */
+let notices: Notices = EMPTY_NOTICES;
 const listeners = new Set<Listener>();
+const extraListeners = new Set<() => void>();
 
 export function onAccountChange(fn: Listener): void {
   listeners.add(fn);
@@ -42,7 +48,13 @@ export function likelySignedIn(): boolean {
 }
 
 export function setAccount(account: AccountView | null): void {
+  const previous = current;
   current = account;
+  if (account === null || account.id !== previous?.id) {
+    // Another account (or none): its announcement and inbox are not this one's. A sign-in fetches them once.
+    setExtras(null, EMPTY_NOTICES);
+    if (account !== null && !applyingSession) void refreshExtras();
+  }
   known = true;
   writeHint(account);
   loaded = Promise.resolve(account);
@@ -77,9 +89,17 @@ function sameAccount(a: AccountView | null, b: AccountView | null): boolean {
 export function loadAccount(refresh = false): Promise<AccountView | null> {
   if (!loaded || refresh) {
     loaded = fetchSession().then(
-      ({ account, privateCases }) => {
+      ({ account, privateCases, announcement, notices: inbox }) => {
         privateCasesHint = account !== null && privateCases;
-        if (!sameAccount(account, current)) setAccount(account);
+        if (!sameAccount(account, current)) {
+          applyingSession = true; // this answer carries the extras: setAccount must not ask again
+          try {
+            setAccount(account);
+          } finally {
+            applyingSession = false;
+          }
+        }
+        setExtras(account === null ? null : announcement, account === null ? EMPTY_NOTICES : inbox);
         known = true;
         writeHint(account);
         return account;
@@ -91,6 +111,52 @@ export function loadAccount(refresh = false): Promise<AccountView | null> {
     );
   }
   return loaded;
+}
+
+/* ---------- what the session call carries besides the account (#228, #233) ---------- */
+
+/** True while a session answer is being applied (it brings its own extras). */
+let applyingSession = false;
+
+function setExtras(announcement: Announcement | null, inbox: Notices): void {
+  if (announcement === targetedAnnouncement && inbox === notices) return;
+  targetedAnnouncement = announcement;
+  notices = inbox;
+  for (const fn of extraListeners) fn();
+}
+
+/** After a sign-in: the new account's announcement and inbox, from one session call (no polling). */
+async function refreshExtras(): Promise<void> {
+  const forId = current?.id;
+  try {
+    const { account, announcement, notices: inbox } = await fetchSession();
+    if (account !== null && account.id === forId && current?.id === forId) setExtras(announcement, inbox);
+  } catch {
+    /* the next page load brings them */
+  }
+}
+
+/** Runs when the targeted announcement or the inbox changes. */
+export function onSessionExtrasChange(fn: () => void): () => void {
+  extraListeners.add(fn);
+  return () => void extraListeners.delete(fn);
+}
+
+/** The site announcement meant for signed-in players or one of this account's classes, or null. */
+export function sessionAnnouncement(): Announcement | null {
+  return targetedAnnouncement;
+}
+
+/** The account's inbox from the last session answer. */
+export function cachedNotices(): Notices {
+  return notices;
+}
+
+/** "Mark all read": one request; the inbox then reads as the server answered. */
+export async function markAllNoticesRead(): Promise<void> {
+  const forId = current?.id;
+  const inbox = await markNoticesRead();
+  if (current?.id === forId) setExtras(targetedAnnouncement, inbox);
 }
 
 /** True when the last session answer said the account may have private cases to play (#184). */

@@ -31,12 +31,26 @@ export function browserTimeZone(): { name: string; offset: string } {
   return { name, offset: `UTC${sign}${pad2(Math.floor(abs / 60))}:${pad2(abs % 60)}` };
 }
 
-export const cloneEvent = (e: LiveEvent): LiveEvent => ({ ...e, announcement: e.announcement ? { ...e.announcement } : null });
-export const eventSig = (e: LiveEvent): string =>
-  JSON.stringify([e.name.trim(), e.startsAt, e.endsAt, e.freezeAt, e.enforceWindow, e.announcement?.text.trim() ?? "", e.announcement?.level ?? null]);
+type DraftAnnouncement = NonNullable<LiveEvent["announcement"]>;
 
-/** Turns the form draft into what the server expects: trimmed name, empty announcement -> null. */
+/** A blank announcement for the form (#228: everyone, every page, no text yet). */
+export const blankAnnouncement = (): DraftAnnouncement => ({ text: "", textHe: "", level: "info", audience: "everyone", classId: null, caseId: null });
+
+export const cloneEvent = (e: LiveEvent): LiveEvent => ({ ...e, announcement: e.announcement ? { ...e.announcement } : null });
+export const eventSig = (e: LiveEvent): string => {
+  const a = normalizeEvent(e).announcement;
+  return JSON.stringify([e.name.trim(), e.startsAt, e.endsAt, e.freezeAt, e.enforceWindow, a === null ? null : [a.text, a.textHe, a.level, a.audience, a.classId, a.caseId]]);
+};
+
+/**
+ * Turns the form draft into what the server expects: trimmed name and texts; an announcement with no text in either
+ * language -> null; a class only for the "class" audience.
+ */
 export function normalizeEvent(e: LiveEvent): LiveEvent {
-  const text = e.announcement?.text.trim() ?? "";
-  return { ...e, name: e.name.trim(), announcement: text ? { text, level: e.announcement?.level ?? "info" } : null };
+  const a = e.announcement;
+  const text = a?.text.trim() ?? "";
+  const textHe = a?.textHe.trim() ?? "";
+  const announcement =
+    a === null || (text === "" && textHe === "") ? null : { ...a, text, textHe, classId: a.audience === "class" ? a.classId : null };
+  return { ...e, name: e.name.trim(), announcement };
 }

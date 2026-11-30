@@ -11,6 +11,7 @@
 // The DOM-free rules (focus wrap, menu keys, typeahead, placement, modal stack, toast queue) are in overlay-logic.ts.
 import { appendChildren, h, type Child } from "./dom";
 import { TV } from "../i18n/strings-overlay";
+import { TN } from "../i18n/strings-notices";
 import { anchorOrigin, menuKeyTarget, ModalStack, placeAnchored, ToastQueue, trapTarget, typeaheadMatch } from "./overlay-logic";
 
 const supportsPopover = (): boolean => typeof HTMLElement.prototype.showPopover === "function";
@@ -881,6 +882,11 @@ export interface BannerOptions {
   action?: { label: () => string; run: () => void };
   /** A quieter second button after `action` (a ghost button, e.g. "Sign in"); its label is re-read on every update. */
   secondaryAction?: { label: () => string; run: () => void };
+  /**
+   * #228: the banner can fold to one line (`setCompact(true)`, on case routes): the text is cut with an ellipsis
+   * and a More/Less disclosure button (aria-expanded) shows the rest. The button appears only when the text is cut.
+   */
+  expandable?: boolean;
 }
 
 export interface BannerHandle {
@@ -889,6 +895,8 @@ export interface BannerHandle {
   update: (next: { tone?: Tone; text?: string }) => void;
   show: () => void;
   hide: () => void;
+  /** With `expandable`: one line (true) or the whole text (false). Folding again collapses an expanded text. */
+  setCompact: (on: boolean) => void;
 }
 
 /**
@@ -900,7 +908,27 @@ export function banner(opts: BannerOptions): BannerHandle {
   const icon = h("span", { class: "banner-icon", "aria-hidden": "true" });
   const toneEl = h("span", { class: "visually-hidden" });
   const text = h("span", { class: "banner-text-body", dir: "auto" });
-  const live = h("p", { class: "banner-text", "aria-live": "polite" }, toneEl, text);
+  const live = h("p", { class: "banner-text", "aria-live": "polite", id: opts.expandable === true ? nextId("banner-text") : null }, toneEl, text);
+  // #228: the one-line fold. A disclosure button, shown only while the text is cut (measured, not guessed).
+  const more =
+    opts.expandable === true
+      ? h("button", { type: "button", class: "btn btn-ghost btn-sm banner-more", "aria-expanded": "false", "aria-controls": live.id, hidden: true })
+      : null;
+  let compact = false;
+  let expanded = false;
+  const paintMore = (): void => {
+    if (more === null) return;
+    el.classList.toggle("is-compact", compact && !expanded);
+    more.setAttribute("aria-expanded", String(expanded));
+    more.textContent = expanded ? TN().less : TN().more;
+    more.title = expanded ? TN().lessLabel : TN().moreLabel;
+    // cut = the one-line text is wider than its box; an expanded text keeps its Less button
+    more.hidden = !compact || (!expanded && live.scrollWidth <= live.clientWidth + 1);
+  };
+  more?.addEventListener("click", () => {
+    expanded = !expanded;
+    paintMore();
+  });
   const close =
     opts.dismissible === true
       ? h("button", { type: "button", class: "banner-close", "aria-label": TV().dismiss, title: TV().dismiss }, h("span", { "aria-hidden": "true" }, "×"))
@@ -915,9 +943,12 @@ export function banner(opts: BannerOptions): BannerHandle {
     { class: `banner${opts.className ? ` ${opts.className}` : ""}`, role: opts.label !== undefined ? "region" : null, "aria-label": opts.label ?? null },
     icon,
     live,
+    more,
     actions,
     close,
   );
+  // The cut changes with the width (and with the text): re-measure while folded.
+  if (more !== null && typeof ResizeObserver !== "undefined") new ResizeObserver(() => paintMore()).observe(el);
   const paint = (): void => {
     el.dataset.tone = tone;
     if (action !== null && opts.action !== undefined) action.textContent = opts.action.label();
@@ -925,6 +956,7 @@ export function banner(opts: BannerOptions): BannerHandle {
     icon.textContent = TONE_ICON[tone];
     toneEl.textContent = `${toneLabel(tone)} `;
     close?.setAttribute("aria-label", TV().dismiss);
+    paintMore();
   };
   close?.addEventListener("click", () => {
     const hadFocus = el.contains(document.activeElement);
@@ -941,8 +973,17 @@ export function banner(opts: BannerOptions): BannerHandle {
       if (next.text !== undefined && text.textContent !== next.text) text.textContent = next.text;
       paint();
     },
-    show: () => void (el.hidden = false),
+    show: () => {
+      el.hidden = false;
+      paintMore();
+    },
     hide: () => void (el.hidden = true),
+    setCompact: (on) => {
+      if (compact === on && !(on && expanded)) return;
+      compact = on;
+      expanded = false;
+      paintMore();
+    },
   };
 }
 

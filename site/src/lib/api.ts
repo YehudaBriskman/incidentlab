@@ -16,6 +16,7 @@ import {
   ErrorBodySchema,
   EventResponseSchema,
   LeaderboardResponseSchema,
+  NoticesResponseSchema,
   ProgressResponseSchema,
   TodayResponseSchema,
   UserStatsResponseSchema,
@@ -24,6 +25,7 @@ import {
   type LeaderboardPeriod,
   type LeaderboardResponse,
   type LiveEvent,
+  type Notices,
   type ProgressView,
   type QuestionId,
   type TodayResponse,
@@ -280,9 +282,17 @@ export async function fetchMe(): Promise<AccountView | null> {
   return (await fetchSession()).account;
 }
 
-/** The session, with the hint whether the account may have private cases to play (#184). */
-export async function fetchSession(): Promise<{ account: AccountView | null; privateCases: boolean }> {
+/**
+ * The session, with the hint whether the account may have private cases to play (#184), the site announcement
+ * meant for signed-in players or one of the account's classes (#228), and the account's inbox (#233).
+ */
+export async function fetchSession(): Promise<z.infer<typeof SessionResponseSchema>> {
   return request("GET", "/api/session", SessionResponseSchema);
+}
+
+/** "Mark all read" (#233): the inbox as it now reads. */
+export async function markNoticesRead(): Promise<Notices> {
+  return (await request("POST", "/api/me/notices/read", NoticesResponseSchema, {})).notices;
 }
 
 /** The private cases this session may play (#184): personalised, never cached. */
