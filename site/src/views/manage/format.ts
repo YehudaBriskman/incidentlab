@@ -136,9 +136,11 @@ export function relativeIn(iso: string | null, now: number): string {
   if (t === null) return "—";
   const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
   const diffMin = Math.max(0, Math.round((t - now) / 60000));
-  if (diffMin >= 24 * 60) return rtf.format(Math.round(diffMin / (24 * 60)), "day");
-  if (diffMin >= 60) return rtf.format(Math.round(diffMin / 60), "hour");
-  return rtf.format(diffMin, "minute");
+  // ICU's Hebrew dual adds the number in parentheses ("בעוד שעתיים (2)"): the dual already says it (#251).
+  const fmt = (n: number, unit: "day" | "hour" | "minute"): string => rtf.format(n, unit).replace(/\s*\(\d+\)$/, "");
+  if (diffMin >= 24 * 60) return fmt(Math.round(diffMin / (24 * 60)), "day");
+  if (diffMin >= 60) return fmt(Math.round(diffMin / 60), "hour");
+  return fmt(diffMin, "minute");
 }
 
 export function median(values: readonly number[]): number | null {
