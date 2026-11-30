@@ -122,6 +122,7 @@ credit-based pricing**: it charges credits per production deploy and per GB, and
   | `#/leaderboard` | 1 → 1 | 0 → 0 |
   | `#/classes`, `#/settings` | 2 → 2 | 1 → 0 |
   | `#/class/<id>` | 2 → 2 | 1 → 1 (its own detail) |
+| `#/case/<id>` (one page since #299: question, Explorer and Commands tabs) | 3 → 3 (session, progress, classes) | 1 → 1 (its progress; classes from the shared copy, as before) |
   | Reload within a minute (`#/home`) | 3 → 0 | |
 
   The sequence load home → cases → me → leaderboard → classes → class → settings → home → me → home → reload
