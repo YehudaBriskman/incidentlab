@@ -587,8 +587,9 @@ export const SetAccountRoleRequestSchema = z.object({ role: AccountRecordRoleSch
 // GET    /api/admin/event                       -> {event, serverTime}
 // PUT    /api/admin/event      LiveEvent        -> {event, serverTime}
 // GET    /api/admin/export.csv                  -> text/csv (one row per account per case)
-// GET    /api/admin/audit?limit=100             -> {entries: AuditEntry[], names}  (newest first; names: actor and
-//                                                  target ids -> username or class name)
+// GET    /api/admin/audit?limit=100&before=<cursor> -> {entries: AuditEntry[], names, nextCursor}  (newest first;
+//                                                  names: actor, target and member ids -> username or class name;
+//                                                  nextCursor: send it as `before` for the next older page, #241)
 // Admin auth: header X-Admin-Key, OR the session cookie of `admin` signed in with the ADMIN_KEY.
 export const AdminAccountsResponseSchema = z.object({ generatedAt: z.string(), accounts: z.array(UserStatsSchema) });
 
@@ -710,7 +711,14 @@ export const AuditResponseSchema = z.object({
   entries: z.array(AuditEntrySchema),
   /** additive (#185): display names for the account and class ids among the entries' actors and targets */
   names: z.record(z.string(), z.string()).default({}),
+  /** additive (#241): the cursor of the next older page (send it as `before`), or null at the oldest entry */
+  nextCursor: z.string().nullable().default(null),
 });
+
+/** The audit log's pages (#241): the console asks for 100 at a time; a page is never more than 500. */
+export const AUDIT_PAGE = { DEFAULT_LIMIT: 100, MAX_LIMIT: 500 } as const;
+/** An audit cursor: the key of the last entry of a page without its `audit:` prefix (`<iso>:<hex>`). */
+export const AuditCursorSchema = z.string().max(64).regex(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z:[0-9a-f]{1,16}$/, "invalid audit cursor");
 
 // ---- classes (#179) ---------------------------------------------------------
 // Any approved full account may own up to CLASS_DEFAULTS.OWNED_LIMIT classes (account.classLimit overrides it) of
