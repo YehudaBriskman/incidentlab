@@ -34,6 +34,9 @@
 /* the ⋯ menu button (#112): an icon button at the row's end, after the wrap toggle */
 .ex-more { font-size: var(--step-1); line-height: 1; }
 .ex-toggle { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--type-label-size); color: var(--text-2); cursor: pointer; white-space: nowrap; }
+/* a 16px checkbox's target is its whole label: at least --target-min each way (24px, 44px on touch; #287) */
+.ex-ci, .ex-toggle { min-inline-size: var(--target-min); min-block-size: max(var(--control-sm), var(--target-min)); justify-content: center; }
+.ex-ci input, .ex-toggle input { margin: 0; }
 
 /* the body: the files pane (start) beside the working column */
 .ex-body { display: flex; gap: var(--space-3); min-inline-size: 0; }
@@ -450,7 +453,8 @@ th[aria-sort="descending"] .ex-th::after { content: " ▼"; }
 [dir=rtl] .ex-detail-times,
 [dir=rtl] .explorer code { direction: ltr; unicode-bidi: isolate; }
 /* Typed patterns stay LTR; an empty field shows its Hebrew placeholder right-aligned in the UI direction. */
-[dir=rtl] .ex-input:placeholder-shown { direction: rtl; text-align: start; }
+/* (A field marked dir="ltr", like the time converter's, has a Latin placeholder: it stays left to right, #286.) */
+[dir=rtl] .ex-input:placeholder-shown:not([dir="ltr"]) { direction: rtl; text-align: start; }
 /* The file filter is a search field: it keeps the UI direction while typed, so its magnifier and padding stay on one side (#248). */
 [dir=rtl] .ex-input.ex-file-search { direction: rtl; text-align: start; }
 [dir=rtl] .ex-time-out { text-align: left; }

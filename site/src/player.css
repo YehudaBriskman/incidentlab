@@ -132,6 +132,7 @@
 .cmd-shell-opt:hover { color: var(--text-1); }
 .cmd-shell-opt:has(input:checked) { background: var(--segment-thumb); color: var(--text-1); font-weight: 600; box-shadow: var(--surface-lift); }
 .cmd-shell-opt:has(input:focus-visible) { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 1px; }
+.cmd-shell-opt { min-inline-size: var(--target-min); } /* the label is the radio's target (#287) */
 .cmd-shell-opt input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .cmd-shells-legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
