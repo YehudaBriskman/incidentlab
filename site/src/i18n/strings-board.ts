@@ -41,6 +41,8 @@ export const TB = defineStrings({
     lbEmptyMonth: "No scores this month yet. Solve a stage to appear here.",
     lbUnrankedWeek: "No points this week yet: solve a stage to get on this board.",
     lbUnrankedMonth: "No points this month yet: solve a stage to get on this board.",
+    // #245: the player's own row shows points the cached board hasn't counted yet
+    lbUpdating: "updating…",
   },
   he: {
     sectionTitle: "טבלת המובילים העולמית",
@@ -78,5 +80,6 @@ export const TB = defineStrings({
     lbEmptyMonth: "עוד אין ניקוד החודש. פתרו שלב כדי להופיע כאן.",
     lbUnrankedWeek: "עוד אין לך נקודות השבוע: פתרו שלב כדי להיכנס לטבלה הזו.",
     lbUnrankedMonth: "עוד אין לך נקודות החודש: פתרו שלב כדי להיכנס לטבלה הזו.",
+    lbUpdating: "מתעדכן…",
   },
 });

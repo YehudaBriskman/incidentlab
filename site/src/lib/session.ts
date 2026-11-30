@@ -3,6 +3,7 @@
 import { SessionResponseSchema, type AccountView, type TodayResponse } from "../../shared/contract";
 import { fetchSession, fetchToday, logout } from "./api";
 import { FRESH_MS, clearAllSnapshots, createSnapshotCache, dropSnapshots } from "./snapshot-cache";
+import { forgetOwnGains } from "./own-score";
 
 type Listener = (account: AccountView | null) => void;
 
@@ -52,7 +53,10 @@ export function likelySignedIn(): boolean {
 
 export function setAccount(account: AccountView | null): void {
   // Someone else (or no one) is signed in now: no copy of the last account's data may be shown (#245).
-  if (known && current?.id !== account?.id) clearAllSnapshots();
+  if (known && current?.id !== account?.id) {
+    clearAllSnapshots();
+    forgetOwnGains();
+  }
   // The same account, as the server now sees it (board opt-in, upgraded, approved, a new password): when its state
   // changed its other copies go; the session copy takes the new view.
   else if (known && account !== null && current !== null) {

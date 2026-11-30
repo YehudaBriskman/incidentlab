@@ -36,6 +36,7 @@ import { isCacheHit, type ClockSample } from "./clock";
 import { shareProgress } from "./progress-bus";
 import { runClassOf } from "./case-run";
 import { createSnapshotCache } from "./snapshot-cache";
+import { noteProgress } from "./own-score";
 
 const rawBase: unknown = import.meta.env["VITE_API_BASE"];
 const API_BASE = typeof rawBase === "string" ? rawBase.replace(/\/$/, "") : "";
@@ -374,7 +375,15 @@ const playBody = <B extends object>(caseId: string, body: B): B | (B & { run: { 
 };
 
 export async function getProgress(caseId: string): Promise<ProgressView> {
-  return (await request("GET", caseGetPath(caseId, "progress"), ProgressResponseSchema)).progress;
+  const progress = (await request("GET", caseGetPath(caseId, "progress"), ProgressResponseSchema)).progress;
+  noteProgress(progress); // the baseline the next write's gains are measured from (lib/own-score.ts)
+  return progress;
+}
+
+/** A write's progress: this tab's boards learn its gains (#245), the other tabs get it over the bus (#203). */
+function tellProgress(progress: ProgressView): void {
+  noteProgress(progress);
+  shareProgress(progress);
 }
 
 /**
@@ -393,12 +402,12 @@ async function caseWrite<T>(caseId: string, write: () => Promise<T>, progressOf:
 async function caseWriteOnce<T>(caseId: string, write: () => Promise<T>, progressOf: (result: T) => ProgressView): Promise<T> {
   try {
     const result = await write();
-    shareProgress(progressOf(result));
+    tellProgress(progressOf(result));
     return result;
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
     if (err.progress !== null) {
-      shareProgress(err.progress);
+      tellProgress(err.progress);
       throw err;
     }
     if (err.status !== 0 && err.status < 500) throw err;
@@ -408,7 +417,7 @@ async function caseWriteOnce<T>(caseId: string, write: () => Promise<T>, progres
     } catch {
       throw err;
     }
-    shareProgress(progress);
+    tellProgress(progress);
     throw new ApiError(err.status, err.message, { code: "unconfirmed", progress });
   }
 }
