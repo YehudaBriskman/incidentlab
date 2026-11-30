@@ -367,6 +367,8 @@ export async function confirmGuestSignOut(): Promise<boolean> {
 
 /** Set once a guest has seen the note in full (#228); from then on it lives in the account chip. */
 const GUEST_NOTE_KEY = "il.guestNote.seen";
+/** A page the guest left sooner than this (a redirect right after the guest started) doesn't count as the view. */
+const GUEST_NOTE_MIN_VIEW_MS = 1500;
 function guestNoteSeen(): boolean {
   try {
     return window.localStorage.getItem(GUEST_NOTE_KEY) === "1";
@@ -401,17 +403,18 @@ function createGuestBanner(): HTMLElement {
     action: { label: () => TGu().createAccount, run: openGuestUpgrade },
     secondaryAction: { label: () => TGu().signIn, run: openKeepProgress },
   });
-  let state: { kind: "unseen" } | { kind: "showing"; page: string } | { kind: "folded" } = guestNoteSeen() ? { kind: "folded" } : { kind: "unseen" };
+  let state: { kind: "unseen" } | { kind: "showing"; page: string; since: number } | { kind: "folded" } = guestNoteSeen() ? { kind: "folded" } : { kind: "unseen" };
   const draw = (): void => {
     if (!isGuest(cachedAccount())) {
       notice.hide();
       return;
     }
     if (state.kind === "unseen") {
-      state = { kind: "showing", page: pageKey() };
+      state = { kind: "showing", page: pageKey(), since: Date.now() };
       markGuestNoteSeen();
     } else if (state.kind === "showing" && state.page !== pageKey()) {
-      state = { kind: "folded" };
+      // A page left at once was not a view: "Play as a guest first" starts the guest and then opens the case.
+      state = Date.now() - state.since < GUEST_NOTE_MIN_VIEW_MS ? { kind: "showing", page: pageKey(), since: Date.now() } : { kind: "folded" };
     }
     if (state.kind === "folded") {
       notice.hide();

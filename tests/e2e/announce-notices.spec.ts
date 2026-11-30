@@ -162,6 +162,7 @@ test("the guest note shows on the first page, then folds into the account chip",
   await page.goto("/#/home");
   const note = page.getByRole("region", { name: /guest mode/i });
   await expect(note).toBeVisible();
+  await page.waitForTimeout(1600); // a page left at once (a redirect) doesn't count as the view
   await page.goto("/#/cases");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(note).toBeHidden();
