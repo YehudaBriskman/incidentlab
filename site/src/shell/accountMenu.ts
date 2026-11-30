@@ -20,7 +20,7 @@ import { fetchMyClasses } from "../lib/class-api";
 import { classRoleKind } from "../lib/challenges";
 import { h, html, setChildren } from "../lib/dom";
 import { openSheet, popover, type DialogHandle } from "../lib/overlay";
-import { cachedAccount, isAdmin, isGuest, onAccountChange, signOut } from "../lib/session";
+import { cachedAccount, isAccountKnown, isAdmin, isGuest, likelySignedIn, onAccountChange, signOut } from "../lib/session";
 import { settingsHref } from "../lib/settings-route";
 import { confirmGuestSignOut, openGuestUpgrade, openKeepProgress } from "./frame";
 import { ICONS, type IconName } from "./icons";
@@ -276,7 +276,16 @@ export function createAccountMenu(): HTMLElement {
     const account = cachedAccount();
     panel.setAttribute("aria-label", panelLabel());
     button.textContent = "";
-    if (account === null) {
+    button.removeAttribute("aria-busy");
+    if (account === null && !isAccountKnown() && likelySignedIn()) {
+      // A returning player while /api/session answers (#237): the avatar's place, not a flash of "Sign in".
+      button.className = "account-btn is-pending";
+      button.append(h("span", { class: "avatar is-pending", "aria-hidden": "true" }));
+      button.setAttribute("aria-label", TS().accountPanel);
+      button.setAttribute("aria-busy", "true");
+      button.title = TS().accountPanel;
+      place(null);
+    } else if (account === null) {
       // Signed out: the preferences button (an icon, named "Language and display") beside Sign in.
       button.className = "account-btn is-prefs";
       button.append(icon("sliders", "icon"));
