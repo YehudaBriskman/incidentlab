@@ -46,5 +46,14 @@ const hebrewPreloadPlugin = (): Plugin => ({
 export default defineConfig({
   base: "/",
   plugins: [buildStampPlugin(), hebrewPreloadPlugin()],
-  build: { outDir: "dist", sourcemap: false },
+  build: {
+    outDir: "dist",
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        // zod changes rarely: its own long-cached chunk, so a deploy does not make every visitor fetch it again (#244)
+        manualChunks: (id: string): string | undefined => (/[\\/]node_modules[\\/]zod[\\/]/.test(id) ? "zod" : undefined),
+      },
+    },
+  },
 });
