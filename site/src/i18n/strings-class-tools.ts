@@ -2,6 +2,7 @@
 // the class admin extras (admins on the board, ownership transfer, the results export), the class context on home,
 // the catalog and the case page, and the one event clock in the top bar.
 import { defineStrings } from "./i18n";
+import { plural } from "../lib/plural";
 
 const en = {
   // invite panel (#230)
@@ -23,7 +24,7 @@ const en = {
   selectAllRequests: "Select all requests",
   approving: "Approving…",
   approvedSome: (n: number, missed: number) =>
-    missed === 0 ? (n === 1 ? "1 student approved." : `${n} students approved.`) : `${n} approved; ${missed} had already left or been handled.`,
+    missed === 0 ? plural("en", n, { one: "# student approved.", other: "# students approved." }) : `${n} approved; ${missed} had already left or been handled.`,
   refresh: "Refresh",
   refreshing: "Refreshing…",
   updatedAt: (time: string) => `Updated ${time}`,

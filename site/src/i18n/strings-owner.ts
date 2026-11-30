@@ -2,6 +2,7 @@
 // reasons, the review screen's content preview and author access requests, and the author page's request button.
 // Usernames, case ids and class names are parameters; views wrap them in <bdi>.
 import { defineStrings, formatNumber as num } from "./i18n";
+import { plural } from "../lib/plural";
 
 /** A signed difference with a true minus sign (U+2212): "+3", "−2", "0". */
 const signed = (n: number): string => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : num(0));
@@ -65,12 +66,12 @@ const en = {
 
   // ---- "Needs you" strip (#285) ----
   needsLabel: "Needs you",
-  needsResets: (n: number) => `${num(n)} password ${n === 1 ? "reset" : "resets"} to approve`,
-  needsReviews: (n: number) => `${num(n)} case ${n === 1 ? "review" : "reviews"}`,
-  needsAuthors: (n: number) => `${num(n)} author access ${n === 1 ? "request" : "requests"}`,
-  needsSignups: (n: number) => `${num(n)} ${n === 1 ? "sign-up" : "sign-ups"} to approve`,
+  needsResets: (n: number) => plural("en", n, { one: "# password reset to approve", other: "# password resets to approve" }),
+  needsReviews: (n: number) => plural("en", n, { one: "# case review", other: "# case reviews" }),
+  needsAuthors: (n: number) => plural("en", n, { one: "# author access request", other: "# author access requests" }),
+  needsSignups: (n: number) => plural("en", n, { one: "# sign-up to approve", other: "# sign-ups to approve" }),
   needsNone: "Nothing needs you right now.",
-  usersBadge: (pending: number, resets: number) => [pending > 0 ? `${num(pending)} waiting for approval` : "", resets > 0 ? `${num(resets)} password resets` : ""].filter((x) => x !== "").join(", "),
+  usersBadge: (pending: number, resets: number) => [pending > 0 ? `${num(pending)} waiting for approval` : "", resets > 0 ? plural("en", resets, { one: "# password reset", other: "# password resets" }) : ""].filter((x) => x !== "").join(", "),
 
   // ---- moderation (#236) ----
   renameItem: "Rename…",

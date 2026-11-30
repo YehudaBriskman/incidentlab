@@ -1,6 +1,9 @@
 // Hebrew for strings-review.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { ReviewStrings } from "../strings-review";
 import { formatNumber as num } from "../i18n";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const CLASSES_HE: PluralForms = { one: "כיתה אחת", two: "שתי כיתות", other: "# כיתות" };
 
 // Strings for private cases and the owner's review (#184): the visibility column, "Submit for review" and class
 // assignment on #/author, and the owner's queue on #/admin/reviews. Case ids and titles are always parameters;
@@ -14,7 +17,7 @@ export const he: ReviewStrings = {
   review: (r: Review) => ({ none: "", submitted: "ממתין לבדיקה", approved: "אושר", rejected: "נדרשים שינויים" })[r],
   pendingVersion: (version: number) => `v${num(version)} ממתינה לבדיקה`,
   ownerNote: "הערת הבעלים:",
-  classCount: (n: number) => (n === 1 ? "כיתה אחת" : `${num(n)} כיתות`),
+  classCount: (n: number) => plural("he", n, CLASSES_HE),
   privateLead: "התיקים שלכם מתחילים כפרטיים: אתם והכיתות שתשייכו יכולים לשחק בהם. הם הופכים לציבוריים אחרי בדיקה של בעלי האתר.",
   reviewQueueLink: "תור הבדיקה",
 
@@ -30,14 +33,14 @@ export const he: ReviewStrings = {
   classesHelp: "חברים פעילים בכיתות האלה יכולים לשחק בתיק כל עוד הוא פרטי.",
   classesAddLabel: "להוסיף אותו גם לרשימת התיקים של כל כיתה (עמוד הכיתה והלוח שלה)",
   classesAddHelp: "רק לגרסה שפורסמה. בלי זה, מנהל כיתה מוסיף אותו בניהול › תיקים.",
-  classesListed: (n: number) => (n === 0 ? "" : ` נוסף לרשימת התיקים של ${n === 1 ? "כיתה אחת" : `${num(n)} כיתות`}.`),
+  classesListed: (n: number) => (n === 0 ? "" : ` נוסף לרשימת התיקים של ${plural("he", n, CLASSES_HE)}.`),
   classesEmpty: "אתם עוד לא מנהלים אף כיתה פעילה. צרו כיתה קודם.",
   classesLoading: "טוענים את הכיתות שלכם…",
   classesLegend: "הכיתות שלכם",
   save: "שמירה",
   saving: "שומרים…",
   cancel: "ביטול",
-  classesSaved: (id: string, n: number) => `${id}: ${n === 1 ? "כיתה אחת שויכה" : `${num(n)} כיתות שויכו`}.`,
+  classesSaved: (id: string, n: number) => `${id}: ${plural("he", n, { one: "כיתה אחת שויכה", two: "שתי כיתות שויכו", other: "# כיתות שויכו" })}.`,
 
   reviewsTitle: "תור הבדיקה",
   reviewsLead: "תיקים של כותבים שממתינים לבדיקה שלכם. אישור הופך את הגרסה לציבורית; דחייה שולחת לכותב את ההערה שלכם.",

@@ -2,6 +2,7 @@
 // (#/join/<code>), the class page (views/classPage.ts), class management (views/classManage.ts and
 // views/manage/classMembers.ts) and the class board (views/leaderboard.ts with a board token).
 import { defineStrings } from "./i18n";
+import { plural } from "../lib/plural";
 
 const en = {
   navClasses: "Classes",
@@ -17,7 +18,7 @@ const en = {
   adminNote: "As the site admin you can open and manage every class you created here.",
   // my classes
   myClasses: "My classes",
-  classCount: (n: number) => (n === 1 ? "1 class" : `${n} classes`),
+  classCount: (n: number) => plural("en", n, { one: "# class", other: "# classes" }),
   noClasses: "You're not in a class yet. Join one with the code your instructor shared, or create your own.",
   loading: "Loading…",
   loadFailed: "Couldn't load your classes.",
@@ -31,6 +32,13 @@ const en = {
   colClass: "Class",
   colRole: "Role",
   colStatus: "Status",
+  colMembers: "Members",
+  colToday: "Today's case",
+  colEvent: "Event",
+  colOwner: "Owner",
+  membersTip: "Members and join requests: what the member limit counts.",
+  eventEndsIn: (when: string) => `ends ${when}`,
+  eventStartsIn: (when: string) => `starts ${when}`,
   statusActive: "Active",
   open: "Open",
   manage: "Manage",
@@ -113,7 +121,7 @@ const en = {
   announcement: "Announcement",
   casesTitle: "Assigned cases",
   anyCase: "Any public case counts on the board.",
-  casesCount: (n: number) => (n === 1 ? "1 case" : `${n} cases`),
+  casesCount: (n: number) => plural("en", n, { one: "# case", other: "# cases" }),
   boardTitle: "Class board",
   boardGone: "This board link no longer works. Ask a class admin for the new one.",
   projector: "Projector",
@@ -184,7 +192,8 @@ const en = {
   tileMembersSub: (limit: number) => `of ${limit}, counting requests`,
   tileAdmins: "Admins",
   tileRequests: "Requests",
-  membersSummary: (members: number, requests: number) => `${members} members · ${requests} requests`,
+  membersSummary: (members: number, requests: number) =>
+    `${plural("en", members, { one: "# member", other: "# members" })} · ${plural("en", requests, { one: "# request", other: "# requests" })}`,
   // assigned cases
   casesHint: "Pick the cases that count on the class board. With none picked, any public case counts.",
   casesLegend: "Cases on the board",

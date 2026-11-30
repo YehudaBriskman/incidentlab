@@ -15,8 +15,16 @@ export type AuditInput = {
   readonly actor: string | null;
 };
 
-/** The audit log page: the entries and display names for the ids they mention. */
-export type AuditPage = { readonly entries: AuditEntry[]; readonly names: Record<string, string> };
+/** The audit log page: the entries, display names for the ids they mention, and the next older page's cursor. */
+export type AuditPage = { readonly entries: AuditEntry[]; readonly names: Record<string, string>; readonly nextCursor: string | null };
+
+/** Class member actions name the member in their detail ("<id>", "<id>,<id>", "<id>=admin", then "by …"). */
+const MEMBER_DETAIL_ACTIONS: ReadonlySet<string> = new Set(["class.member.approve", "class.member.remove", "class.member.role", "class.transfer"]);
+const memberIdsOf = (detail: string): string[] =>
+  (detail.split(" ")[0] ?? "")
+    .split(",")
+    .map((part) => part.split("=")[0] ?? "")
+    .filter((id) => ACCOUNT_ID_PATTERN.test(id));
 
 export class AuditService {
   private readonly repository: AuditRepository;
@@ -49,21 +57,23 @@ export class AuditService {
   }
 
   /**
-   * The newest entries and the names behind their ids: one read per distinct account id (actors and account
-   * targets) and per distinct class id (class actions), at most `limit` of each. Admin only, on demand.
+   * One page of entries, newest first (older than the `before` cursor when given, #241), and the names behind their
+   * ids: one read per distinct account id (actors, account targets and the members a class action names) and per
+   * distinct class id (class actions), at most a page's worth of each. Admin only, on demand.
    */
-  async page(limit: number): Promise<AuditPage> {
-    const entries = await this.latest(limit);
+  async page(limit: number, before: string | null = null): Promise<AuditPage> {
+    const { entries, nextCursor } = await this.repository.page(Math.max(1, Math.min(500, Math.floor(limit))), before);
     const repos = this.repos;
-    if (repos === null) return { entries, names: {} };
+    if (repos === null) return { entries, names: {}, nextCursor };
     const accountIds = new Set<string>();
     const classIds = new Set<string>();
     for (const e of entries) {
       if (e.actor !== null && ACCOUNT_ID_PATTERN.test(e.actor)) accountIds.add(e.actor);
+      if (e.detail !== null && MEMBER_DETAIL_ACTIONS.has(e.action)) for (const id of memberIdsOf(e.detail)) accountIds.add(id);
       if (e.target === null || !ACCOUNT_ID_PATTERN.test(e.target)) continue;
       // Class and account ids share a shape: the action says which one the target is.
       if (e.action.startsWith("class.")) classIds.add(e.target);
-      else if (e.action.startsWith("account.") || e.action === "progress.restart") accountIds.add(e.target);
+      else if (e.action.startsWith("account.") || e.action.startsWith("author.") || e.action === "progress.restart") accountIds.add(e.target);
     }
     const names: Record<string, string> = {};
     await Promise.all([
@@ -76,6 +86,6 @@ export class AuditService {
         if (found) names[id] = found.data.name;
       }),
     ]);
-    return { entries, names };
+    return { entries, names, nextCursor };
   }
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AUDIT_ADMIN_ACTOR, AccountClassLimitRequestSchema, AdminBoardVisibilityRequestSchema, AdminRejectRequestSchema, AdminRenameRequestSchema, AdminResetRequestSchema, AdminUsersQuerySchema, CaseIdSchema, EventSchema, ScheduleSchema, SetAccountRoleRequestSchema, SettingsSchema } from "../../shared/contract.ts";
+import { AUDIT_ADMIN_ACTOR, AUDIT_PAGE, AuditCursorSchema, AccountClassLimitRequestSchema, AdminBoardVisibilityRequestSchema, AdminRejectRequestSchema, AdminRenameRequestSchema, AdminResetRequestSchema, AdminUsersQuerySchema, CaseIdSchema, EventSchema, ScheduleSchema, SetAccountRoleRequestSchema, SettingsSchema } from "../../shared/contract.ts";
 import type { AuditEntry } from "../../shared/contract.ts";
 import { AppError } from "../domain/types.ts";
 import type { AccountAdminService } from "../services/AccountAdminService.ts";
@@ -285,7 +285,12 @@ export class AdminController {
 
   async auditLog(req: Request): Promise<Response> {
     await this.assertAdmin(req);
-    const limit = Number(new URL(req.url).searchParams.get("limit") ?? "100");
-    return json(200, await this.deps.audit.page(Number.isFinite(limit) ? limit : 100));
+    const params = new URL(req.url).searchParams;
+    // `limit` keeps its old leniency (out of range is clamped, junk is the default); `before` (#241) must be a cursor.
+    const limit = Number(params.get("limit") ?? AUDIT_PAGE.DEFAULT_LIMIT);
+    const before = params.get("before");
+    const parsed = before === null || before === "" ? null : AuditCursorSchema.safeParse(before);
+    if (parsed !== null && !parsed.success) throw new AppError(400, parsed.error.issues[0]?.message ?? "invalid audit cursor");
+    return json(200, await this.deps.audit.page(Number.isFinite(limit) ? limit : AUDIT_PAGE.DEFAULT_LIMIT, parsed?.data ?? null));
   }
 }

@@ -4,6 +4,7 @@ import type { OwnerStrings } from "../strings-owner";
 // reasons, the review screen's content preview and author access requests, and the author page's request button.
 // Usernames, case ids and class names are parameters; views wrap them in <bdi>.
 import { formatNumber as num } from "../i18n";
+import { plural } from "../../lib/plural";
 
 /** A signed difference with a true minus sign (U+2212): "+3", "−2", "0". */
 const signed = (n: number): string => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : num(0));
@@ -65,12 +66,12 @@ export const he: OwnerStrings = {
     `${num(users)} משתמשים, ${num(guests)} אורחים, ${num(authors)} כותבים, ${num(banned)} חסומים, ${num(hidden)} מוסתרים מהלוחות`,
 
   needsLabel: "מחכה לכם",
-  needsResets: (n: number) => (n === 1 ? "איפוס סיסמה אחד לאישור" : `${num(n)} איפוסי סיסמה לאישור`),
-  needsReviews: (n: number) => (n === 1 ? "בדיקת תיק אחת" : `${num(n)} בדיקות תיקים`),
-  needsAuthors: (n: number) => (n === 1 ? "בקשה אחת להרשאת כתיבה" : `${num(n)} בקשות להרשאת כתיבה`),
-  needsSignups: (n: number) => (n === 1 ? "הרשמה אחת לאישור" : `${num(n)} הרשמות לאישור`),
+  needsResets: (n: number) => plural("he", n, { one: "איפוס סיסמה אחד לאישור", two: "שני איפוסי סיסמה לאישור", other: "# איפוסי סיסמה לאישור" }),
+  needsReviews: (n: number) => plural("he", n, { one: "בדיקת תיק אחת", two: "שתי בדיקות תיקים", other: "# בדיקות תיקים" }),
+  needsAuthors: (n: number) => plural("he", n, { one: "בקשה אחת להרשאת כתיבה", two: "שתי בקשות להרשאת כתיבה", other: "# בקשות להרשאת כתיבה" }),
+  needsSignups: (n: number) => plural("he", n, { one: "הרשמה אחת לאישור", two: "שתי הרשמות לאישור", other: "# הרשמות לאישור" }),
   needsNone: "שום דבר לא מחכה לכם כרגע.",
-  usersBadge: (pending: number, resets: number) => [pending > 0 ? `${num(pending)} מחכים לאישור` : "", resets > 0 ? `${num(resets)} איפוסי סיסמה` : ""].filter((x) => x !== "").join(", "),
+  usersBadge: (pending: number, resets: number) => [pending > 0 ? `${num(pending)} מחכים לאישור` : "", resets > 0 ? plural("he", resets, { one: "איפוס סיסמה אחד", two: "שני איפוסי סיסמה", other: "# איפוסי סיסמה" }) : ""].filter((x) => x !== "").join(", "),
 
   renameItem: "שינוי שם…",
   renameTitle: (name: string) => `שינוי השם של ⁨${name}⁩`,

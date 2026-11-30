@@ -4,6 +4,7 @@ import type { ClassToolsStrings } from "../strings-class-tools";
 // the class admin extras (admins on the board, ownership transfer, the results export), the class context on home,
 // the catalog and the case page, and the one event clock in the top bar.
 
+import { plural } from "../../lib/plural";
 
 export const he: ClassToolsStrings = {
   inviteTitle: "הזמנת תלמידים",
@@ -23,7 +24,7 @@ export const he: ClassToolsStrings = {
   selectAllRequests: "סימון כל הבקשות",
   approving: "מאשרים…",
   approvedSome: (n: number, missed: number) =>
-    missed === 0 ? (n === 1 ? "תלמיד אחד אושר." : n === 2 ? "שני תלמידים אושרו." : `${n} תלמידים אושרו.`) : `${n} אושרו; ${missed} כבר עזבו או טופלו.`,
+    missed === 0 ? plural("he", n, { one: "תלמיד אחד אושר.", two: "שני תלמידים אושרו.", other: "# תלמידים אושרו." }) : `${n} אושרו; ${missed} כבר עזבו או טופלו.`,
   refresh: "רענון",
   refreshing: "מרעננים…",
   updatedAt: (time: string) => `עודכן ב־${time}`,

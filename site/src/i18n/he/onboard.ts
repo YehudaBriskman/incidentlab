@@ -64,7 +64,7 @@ export const he: OnboardStrings = {
   proofLabel: "IncidentLab במספרים",
   proofCases: (cases: number): string => (cases === 1 ? "תיק אחד" : `${formatNumber(cases)} תיקים`),
   proofLine: (players: number, stages: number): string =>
-    `${players === 1 ? "חוקר/ת אחד/ת" : `${formatNumber(players)} חוקרים`} בטבלת המובילים · ${stages === 1 ? "שלב אחד נפתר" : `${formatNumber(stages)} שלבים נפתרו`}`,
+    `${formatNumber(players)} בטבלת המובילים · ${stages === 1 ? "שלב אחד נפתר" : `${formatNumber(stages)} שלבים נפתרו`}`,
   startHereTitle: "מתחילים כאן",
   startHereTutorial: "תיק הדרכה קצר שמראה איך עובד תיק.",
   startHereNote: "תיק ראשון טוב. הראיות נפתחות בדפדפן, אז אין מה להתקין.",

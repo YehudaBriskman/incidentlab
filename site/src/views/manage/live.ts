@@ -253,6 +253,7 @@ export function createLivePanel(opts: LiveOptions): LivePanel {
       ),
     );
     const table = dataTable<FunnelRow>({
+      urlKey: "funnel",
       columns: [
         { id: "stage", header: T().admFunnelColStage, rowHeader: true, cell: (row) => [h("span", { class: "q-id" }, stageLabel(row.stage)), " ", row.title] },
         { id: "reached", header: T().admColReached, numeric: true, cell: (row) => fmtInt(row.reached) },

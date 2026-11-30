@@ -296,6 +296,7 @@ function draw(root: HTMLElement, account: AccountView, stats: UserStats, board: 
               { class: "stats-progress", "aria-labelledby": "per-case-h" },
               h("h2", { id: "per-case-h", class: "section-title" }, TS().progressTitle),
               dataTable({
+                urlKey: "cases",
                 columns: caseColumns(),
                 rows: stats.cases,
                 rowAttrs: (c) => ({ class: `status-${c.status}` }),
@@ -400,7 +401,7 @@ function classesSection(account: AccountView, username: string): HTMLElement {
         }
         setChildren(
           body,
-          dataTable({ columns: classColumns(), rows, labelledBy: "classes-h", className: "stats-classes-table", wrapClass: "stats-classes-wrap", regionLabel: TC().classesRegion, stackOnPhone: true }).element,
+          dataTable({ urlKey: "classes", columns: classColumns(), rows, labelledBy: "classes-h", className: "stats-classes-table", wrapClass: "stats-classes-wrap", regionLabel: TC().classesRegion, stackOnPhone: true }).element,
         );
       })
       .catch(() => {

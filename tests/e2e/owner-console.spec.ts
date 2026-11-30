@@ -120,10 +120,13 @@ test("owner console: search, ban and unban, class limit, classes and member limi
   await test.step("the audit log names the actors", async () => {
     await ui.nav(page).getByRole("link", { name: /^Audit log$/ }).click();
     const table = page.locator("table.audit-table");
-    // The player's own class create: their name and account id. The owner's ban: "Site owner".
-    const create = table.locator("tbody tr", { hasText: className }).filter({ hasText: target.id }).first();
-    await expect(create).toContainText(target.username);
-    await expect(table.locator("tbody tr", { hasText: "Site owner" }).first()).toBeVisible();
+    // The player's own class create reads as a sentence (#241); its account id opens under the row.
+    const create = table.locator("tbody tr", { hasText: `${target.username} created the class ${className}` }).first();
+    await expect(create).toBeVisible();
+    await create.locator(".audit-toggle").click();
+    await expect(table.locator("tr.acct-detail .audit-detail")).toContainText(target.id);
+    // The owner's ban: "Site owner banned …".
+    await expect(table.locator("tbody tr", { hasText: "Site owner banned" }).first()).toBeVisible();
   });
 
   await player.dispose();

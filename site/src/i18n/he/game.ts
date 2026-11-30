@@ -18,7 +18,7 @@ export const he: GameStrings = {
   announcement: "הודעה",
   unknownCommand: "הפקודה הזו לא שייכת לתיק.",
 
-  adminTitle: "נכנסתם בתור המדריך/ה",
+  adminTitle: "נכנסתם עם הרשאות הדרכה",
   adminBody: "חשבון הניהול לא יכול לשחק בתיקים. צאו והיכנסו עם חשבון שחקן כדי לחקור.",
   openAdmin: "לפאנל הניהול",
 
@@ -39,7 +39,7 @@ export const he: GameStrings = {
   commandRevealedAnnounce: (title: string): string => `הפקודה המלאה נחשפה: ${title}`,
   toolboxSignedOutTitle: "מוצג רק התחביר של הפקודות",
   toolboxSignedOutBody: "היכנסו והתחילו את התיק כדי לחשוף פקודות מדויקות (5 נק' לפקודה, בחינם אחרי שמסיימים את התיק).",
-  toolboxAdmin: "חיבור מדריך/ה: מוצג רק התחביר.",
+  toolboxAdmin: "חיבור עם הרשאות הדרכה: מוצג רק התחביר.",
   toolboxCompleted: "התיק הושלם: כל הפקודות פתוחות בחינם.",
   costTagSr: (cost: number): string => `, ${cost} נק׳ לחשיפה`,
   shellFallback: (shell: string): string => `אין גרסת ${shell}: מוצגת Bash.`,
@@ -114,7 +114,7 @@ export const he: GameStrings = {
   lbOverall: "כללי (כל התיקים)",
   lbShow: "הצגה",
   lbRank: "מקום",
-  lbPlayer: "שחקן/ית",
+  lbPlayer: "שם",
   lbScore: "ניקוד",
   lbStages: "שלבים",
   lbCases: "תיקים",
@@ -125,7 +125,7 @@ export const he: GameStrings = {
   lbUpdated: (time: string): string => `עודכן ${time}`,
   lbProjector: "מצב מקרן",
   lbExitProjector: "יציאה ממצב מקרן",
-  lbYou: "את/ה",
+  lbYou: "אתם",
   lbFailed: "לא הצלחנו לטעון את הטבלה. מנסים שוב…",
   lbTop: (n: number): string => `${n} המובילים`,
 

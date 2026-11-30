@@ -1,4 +1,7 @@
 import { defineStrings, formatNumber as num } from "./i18n";
+import { plural, type PluralForms } from "../lib/plural";
+
+const CLASSES_EN: PluralForms = { one: "# class", other: "# classes" };
 
 // Strings for private cases and the owner's review (#184): the visibility column, "Submit for review" and class
 // assignment on #/author, and the owner's queue on #/admin/reviews. Case ids and titles are always parameters;
@@ -12,7 +15,7 @@ const en = {
   review: (r: Review) => ({ none: "", submitted: "Waiting for review", approved: "Approved", rejected: "Changes requested" })[r],
   pendingVersion: (version: number) => `v${num(version)} waits for review`,
   ownerNote: "Owner's note:",
-  classCount: (n: number) => (n === 1 ? "1 class" : `${num(n)} classes`),
+  classCount: (n: number) => plural("en", n, CLASSES_EN),
   privateLead: "Your cases start private: you and the classes you assign can play them. They become public after the site owner's review.",
   reviewQueueLink: "Review queue",
 
@@ -28,14 +31,14 @@ const en = {
   classesHelp: "Active members of these classes can play the case while it is private.",
   classesAddLabel: "Also add it to each class's case list (its class page and board)",
   classesAddHelp: "Only for a published version. Without this, a class admin adds it under Manage › Cases.",
-  classesListed: (n: number) => (n === 0 ? "" : ` Added to the case list of ${n === 1 ? "1 class" : `${num(n)} classes`}.`),
+  classesListed: (n: number) => (n === 0 ? "" : ` Added to the case list of ${plural("en", n, CLASSES_EN)}.`),
   classesEmpty: "You aren't an admin of any active class yet. Create a class first.",
   classesLoading: "Loading your classes…",
   classesLegend: "Your classes",
   save: "Save",
   saving: "Saving…",
   cancel: "Cancel",
-  classesSaved: (id: string, n: number) => `${id}: ${n === 1 ? "1 class" : `${num(n)} classes`} assigned.`,
+  classesSaved: (id: string, n: number) => `${id}: ${plural("en", n, CLASSES_EN)} assigned.`,
 
   reviewsTitle: "Review queue",
   reviewsLead: "Authors' cases waiting for your review. Approving makes the version public; rejecting sends your note to the author.",
