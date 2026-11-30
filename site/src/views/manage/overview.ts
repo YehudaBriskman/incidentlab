@@ -130,6 +130,7 @@ export function createOverviewPanel(opts: OverviewOptions): OverviewPanel {
   let tableOpen = false;
   tableDetails.addEventListener("toggle", () => (tableOpen = tableDetails.open));
   const signupTable = dataTable<Day>({
+    urlKey: "signups",
     columns: [
       { id: "day", header: TOw().colDay, rowHeader: true, cell: (d) => dayLabel(d.date), sortValue: (d) => d.date, sortFirst: "desc" },
       { id: "users", header: TOw().colUsers, numeric: true, cell: (d) => fmtInt(d.users), sortValue: (d) => d.users, sortFirst: "desc" },

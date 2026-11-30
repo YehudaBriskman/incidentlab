@@ -20,8 +20,21 @@ import { acctExtras, caseStatsList, caseStatsTable, kindPill, rolePill, statusPi
 import { createMemberActions, type MemberActionsApi } from "./memberActions";
 import { createPendingPanel, type PendingApi } from "./pending";
 import { headWithHint, tile, tipped } from "./ui";
+import { parseSort, pickParam, readHashParam, replaceHashParams, sameSort, textParam } from "../../lib/hashState";
+
+/** The users list's filters in the hash query (#241); the sort is the table's own `users.sort`. */
+const P = { q: "users.q", kind: "users.kind", role: "users.role", status: "users.status", sort: "users.sort" } as const;
 
 const ACCT_COLS_STORAGE = "il.adminAcctCols";
+
+/** The Sort select's choices (the server's sorts) as table sorts. */
+const ACCT_SORT_STATES: Record<"rank" | "newest" | "seen" | "name", SortState> = {
+  rank: { id: "rank", dir: "asc" },
+  newest: { id: "created", dir: "desc" },
+  seen: { id: "seen", dir: "desc" },
+  name: { id: "name", dir: "asc" },
+};
+const SERVER_SORT_KEYS = ["rank", "newest", "seen", "name"] as const;
 
 type AcctSortKey = "rank" | "newest" | "seen" | "name";
 const isSortKey = (v: string): v is AcctSortKey => v === "rank" || v === "newest" || v === "seen" || v === "name";
@@ -74,11 +87,24 @@ export type MembersPanel = {
 export function createMembersPanel(opts: MembersOptions): MembersPanel {
   const { host } = opts;
   const rerender = (): void => (opts.rerender ?? render)();
-  const query: MembersQuery = { q: "", status: null, kind: null, role: null, sort: "rank", offset: 0, limit: ADMIN_USERS_PAGE.DEFAULT_LIMIT };
+  // A reload or a shared link (#241) opens on the same filters and sort as the URL says.
+  const urlSort = parseSort(readHashParam(P.sort));
+  const query: MembersQuery = {
+    q: textParam(readHashParam(P.q)) ?? "",
+    status: pickParam(readHashParam(P.status), ["pending", "approved", "rejected"] as const),
+    kind: pickParam(readHashParam(P.kind), ["user", "guest"] as const),
+    role: pickParam(readHashParam(P.role), ["player", "author"] as const),
+    sort: (urlSort === null ? undefined : SERVER_SORT_KEYS.find((k) => sameSort(ACCT_SORT_STATES[k], urlSort))) ?? "rank",
+    offset: 0,
+    limit: ADMIN_USERS_PAGE.DEFAULT_LIMIT,
+  };
+  const writeFilters = (): void =>
+    replaceHashParams({ [P.q]: query.q === "" ? null : query.q, [P.status]: query.status, [P.kind]: query.kind, [P.role]: query.role });
   let searchTimer: number | null = null;
   /** A new query from the first page (a search, filter or sort change). */
   const requery = (): void => {
     query.offset = 0;
+    writeFilters();
     opts.fetch({ ...query });
   };
   // The page's rows and the pending sign-ups as the slots the row actions and the pending list work on.
@@ -116,6 +142,7 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
     placeholder: T().admUserSearchPlaceholder,
     "aria-label": T().admUserSearchLabel,
     maxlength: 64,
+    value: query.q,
   });
   acctSearchInput.addEventListener("input", () => {
     if (searchTimer !== null) window.clearTimeout(searchTimer);
@@ -313,13 +340,9 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
   ];
 
   /** The Sort select's choices as table sorts (the select stays: cards have no headers to click). */
-  const ACCT_SORTS: Record<AcctSortKey, SortState> = {
-    rank: { id: "rank", dir: "asc" },
-    newest: { id: "created", dir: "desc" },
-    seen: { id: "seen", dir: "desc" },
-    name: { id: "name", dir: "asc" },
-  };
+  const ACCT_SORTS = ACCT_SORT_STATES;
   const acctTable = dataTable<UserStats>({
+    urlKey: "users",
     columns: acctColumns,
     rows: [],
     rowKey: (a) => a.accountId,
@@ -341,7 +364,8 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
     labelledBy: "admin-accounts-title",
     className: "admin-table acct-table",
     wrapClass: "admin-dt",
-    initialSort: ACCT_SORTS[query.sort],
+    // The default (rank) is what the URL leaves out; a sort in the URL wins over it (#241).
+    initialSort: ACCT_SORTS.rank,
     columnPicker: {
       label: T().admColumns,
       legend: T().admColumnsLegend,
@@ -361,6 +385,12 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
       }
     },
   });
+
+  // The controls show the state the URL opened with (#241).
+  acctFilterSelect.value = query.status ?? "all";
+  kindSelect.value = query.kind ?? "all";
+  roleSelect.value = query.role ?? "all";
+  syncSortSelect(acctSortSelect, ACCT_SORTS, acctTable.getSort());
 
   // Waiting for approval (manage/pending.ts): shares the busy set and the status action with the table.
   const pending = createPendingPanel({

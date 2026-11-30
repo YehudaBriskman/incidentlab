@@ -183,6 +183,7 @@ function draw(root: HTMLElement, isOwner: boolean): void {
   const versionText = (v: number | null): Child => (v === null ? h("span", { class: "muted" }, TAu().none) : `v${v}`);
 
   const table: DataTable<AuthorCase> = dataTable<AuthorCase>({
+    urlKey: "cases",
     columns: [
       { id: "case", header: TAu().colCase, rowHeader: true, sortValue: (c) => c.title, cell: (c) => [h("bdi", {}, c.title), " ", h("span", { class: "muted small mono", dir: "ltr" }, c.id)] },
       { id: "status", header: TAu().colStatus, sortValue: (c) => c.status, cell: (c) => h("span", { class: `status-pill is-case-${c.status}` }, TAu().statusLabel(c.status)) },

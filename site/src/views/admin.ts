@@ -109,6 +109,7 @@ import { createOverviewPanel } from "./manage/overview";
 import { TOw } from "../i18n/strings-owner";
 import type { MembersQuery } from "./manage/members";
 import { NARROW_QUERY, createManageHost } from "./manage/host";
+import { hashWith, pickParam, readHashParam, replaceHashParams, tableParams, textParam } from "../lib/hashState";
 
 const POLL_MS = 5000;
 /** The dashboard poll refetches /api/today at most this often (see load()). */
@@ -1015,6 +1016,7 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
   let trashNow = Date.now();
   // Stacks into labelled cards on phones (dt-stack): the Hebrew labels never wrap one letter per line.
   const trashTable = dataTable<TrashEntry>({
+    urlKey: "trash",
     columns: [
       { id: "item", header: T().admColItem, rowHeader: true, className: "trash-label", cell: (e) => h("span", { dir: "auto" }, e.label), sortValue: (e) => e.label },
       { id: "deleted", header: T().admColDeletedAt, className: "col-seen", cell: (e) => tipped(h("span", {}, formatDateTime(e.deletedAt)), formatDateTimeZone(e.deletedAt)), sortValue: (e) => ms(e.deletedAt), sortFirst: "desc" },
@@ -1152,7 +1154,8 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
     if (caseId === state.liveCaseId) return;
     state.liveCaseId = caseId;
     state.progress = null;
-    if (updateUrl && state.tab === "live") setUrl(adminHash("live", caseId), "replace");
+    // The grid's sort and filters (#241) stay in the URL across a case switch.
+    if (updateUrl && state.tab === "live") setUrl(hashWith(adminHash("live", caseId), tableParams()), "replace");
     if (state.ready) {
       live.render();
       void load("enter");
@@ -1218,17 +1221,21 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
   let auditNames: ReadonlyMap<string, string> = new Map();
   const AUDIT_KINDS = ["all", "account", "progress", "event", "schedule", "settings", "trash"] as const;
   const auditKindOf = (action: string): string => action.split(".")[0] ?? action;
-  let auditQuery = "";
-  let auditKind = "all";
+  // The log's search and filter live in the URL with its sort (#241).
+  let auditQuery = textParam(readHashParam("audit.q")) ?? "";
+  let auditKind: string = pickParam(readHashParam("audit.kind"), AUDIT_KINDS) ?? "all";
+  const writeAuditFilters = (): void => replaceHashParams({ "audit.q": textParam(auditQuery), "audit.kind": auditKind === "all" ? null : auditKind });
   const auditSearch = h("input", {
     type: "search",
     class: "admin-input audit-search",
     enterkeyhint: "search",
     placeholder: T().admAuditSearch,
     "aria-label": T().admAuditSearch,
+    value: auditQuery,
   });
   auditSearch.addEventListener("input", () => {
     auditQuery = auditSearch.value;
+    writeAuditFilters();
     auditSig = "";
     renderAudit();
   });
@@ -1237,8 +1244,10 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
     { class: "admin-input", "aria-label": T().admAuditKindLabel },
     AUDIT_KINDS.map((k) => h("option", { value: k }, T().admAuditKind(k))),
   );
+  auditKindSelect.value = auditKind;
   auditKindSelect.addEventListener("change", () => {
     auditKind = auditKindSelect.value;
+    writeAuditFilters();
     auditSig = "";
     renderAudit();
   });
@@ -1250,6 +1259,7 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
     return [name, detail].filter((x) => x !== "").join(" · ");
   };
   const auditTable = dataTable<AuditEntry>({
+    urlKey: "audit",
     columns: [
       {
         id: "time",
@@ -1615,8 +1625,8 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
     buildDashboard();
     renderNeeds();
     void loadNeeds();
-    // Canonical deep link for the current view (no new history entry).
-    if (isAdminHash(location.hash)) setUrl(adminHash(state.tab, state.liveCaseId), "replace");
+    // Canonical deep link for the current view (no new history entry), keeping the tables' sort and filters (#241).
+    if (isAdminHash(location.hash)) setUrl(hashWith(adminHash(state.tab, state.liveCaseId), tableParams()), "replace");
     stopTimers();
     renderData();
     renderActiveTab();

@@ -80,6 +80,7 @@ function draw(root: HTMLElement): void {
   ];
 
   const table: DataTable<ReviewItem> = dataTable<ReviewItem>({
+    urlKey: "reviews",
     columns: [
       {
         id: "case", header: TRv().colCase, rowHeader: true, sortValue: (r) => r.title,
@@ -250,6 +251,7 @@ function draw(root: HTMLElement): void {
 
   // ---- author access requests (#234): players asking to write cases ----
   const requestsTable: DataTable<AuthorAccessRequest> = dataTable<AuthorAccessRequest>({
+    urlKey: "requests",
     columns: [
       { id: "user", header: TOw().reqColUser, rowHeader: true, sortValue: (q) => q.username, cell: (q) => h("bdi", {}, q.username) },
       { id: "note", header: TOw().reqColNote, cell: (q) => (q.note === null ? h("span", { class: "muted" }, TOw().reqNoNote) : h("span", { class: "req-note", dir: "auto" }, q.note)) },

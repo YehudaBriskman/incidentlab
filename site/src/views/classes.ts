@@ -164,7 +164,7 @@ function renderClasses(root: HTMLElement): void {
           cell: (c) => (canManage(c) ? h("a", { class: "btn btn-sm btn-ghost", href: classHref(c.id, "/manage"), "aria-label": TC().manageClass(c.name) }, TC().manage) : null),
         },
       ];
-      setChildren(listBody, dataTable({ columns, rows: classes, labelledBy: "classes-list-title", className: "classes-table", stackOnPhone: true, initialSort: { id: "name", dir: "asc" } }).element);
+      setChildren(listBody, dataTable({ urlKey: "classes", columns, rows: classes, labelledBy: "classes-list-title", className: "classes-table", stackOnPhone: true, initialSort: { id: "name", dir: "asc" } }).element);
     }
 
     function openCreateDialog(): void {
