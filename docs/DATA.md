@@ -98,7 +98,7 @@ credit-based pricing**: it charges credits per production deploy and per GB, and
     assigned case played tonight).
   - **Event runs (#253)** add no polling and no call: the run rides on the play requests a player makes anyway
     (`run` in the body or `?run=`), and the case page decides whether to offer it from the class lookup it already
-    makes once per page load (`GET /api/classes` plus at most 5 details, cached 10 minutes). Each event-run play
+    makes once per page load (`GET /api/classes` with each class's glance, cached 10 minutes). Each event-run play
     request costs two more small reads (the class and the membership), not a call. A player who switches runs
     reloads the case once (one `GET .../progress`). Blobs operations are not one of the allowances above; they cost function runtime
     (milliseconds each), not calls.
@@ -107,6 +107,34 @@ credit-based pricing**: it charges credits per production deploy and per GB, and
   private cases, at most one `memberof:` listing otherwise. Only when it is true does the browser call
   `GET /api/me/cases` (`no-store`), once per page load or sign-in. Private content is `no-store` too: a call per
   case open, for the few players who can see one. Public content stays CDN-cached.
+- **Signed-in navigation (#245).** Session, My stats and my classes are `no-store`, so every ask is a call. They
+  are now kept in a per-tab `sessionStorage` copy (`site/src/lib/snapshot-cache.ts`): keyed by account and by a
+  session epoch that any sign-in or sign-out bumps (in `localStorage`, so every tab sees it), used as is for 60 s,
+  shown for up to 10 minutes while one call revalidates, and dropped by any play write, class write or board opt-in
+  from the tab. My stats reads each class board with the token from the classes glance instead of one
+  `GET /api/classes/:id` per class. Measured on the local stack (`tests/e2e/function-calls.spec.ts`), a player in
+  two classes, function calls only (CDN-cacheable calls left out):
+
+  | Route | First load, before → after | Arriving by navigation, before → after |
+  |---|---:|---:|
+  | `#/home`, `#/cases` | 3 → 3 (session, stats, classes) | 1 → 0 |
+  | `#/me` | 5 → 3 | 4 → 0 (was stats, classes and a detail per class) |
+  | `#/leaderboard` | 1 → 1 | 0 → 0 |
+  | `#/classes`, `#/settings` | 2 → 2 | 1 → 0 |
+  | `#/class/<id>` | 2 → 2 | 1 → 1 (its own detail) |
+  | `#/case/<id>` (one page since #299: question, Explorer and Commands tabs) | 3 → 3 (session, progress, classes) | 1 → 1 (its progress; classes from the shared copy, as before) |
+  | Back to the app within a minute (back, or a link back from a static page) | 3 → 0 | |
+  | Reload (asks for fresh data: an owner may have changed the role, a class admin approved) | 3 → 3 | |
+
+  The sequence load home → cases → me → leaderboard → classes → class → settings → home → me → home cost **17
+  calls before and 4 after**. After a solve, or after opening a case the stats copy shows as not started, the next
+  home or My stats view asks once for stats (the copy was dropped). Budget: a class-night player who goes back to home or My stats about eight times cost
+  about 12 such calls, now about 4 (one per solve that changed the stats), so a night of 60 saves about 500 calls,
+  and a month of the 30 nights above about 15,000 (12% of the allowance). Daily play saves about 13 calls per
+  session like the sequence above.
+  - **Own fresh score.** The boards stay CDN-cached and unpurged by solves; the tab adds the points its own
+    writes just earned to the player's row ("updating…") until a board answer generated after the solve arrives
+    (`site/src/lib/own-score.ts`). No call.
 - **Scale check (#185).** `tests/load/seed-scale.ts` fills an in-memory store with a public-site-sized data set:
   2,000 accounts (200 guests, 563 opted in to the global board), 20 cases with 9,369 progress records and a
   `score:` summary per account, and 100 classes of 10 to 60 members (3,490 memberships). `tests/load/scale-check.ts`

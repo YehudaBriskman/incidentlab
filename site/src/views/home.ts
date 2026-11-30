@@ -13,7 +13,7 @@ import { caseSummaries, caseSummary, catalogFailed, catalogReady, reloadCatalog,
 import type { CaseSummary } from "../content/catalog-schema";
 import { dataTable, type Column, type DataTable } from "../components/dataTable";
 import type { SortState } from "../components/table-core";
-import { fetchMyStats } from "../lib/api";
+import { cachedMyStats } from "../lib/api";
 import { playNow } from "../lib/playNow";
 import { START_HERE } from "../lib/startHere";
 import { h, setChildren, type Child } from "../lib/dom";
@@ -869,10 +869,18 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
       () => undefined,
     );
     type Loaded = { me: UserStats | null; failed: boolean; player: boolean };
+    // Stats a minute old or less come without a call; an older copy draws at once and this redraws (#245).
+    let newer: UserStats | null = null;
+    const freshStats = (me: UserStats): void => {
+      newer = me;
+      if (!onHome() || state.loading) return; // the first draw below takes it
+      state = { ...state, stats: new Map(me.cases.map((c) => [c.caseId, c])), statsFailed: false, me };
+      draw();
+    };
     const stats = account.then(
       (acc): Promise<Loaded> | Loaded =>
         acc?.status === "approved" && acc.role !== "admin"
-          ? fetchMyStats().then(
+          ? cachedMyStats(acc.id, freshStats).then(
               (s): Loaded => ({ me: s, failed: false, player: true }),
               (): Loaded => ({ me: null, failed: true, player: true }),
             )
@@ -888,10 +896,10 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
         loading: false,
         today: t.value,
         todayFailed: t.failed,
-        stats: new Map((s.me?.cases ?? []).map((c) => [c.caseId, c])),
-        statsFailed: s.failed,
+        stats: new Map(((newer ?? s.me)?.cases ?? []).map((c) => [c.caseId, c])),
+        statsFailed: newer === null && s.failed,
         isPlayer: s.player,
-        me: s.me,
+        me: newer ?? s.me,
         classes: state.classes,
       };
       draw();
