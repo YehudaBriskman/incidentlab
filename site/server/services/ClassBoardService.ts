@@ -137,7 +137,7 @@ export class ClassBoardService {
    * Active members with a full, approved account, and their score summaries (none yet = nothing solved), with the
    * current event occurrence's event-run records in place of their own runs of those cases (#253).
    */
-  private async boardMembers(record: ClassRecord): Promise<BoardMember[]> {
+  private async boardMembers(record: ClassRecord, options: { includeHidden?: boolean } = {}): Promise<BoardMember[]> {
     const eventKey = eventKeyOf(record.event);
     const [listed, eventRecords] = await Promise.all([
       this.repos.classes.listMembers(record.id, record.memberLimit),
@@ -149,6 +149,9 @@ export class ClassBoardService {
     const members = await mapWithConcurrency(active, async ({ accountId, member }): Promise<BoardMember | null> => {
       const [account, score] = await Promise.all([this.repos.accounts.get(accountId), this.repos.scores.get(accountId)]);
       if (!account || account.data.kind !== "user" || account.data.status !== "approved") return null;
+      // Hidden by the owner (#236): off the class board and its projector, though still a member who plays (and
+      // still in the class admins' results export).
+      if (account.data.hiddenFromBoards && !options.includeHidden) return null;
       return { accountId, username: account.data.username, role: member.role, cases: withEventRuns(score?.data.cases ?? {}, runsOf.get(accountId) ?? []) };
     });
     return members.filter((m): m is BoardMember => m !== null);
@@ -162,7 +165,7 @@ export class ClassBoardService {
   async resultsCsv(record: ClassRecord): Promise<string> {
     const window = classWindow(record, { now: this.now(), publicCaseIds: this.publicCaseIds() });
     const caseIds = record.caseIds.length > 0 ? [...record.caseIds] : [...window.publicCaseIds].sort();
-    const everyone = await this.boardMembers(record);
+    const everyone = await this.boardMembers(record, { includeHidden: true });
     const ranked = everyone.filter((m) => record.boardIncludesAdmins || m.role !== "admin");
     const firstSolvers = classFirstSolvers(ranked, window);
     const ranks = new Map(classBoardRows(ranked, window, { caseId: null }).map((row) => [row.accountId, row.rank]));

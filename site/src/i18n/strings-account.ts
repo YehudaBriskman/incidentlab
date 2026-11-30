@@ -39,6 +39,8 @@ export const TA = defineStrings({
     pendingTitle: "Waiting for approval",
     pendingCheckNow: "Check now",
     rejectedTitle: "Account not approved",
+    /** #236: the owner's ban reason follows this line */
+    rejectedReason: "The site owner gave this reason:",
 
     // recovery code (#174)
     forgotLink: "Forgot password?",
@@ -153,6 +155,7 @@ export const TA = defineStrings({
     pendingTitle: "ממתינים לאישור",
     pendingCheckNow: "לבדוק עכשיו",
     rejectedTitle: "החשבון לא אושר",
+    rejectedReason: "בעל האתר נתן את הסיבה הזו:",
 
     forgotLink: "שכחתם סיסמה?",
     recoverTitle: "איפוס סיסמה",
