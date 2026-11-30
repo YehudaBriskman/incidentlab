@@ -200,6 +200,11 @@ export type ExplorerOptions = {
 export type ExplorerHandle = {
   /** Opens an evidence file by path (a deep link followed while the Explorer is already on screen). */
   readonly openFile: (path: string) => void;
+  /**
+   * Opens a file with the line filters and JSON conditions of an Explorer query (`f=`, `q=`, `jf=`), replacing the
+   * ones on screen: a stage tip's "Open in Evidence" (#300) while the Explorer is already mounted.
+   */
+  readonly applyQuery: (query: string) => void;
   /** Stops the worker, observers and listeners: the workspace calls it when the case page goes away. */
   readonly dispose: () => void;
 };
@@ -2580,6 +2585,19 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
     openFile: (path) => {
       const f = EVIDENCE_FILES.find((x) => x.path === path);
       if (f !== undefined && f !== file) selectFile(f);
+    },
+    applyQuery: (query) => {
+      const next = decodeState(query);
+      const f = EVIDENCE_FILES.find((x) => x.path === next.file);
+      if (f === undefined) return;
+      steps = next.steps.length > 0 ? next.steps : [{ kind: "contains", text: "", ci: true }];
+      conds = next.json.map((j) => ({ ...j }));
+      lastEdited = null;
+      renderPipeline();
+      renderConds();
+      if (f !== file) return selectFile(f); // it filters once the file is in the worker
+      syncHash();
+      scheduleFilter();
     },
     dispose: teardown,
   };

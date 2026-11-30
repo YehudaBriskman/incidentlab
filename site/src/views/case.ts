@@ -39,7 +39,7 @@ import { T as TT } from "../i18n/strings-tools";
 import type { ViewResult } from "../shell/types";
 import { contentScrollTop, scrollContentTo } from "../shell/scroll";
 import { createCaseNav } from "./caseNav";
-import { readLastTab, tabAvailability, tabFromQuery, type CaseTab } from "../lib/case-tabs";
+import { caseTabHash, readLastTab, tabAvailability, tabFromQuery, type CaseTab } from "../lib/case-tabs";
 import type { ExplorerHandle } from "./explorer";
 import {
   STEP_KEYS,
@@ -71,6 +71,7 @@ import { renderSetup } from "./caseSetup";
 import { drawHints } from "./caseHints";
 import { drawDock } from "./caseDock";
 import { createDebrief } from "./caseDebrief";
+import { stageSide } from "./caseSide";
 
 /** The stage last shown, so a language switch (which re-renders the route) keeps the player where they were. */
 let lastView: { caseId: string; stage: StageKey } | null = null;
@@ -735,15 +736,17 @@ function startCase(root: HTMLElement, c: Case): void {
     meterRef.current = meter;
     every(1000, () => meter.tick());
 
-    const tip = stage?.explorerTip
-      ? h(
-          "div",
-          { class: "tip" },
-          h("h3", {}, T().inExplorer),
-          prose("prose", stage.explorerTip),
-          h("button", { type: "button", class: "btn btn-sm", onclick: () => ws.show("evidence", { focusTab: true }) }, TW().setupOpenEvidence),
-        )
-      : null;
+    // The tip, this stage's commands and the bought hints: a side column above 1200px, the tip alone below (#300).
+    const side = stageSide({
+      c,
+      id,
+      q,
+      progress: p,
+      openEvidence: openTip,
+      openCommand,
+      openCommands: () => ws.show("commands", { focusTab: true }),
+      openHints: () => ws.show("hints", { focusTab: true }),
+    });
 
     // "Need help?" points to the Hints tab, which owns buying a hint and revealing the answer (F5).
     const helpLabelId = `need-help-${id}`;
@@ -756,7 +759,31 @@ function startCase(root: HTMLElement, c: Case): void {
     );
 
     pendingBar = af.bar?.el ?? null;
-    return h("div", { class: "stage is-active" }, h("div", { class: "q-col" }, kicker, goal, prose("prose prompt", q.prompt), lookFor, af.form, meter.el, needHelp), tip);
+    return h("div", { class: `stage is-active${side !== null ? " has-side" : ""}` }, h("div", { class: "q-col" }, kicker, goal, prose("prose prompt", q.prompt), lookFor, af.form, meter.el, needHelp), side);
+  };
+
+  /** "Open in Evidence" on a stage tip (#300): the Evidence tab on the tip's file, with its filters on. */
+  const openTip = (query: string | null): void => {
+    if (query !== null) {
+      // A mounted Explorer swaps its file and filters; a new one reads them from the address as it starts.
+      if (explorer !== null) explorer.applyQuery(query);
+      else history.replaceState(history.state, "", caseTabHash(c.id, "evidence", new URLSearchParams(query)));
+    }
+    ws.show("evidence", { focusTab: true });
+  };
+
+  /** A command row in the side column: its row on the Commands tab, open, with focus on its summary. */
+  const openCommand = (toolId: string): void => {
+    ws.show("commands");
+    const row = ws.pane("commands").querySelector<HTMLDetailsElement>(`details[data-tool="${CSS.escape(toolId)}"]`);
+    if (row === null || row.hidden) {
+      ws.show("commands", { focusTab: true });
+      return;
+    }
+    row.open = true;
+    const sum = row.querySelector<HTMLElement>("summary");
+    sum?.focus({ preventScroll: true });
+    sum?.scrollIntoView({ block: "nearest", behavior: "auto" });
   };
 
   /** A correct answer: on the Question tab the stage shows its result; elsewhere the page moves on in place. */
@@ -858,7 +885,9 @@ function startCase(root: HTMLElement, c: Case): void {
       const tab = tabFromQuery(query);
       const file = query.get("f");
       if (file !== null) {
-        if (explorer !== null) explorer.openFile(file);
+        // a link with filters (a stage tip's preset) replaces the Explorer's; a bare file link keeps them
+        if (explorer !== null && (query.has("q") || query.has("jf"))) explorer.applyQuery(query.toString());
+        else if (explorer !== null) explorer.openFile(file);
         else mountExplorer(); // it reads the file from the URL as it starts
       }
       const target = tab ?? (file !== null ? "evidence" : ws.tab());
