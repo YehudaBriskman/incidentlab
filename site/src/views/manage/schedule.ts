@@ -80,6 +80,48 @@ function timeZoneList(): string[] {
   }
 }
 
+const browserZone = (): string | null => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+};
+
+/** "Asia/Jerusalem (GMT+2)": the IANA name with its offset now, once per zone (400+ zones, cached). */
+const zoneLabels = new Map<string, string>();
+function zoneLabel(zone: string): string {
+  let label = zoneLabels.get(zone);
+  if (label === undefined) {
+    let offset = "";
+    try {
+      offset = new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "shortOffset" }).formatToParts(new Date()).find((p) => p.type === "timeZoneName")?.value ?? "";
+    } catch {
+      offset = "";
+    }
+    label = offset === "" ? zone.replaceAll("_", " ") : `${zone.replaceAll("_", " ")} (${offset})`;
+    zoneLabels.set(zone, label);
+  }
+  return label;
+}
+
+/**
+ * The time zone as a select (#251), not a free-text IANA field: the saved zone first, then the browser's own zone,
+ * then every zone the browser knows. A zone typed before (even one this browser lacks) stays selectable.
+ */
+function timeZoneSelect(current: string): HTMLSelectElement {
+  const browser = browserZone();
+  const top = [current, ...(browser !== null && browser !== current ? [browser] : [])];
+  const rest = timeZoneList().filter((z) => !top.includes(z));
+  const option = (z: string, note?: string): HTMLOptionElement => h("option", { value: z, selected: z === current }, note === undefined ? zoneLabel(z) : `${zoneLabel(z)} · ${note}`);
+  return h(
+    "select",
+    { class: "admin-input sched-tz", id: "sched-tz", dir: "ltr" },
+    h("optgroup", { label: T().admTzSuggested }, option(current, T().admTzCurrent), browser !== null && browser !== current ? option(browser, T().admTzBrowser) : null),
+    h("optgroup", { label: T().admTzAll }, rest.map((z) => option(z))),
+  );
+}
+
 export function createSchedulePanel(opts: ScheduleOptions): SchedulePanel {
   const { host } = opts;
   let carried = opts.carried ?? null;
@@ -226,34 +268,15 @@ export function createSchedulePanel(opts: ScheduleOptions): SchedulePanel {
       });
     });
 
-    const tzListId = "sched-tz-list";
-    const tzInput = h("input", {
-      type: "text",
-      class: "admin-input",
-      id: "sched-tz",
-      list: tzListId,
-      value: draft.timezone,
-      placeholder: DEFAULT_TIMEZONE,
-      autocomplete: "off",
-      spellcheck: "false",
-      dir: "ltr",
-    });
-    // Validate while typing (in place: re-rendering would move the caret); the draft updates on change.
+    const tzInput = timeZoneSelect(draft.timezone);
     const tzField = formField({ input: tzInput, label: T().admTimezone, help: T().admTimezoneHelp });
     tzField.setError(tzValid ? null : T().admTimezoneInvalid);
-    tzInput.addEventListener("input", () => {
-      const v = tzInput.value.trim();
-      const ok = v === "" || isValidTimeZone(v);
-      tzField.setError(ok ? null : T().admTimezoneInvalid);
-      syncSave(ok);
-    });
     tzInput.addEventListener("change", () => {
-      const v = tzInput.value.trim();
+      const v = tzInput.value;
       updateDraft((d) => {
         d.timezone = v === "" ? DEFAULT_TIMEZONE : v;
       });
     });
-    const tzList = h("datalist", { id: tzListId }, timeZoneList().map((z) => h("option", { value: z })));
 
     const saveBtn = h(
       "button",
@@ -293,7 +316,6 @@ export function createSchedulePanel(opts: ScheduleOptions): SchedulePanel {
           { class: "sched-form" },
           formField({ input: defaultSelect, label: T().admDefaultCase, help: T().admDefaultCaseHelp }).nodes,
           tzField.nodes,
-          tzList,
         ),
       ),
       scheduleCalendar({

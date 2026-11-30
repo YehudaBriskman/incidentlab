@@ -64,6 +64,7 @@ import { createLivePanel } from "./manage/live";
 import { createSchedulePanel } from "./manage/schedule";
 import { headWithHint } from "./manage/ui";
 import { classChips } from "./classes";
+import { hashWith, tableParams } from "../lib/hashState";
 
 /** The live progress poll: at most every 15 s (budget: one function call per tick per open dashboard). */
 const LIVE_POLL_MS = 15_000;
@@ -1035,7 +1036,8 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     // #284: during a live class event, Manage opens on Live (a tab named in the URL still wins).
     if (readTab() === null && eventLive(state.cls)) state.tab = "live";
     buildDashboard();
-    history.replaceState(history.state, "", manageHash(id, state.tab));
+    // The canonical link keeps the tables' sort and filters (#241).
+    history.replaceState(history.state, "", hashWith(manageHash(id, state.tab), tableParams()));
     renderTab();
     void loadTab();
     tickId = window.setInterval(() => {

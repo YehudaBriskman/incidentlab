@@ -61,6 +61,7 @@ export function createStatsPanel(opts: StatsOptions): StatsPanel {
   }
 
   const statsBoardTable = dataTable<UserStats>({
+    urlKey: "top",
     columns: [
       { id: "rank", header: T().admColRank, numeric: true, cell: (a) => (a.rank === null ? "—" : fmtInt(a.rank)) },
       { id: "user", header: T().admColUser, rowHeader: true, className: "col-name", cell: (a) => h("span", { class: "player-name", dir: "auto" }, a.username) },
