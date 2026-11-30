@@ -28,7 +28,7 @@ test("parseVisits drops invalid entries and survives junk", () => {
 
 test("visitHref builds each route, encoding the Explorer file", () => {
   assert.equal(visitHref(v("case", "ghost", 1)), "#/case/ghost");
-  assert.equal(visitHref(v("toolbox", "ghost", 1)), "#/case/ghost/toolbox");
-  assert.equal(visitHref(v("explorer", "ghost", 1, "dns/dig 1.txt")), "#/case/ghost/explorer?f=dns%2Fdig+1.txt");
-  assert.equal(visitHref(v("explorer", "ghost", 1)), "#/case/ghost/explorer");
+  assert.equal(visitHref(v("toolbox", "ghost", 1)), "#/case/ghost?tab=commands");
+  assert.equal(visitHref(v("explorer", "ghost", 1, "dns/dig 1.txt")), "#/case/ghost?tab=evidence&f=dns%2Fdig+1.txt");
+  assert.equal(visitHref(v("explorer", "ghost", 1)), "#/case/ghost?tab=evidence");
 });

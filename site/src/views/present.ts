@@ -83,7 +83,7 @@ export function renderInstructorPreview(root: HTMLElement, c: Case): void {
           { class: "present-actions" },
           h("a", { class: "btn btn-primary", href: presentHref(c) }, TR().present),
           liveBoardLink(c, "btn"),
-          h("a", { class: "btn btn-ghost", href: `${caseHref(c)}/explorer` }, TR().openExplorer),
+          h("a", { class: "btn btn-ghost", href: `${caseHref(c)}?tab=evidence` }, TR().openExplorer),
         ),
       ),
       h("p", { class: "muted small" }, TR().previewNote),
@@ -216,5 +216,5 @@ export function presentView(c: Case): ViewResult {
       draw();
     });
   };
-  return { main, nav: nav.section, start, layout: "fit" };
+  return { main, nav, start, layout: "fit" };
 }

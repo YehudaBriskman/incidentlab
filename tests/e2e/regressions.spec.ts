@@ -71,7 +71,7 @@ test("recently deleted: a deleted account is restored from the admin Accounts ta
 
 test("explorer: a regex that hits the hard timeout is marked not applied, never counted as applied", async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto("/#/case/3am-outage/explorer");
+  await page.goto("/#/case/3am-outage?tab=evidence");
   await ui.explorerFile(page, "nginx/access.log").click();
   // The ~40 MB log must finish loading before the filter controls enable.
   await expect(ui.stepType(page, 1)).toBeEnabled({ timeout: 60_000 });

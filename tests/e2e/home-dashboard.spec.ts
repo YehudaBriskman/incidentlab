@@ -133,7 +133,7 @@ test("Enter on a row's case link opens the case, and the visit shows under Recen
   await englishHome(page);
   await ui.row(page, CASE_ID).getByRole("link").focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`#/case/${CASE_ID}$`));
+  await expect(page).toHaveURL(new RegExp(`#/case/${CASE_ID}(\\?tab=\\w+)?$`));
   await expect(page.locator(".view h1, h1").first()).toBeVisible();
   // Opening today's case starts it: the Today card resumes it, so Continue (which would only repeat it) is gone.
   await page.goto("/#/home");
@@ -141,16 +141,16 @@ test("Enter on a row's case link opens the case, and the visit shows under Recen
   await expect(ui.continueCard(page)).toHaveCount(0);
 
   // The toolbox is a place of its own: it shows under "Recently visited".
-  await page.goto(`/#/case/${CASE_ID}/toolbox`);
+  await page.goto(`/#/case/${CASE_ID}?tab=commands`);
   await expect(page.locator(".tb-section").first()).toBeVisible();
   await page.goto("/#/home");
-  await expect(ui.continueCard(page).getByRole("list", { name: "Recently visited" }).getByRole("link", { name: /Toolbox/ })).toHaveAttribute("href", `#/case/${CASE_ID}/toolbox`);
+  await expect(ui.continueCard(page).getByRole("list", { name: "Recently visited" }).getByRole("link", { name: /Toolbox/ })).toHaveAttribute("href", `#/case/${CASE_ID}?tab=commands`);
 
   // A plain click anywhere on another row opens that case too
   const other = page.locator(`table.home-cases-table tbody tr[data-case]:not([data-case="${CASE_ID}"])`).first();
   const id = await other.getAttribute("data-case");
   await other.locator("td").first().click();
-  await expect(page).toHaveURL(new RegExp(`#/case/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`#/case/${id}(\\?tab=\\w+)?$`));
 });
 
 test("1440x900: the page doesn't scroll; the table scrolls inside its panel", async ({ page, request }) => {

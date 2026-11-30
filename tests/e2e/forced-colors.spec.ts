@@ -14,7 +14,7 @@ test("the primary button stands out from secondary buttons in forced colours", a
 });
 
 test("the Explorer cursor line is a system highlight in forced colours", async ({ page }) => {
-  await page.goto("/#/case/ghost-in-the-network/explorer");
+  await page.goto("/#/case/ghost-in-the-network?tab=evidence");
   await page.getByText("README_FIRST.txt").first().click();
   await page.locator(".ex-row").nth(2).click();
   const cursor = page.locator(".ex-row.is-cursor").first();

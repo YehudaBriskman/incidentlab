@@ -21,10 +21,10 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 test("a hint bought in another tab shows up in this one", async ({ page, context }) => {
-  await page.goto(`/#/case/${CASE_ID}`);
-  await expect(page.locator(".hint-trigger")).toContainText(/hint 1/i);
+  await page.goto(`/#/case/${CASE_ID}?tab=question`);
+  await expect(page.getByRole("tab", { name: /^Hints/ })).toContainText("0/3");
   const other = await context.newPage();
-  await other.goto(`/#/case/${CASE_ID}`);
+  await other.goto(`/#/case/${CASE_ID}?tab=hints`);
   await other.locator(".hint-trigger").click();
   await other.getByRole("alertdialog").getByRole("button", { name: /^yes, spend/i }).click();
   await expect(other.locator('.hint[data-hint="0"]')).toBeVisible();
@@ -38,7 +38,7 @@ test("a hint bought in another tab shows up in this one", async ({ page, context
 });
 
 test("a stale tab's hint purchase charges nothing and shows the latest progress", async ({ page }) => {
-  await page.goto(`/#/case/${CASE_ID}`);
+  await page.goto(`/#/case/${CASE_ID}?tab=hints`);
   await expect(page.locator(".hint-trigger")).toContainText(/hint 1/i);
   // Bought behind the page's back (no tab hears of it): the page still offers hint 1.
   expect((await page.request.post(`/api/cases/${CASE_ID}/hint`, { data: { questionId: "q1" } })).status()).toBe(200);

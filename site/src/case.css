@@ -1,23 +1,35 @@
 /* =====================================================================
-   The case workspace (#213): a question column beside a tabbed workbench above 1024px, one segmented tab row
-   at 1024px and below. Role tokens only; logical properties, so
-   Hebrew mirrors without patches. DESIGN.md "Case workspace". Pulled into player.css with @import, so the case
-   route chunk has no stylesheet of its own (its own CSS made Vite preload the chunk before importing it).
+   The case workspace (#281, after #213, #216): one sticky head on every tab (the status line, the stepper and
+   the tab row, the answer dock) over five panes. Role tokens only; logical properties, so Hebrew mirrors without
+   patches. DESIGN.md "Case workspace". Pulled into player.css with @import, so the case route chunk has no
+   stylesheet of its own (its own CSS made Vite preload the chunk before importing it).
    ===================================================================== */
 :root {
-  /* component values: the sticky case status line (#216) and the gap under it */
+  /* component values: the status line's row, the nav row under it, and the second row a live class event takes
+     on phones (#275) */
   --case-status-h: 44px;
-  /* the second row a live class event takes on phones (#275) */
   --case-status-row2: 28px;
-  --case-sticky-top: calc(var(--case-status-h) + var(--space-3));
+  --case-nav-h: 48px;
+  --case-sticky-top: calc(var(--case-status-h) + var(--case-nav-h) + var(--space-3));
 }
 
-/* ---- the case status line (#216): one sticky line at the top of the content scroller ---- */
-.case-head.case-status {
+/* ---- the workspace and its sticky head ---- */
+.case-ws { display: flex; flex-direction: column; min-inline-size: 0; }
+.ws-head {
   position: sticky; inset-block-start: calc(-1 * var(--space-4)); z-index: 3;
-  margin: calc(-1 * var(--space-4)) 0 var(--gap-stack); padding: var(--space-4) 0 0; border: 0;
+  margin: calc(-1 * var(--space-4)) 0 var(--gap-stack); padding-block-start: var(--space-4);
   background: var(--canvas);
 }
+.ws-notice:empty, .ws-notice[hidden] { display: none; }
+.ws-panes { display: flex; flex-direction: column; min-inline-size: 0; }
+.ws-pane { min-inline-size: 0; }
+.ws-pane[hidden] { display: none; }
+.ws-pane:focus-visible { outline-offset: var(--focus-offset); }
+/* reading tabs keep the reading column (DESIGN.md Layout: --read for the case stage and the debrief) */
+.ws-pane-question, .ws-pane-hints, .ws-pane-debrief { max-inline-size: var(--read); }
+
+/* ---- the status line (#216): title, stage, score and par, clock, class event, "Costs so far" ---- */
+.case-head.case-status { position: static; margin: 0; padding: 0; border: 0; background: none; }
 .cs-line {
   display: flex; align-items: center; gap: var(--space-3); min-block-size: var(--case-status-h); min-inline-size: 0;
   font-size: var(--type-small-size); color: var(--text-2); white-space: nowrap;
@@ -34,25 +46,26 @@
 .cs-n-short { display: none; }
 .cs-score, .cs-time { font-variant-numeric: tabular-nums; }
 .cs-event { flex: 0 1 auto; overflow: hidden; }
+.cs-event[hidden] { display: none; }
 .cs-class { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-1); }
 .cs-event .home-class-event { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; overflow: hidden; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .cs-event .home-class-event-name { overflow: hidden; text-overflow: ellipsis; }
 .cs-event .home-class-event.is-live .dot { flex: none; background: var(--info-fg); }
 .cs-event .home-class-frozen { font-size: var(--type-label-size); }
+/* the class event chip (F6): the run choice opens from it */
+.cs-event-chip { gap: var(--space-2); min-inline-size: 0; max-inline-size: 100%; overflow: hidden; font-weight: 500; }
 .cs-costs { flex: none; margin-inline-start: auto; }
 .cs-costs-short { display: none; }
 @media (max-width: 380px) {
   .cs-costs-long { display: none; }
   .cs-costs-short { display: inline; }
 }
-/* event runs (#253): "[Event run] <class> Switch" in the line, and the choice card under it */
-.cs-run { flex: none; gap: var(--space-2); }
 .cs-run-chip { flex: none; font-size: var(--type-label-size); }
-.cs-run-class { overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--text-1); }
-.cs-run-switch { flex: none; }
-.cs-event .cs-run-switch { margin-inline-start: var(--space-2); }
+.run-panel p { margin: 0; color: var(--text-1); }
+.run-panel .btn { block-size: auto; min-block-size: var(--control-sm); padding-block: var(--space-2); white-space: normal; text-align: start; }
+/* the run choice card: a first visit only, outside the sticky head */
 .run-choice {
-  display: grid; gap: var(--gap-related); margin-block-end: var(--gap-stack); padding: var(--pad-card);
+  display: grid; gap: var(--gap-related); margin-block-end: var(--gap-stack); padding: var(--pad-card); max-inline-size: var(--read);
   background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--surface-lift);
 }
 .run-choice > * { margin: 0; max-inline-size: var(--measure); }
@@ -66,7 +79,7 @@
 /* the case's progress as a hairline under the line */
 .cs-progress { display: block; block-size: 2px; border-radius: var(--radius-pill); background: var(--fill-track); overflow: hidden; }
 .cs-progress .progress-fill { display: block; block-size: 100%; }
-/* "Costs so far" */
+/* "Costs so far" (and the run choice): popovers from the status line */
 /* no display here: a closed popover must keep the UA's display: none */
 .costs-panel { inline-size: min(22rem, calc(100vw - 2 * var(--gutter))); padding: var(--space-4); font-size: var(--type-small-size); }
 .costs-panel > * + * { margin-block-start: var(--gap-related); }
@@ -76,49 +89,85 @@
 .costs-list { margin: 0; padding-inline-start: 1.1em; display: grid; gap: var(--space-1); color: var(--text-1); }
 .costs-total { font-weight: 600; }
 .costs-none, .costs-stage { margin: 0; color: var(--text-2); }
-/* the phone stage row sits under the status line, not in it */
-.stepper.is-phone-row { display: none; margin-block-end: var(--gap-stack); }
-.player-tag { margin-block-start: var(--gap-section); }
-/* sticky chrome never hides focus (WCAG 2.4.11): focus scrolling clears the status line (and the tab row) */
-main.app-content:has(.case-status) { scroll-padding-block-start: calc(var(--case-status-h) + var(--space-4)); }
-@media (max-width: 1024px) {
-  main.app-content:has(.case-status .cs-line) { scroll-padding-block-start: calc(var(--case-status-h) + 64px + var(--space-3)); }
-  .cs-n-long { display: none; }
-  .cs-n-short { display: inline; color: var(--text-1); }
+
+/* ---- the nav row: the stepper (stage nav), then the tabs ---- */
+.ws-nav {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); min-inline-size: 0; min-block-size: var(--case-nav-h);
+  border-block-end: 1px solid var(--edge-subtle);
 }
-@media (max-width: 640px) {
-  .stepper.is-phone-row { display: grid; }
-  /* the top bar's crumb names the case on phones: the h1 stays for screen readers */
-  .cs-title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .cs-line { gap: var(--space-2); }
-  .cs-stage::before { content: none; }
-  .cs-name { display: none; }
-  .cs-class, .cs-event .home-class-event-name, .cs-run-class { display: none; }
-  /* on an event run the run and its switch take the clock's place on phones (#253) */
-  .cs-line:has(.cs-run) .cs-time { display: none; }
-  .cs-run::before { content: none; }
-  .cs-item::before { margin-inline-end: var(--space-1); }
-  /* A live class event gets its own row on phones (#275): squeezed into one line it shrank to a dot and cut the
-     stage count. The line wraps, the event takes the full second row with its name, and the sticky offsets grow. */
-  .cs-line { flex-wrap: wrap; row-gap: 0; }
-  .cs-stage { flex: none; }
-  .cs-event { order: 10; flex: 1 0 100%; min-block-size: var(--case-status-row2); }
-  .cs-event::before { content: none; }
-  .cs-event .home-class-event-name { display: inline; }
-  main.app-content:has(.cs-event:not([hidden])) {
-    --case-status-h: calc(44px + var(--case-status-row2));
-    --case-sticky-top: calc(var(--case-status-h) + var(--space-3));
-  }
+.ws-stepper { flex: none; min-inline-size: 0; }
+.ws-steps { display: flex; gap: 0; }
+.ws-steps .step {
+  inline-size: 34px; min-block-size: var(--control-md); padding: 0; flex-direction: row; justify-content: center; align-items: center;
+  border-radius: var(--radius-pill);
 }
+.ws-steps .step-icon { inline-size: 24px; block-size: 24px; border-width: 2px; font-size: var(--type-label-size); }
+.ws-steps .step.is-current .step-icon { border-width: 2px; box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--edge-selected); }
+.ws-steps .step.is-viewing { background: var(--fill-inset); }
+.ws-steps .step[aria-disabled="true"] { cursor: default; opacity: 0.6; }
+.ws-steps .step[aria-disabled="true"]:hover { background: none; }
+/* the tabs: underline tabs on wide screens, a segmented control on phones */
+.ws-tabs { display: flex; gap: var(--space-1); min-inline-size: 0; }
+.wb-tab {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-block-size: var(--control-md); padding: 0 var(--space-3);
+  border: 0; border-radius: var(--radius-control) var(--radius-control) 0 0; background: none; color: var(--text-2);
+  font: inherit; font-size: var(--type-small-size); font-weight: 500; white-space: nowrap; cursor: pointer;
+  box-shadow: inset 0 -3px 0 transparent;
+  transition: background-color var(--motion-settle) var(--ease-standard), color var(--motion-settle) var(--ease-standard);
+}
+.wb-tab:hover { background: var(--hover-fill); color: var(--text-1); }
+.wb-tab[aria-selected="true"] { color: var(--text-1); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }
+.wb-tab[aria-disabled="true"] { color: var(--text-3); cursor: default; }
+.wb-tab[aria-disabled="true"]:hover { background: none; }
+.wb-tab:focus-visible { outline-offset: -2px; }
+.wb-tab[hidden] { display: none; }
+.wb-tab .tab-badge { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.tab-lock { font-size: var(--type-label-size); }
+
+/* ---- the answer dock (Evidence, Commands, Hints): "Stage n · goal [answer] ⓘ [Check]" ---- */
+.ws-dock[hidden] { display: none; }
+.dock { display: grid; gap: var(--space-2); padding-block: var(--space-2); border-block-end: 1px solid var(--edge-subtle); }
+.dock-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; }
+.dock-solved { flex: none; margin: 0; font-size: var(--type-small-size); font-weight: 600; color: var(--success-fg); }
+.dock-note { flex: 1 1 12rem; margin: 0; font-size: var(--type-small-size); color: var(--text-2); }
+.dock-toggle {
+  flex: 1 1 14rem; display: flex; align-items: center; gap: var(--space-1); min-inline-size: 0; min-block-size: var(--control-md);
+  padding: 0 var(--space-2); margin-inline-start: calc(-1 * var(--space-2)); border: 0; border-radius: var(--radius-control);
+  background: none; color: var(--text-1); font: inherit; font-size: var(--type-small-size); text-align: start; cursor: pointer; white-space: nowrap;
+}
+.dock-toggle:hover { background: var(--hover-fill); }
+.dock-toggle:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 0; }
+.dock-stage { flex: none; font-weight: 600; }
+.dock-sep { flex: none; color: var(--text-3); }
+.dock-goal { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+.dock-toggle[aria-expanded="true"] .dock-goal { white-space: normal; }
+.dock-chev::before { content: "▸"; display: inline-block; color: var(--text-3); }
+.dock-toggle[aria-expanded="true"] .dock-chev::before { transform: rotate(90deg); }
+[dir="rtl"] .dock-chev::before { content: "◂"; }
+[dir="rtl"] .dock-toggle[aria-expanded="true"] .dock-chev::before { transform: rotate(-90deg); }
+.dock-prompt { max-inline-size: var(--measure); max-block-size: 30vh; overflow: auto; font-size: var(--type-small-size); }
+.dock-prompt[hidden] { display: none; }
+.dock-prompt > * { margin-block: 0 var(--space-2); }
+.dock-look { padding-inline-start: 1.2em; }
+/* the compact answer form */
+.dock-form { flex: 0 1 26rem; min-inline-size: 0; display: grid; gap: var(--space-1); margin: 0; }
+.dock-form .answer-row { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.dock-form .answer-row .input { flex: 1 1 auto; min-inline-size: 0; min-block-size: var(--control-md); font-size: var(--type-small-size); }
+.dock-form .info-dot { margin: 0; flex: none; background: var(--fill-track); }
+.dock-form .answer-submit { flex: none; min-block-size: var(--control-md); }
+.dock-form .feedback { margin: 0; font-size: var(--type-small-size); }
+.dock-form .feedback:empty { display: none; }
+.feedback.is-ok { color: var(--success-fg); }
+
+/* sticky chrome never hides focus (WCAG 2.4.11): focus scrolling clears the head */
+main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sticky-top) + 64px); }
 
 /* reading text on the stage keeps the reading measure (DESIGN.md Layout: --measure on every paragraph container) */
 .stage :is(.prose, .look-for ul, .tip) { max-inline-size: var(--measure); }
 
-/* ---- the active stage ---- */
-.stage.is-active { gap: 0; }
-.case-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap-stack); align-items: start; }
-
-/* the question column: one soft card holding goal, prompt, look-for, the answer, the meter and the paid help */
+/* ---- the Question tab ---- */
+.stage.is-active { gap: var(--gap-stack); }
+/* the question column: one soft card holding goal, prompt, look-for, the answer, the meter and "Need help?" */
 .q-col {
   display: flex; flex-direction: column; gap: var(--gap-stack); min-inline-size: 0;
   padding: var(--pad-card); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--surface-lift);
@@ -129,87 +178,129 @@ main.app-content:has(.case-status) { scroll-padding-block-start: calc(var(--case
 .q-col .prompt { margin: 0; }
 .q-col .answer-submit { min-inline-size: 0; }
 .q-col .stage-meter { margin: 0; }
-
-/* "Need help?": the hint and the answer reveal directly under the answer (#213), as quiet buttons */
-.need-help { display: grid; gap: var(--gap-related); padding-block-start: var(--space-3); border-block-start: 1px solid var(--edge-subtle); }
+/* the "i" sits beside the label (F15): it never wraps onto a line of its own */
+.answer-label-row { display: flex; align-items: center; gap: var(--space-2); }
+.answer-label-row .info-dot { margin: 0; }
+/* "Need help?": a pointer to the Hints tab, which owns buying hints and revealing the answer (F5) */
+.need-help { display: grid; gap: var(--gap-tight); padding-block-start: var(--space-3); border-block-start: 1px solid var(--edge-subtle); }
 .need-help-label { margin: 0; font-size: var(--type-small-size); font-weight: 600; color: var(--text-2); }
+.need-help-body { margin: 0; }
 .need-help-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related); }
-.need-help-actions > p { margin: 0; }
-.need-help .btn { block-size: auto; min-block-size: var(--control-sm); padding-block: var(--space-2); white-space: normal; text-align: start; line-height: var(--type-small-lh); }
-.need-help .form-error:empty { display: none; }
 
-/* ---- workbench tabs (APG tabs; the panels below) ---- */
-.wb-tabrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-inline-size: 0; border-block-end: 1px solid var(--edge-subtle); }
-.wb-tabs { display: flex; gap: var(--space-1); min-inline-size: 0; }
-.wb-tab {
-  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-block-size: var(--control-md); padding: 0 var(--space-3);
-  border: 0; border-radius: var(--radius-control) var(--radius-control) 0 0; background: none; color: var(--text-2);
-  font: inherit; font-size: var(--type-small-size); font-weight: 500; white-space: nowrap; cursor: pointer;
-  box-shadow: inset 0 -3px 0 transparent;
-  transition: background-color var(--motion-settle) var(--ease-standard), color var(--motion-settle) var(--ease-standard);
+/* ---- the Hints tab ---- */
+.hints-pane { display: flex; flex-direction: column; gap: var(--gap-stack); }
+.hints-pane > * { margin: 0; }
+.hints-h { font-size: var(--type-title-size); }
+.hints-goal { color: var(--text-1); font-weight: 500; max-inline-size: var(--measure); }
+.hint-actions { display: grid; gap: var(--gap-related); justify-items: start; }
+.hint-actions > p { margin: 0; }
+.hint-actions .btn, .reveal-block .btn { block-size: auto; min-block-size: var(--control-md); padding-block: var(--space-2); white-space: normal; text-align: start; line-height: var(--type-small-lh); }
+.reveal-block { display: grid; gap: var(--gap-related); justify-items: start; padding-block-start: var(--space-4); border-block-start: 1px solid var(--edge-subtle); }
+.reveal-block h3 { margin: 0; font-size: var(--type-small-size); font-weight: 600; color: var(--text-2); }
+:is(.hint-actions, .reveal-block) .form-error:empty { display: none; }
+
+/* ---- the Commands tab: scope, shell and search in one bar ---- */
+.cmd-pane { display: flex; flex-direction: column; gap: var(--gap-stack); }
+.cmd-pane > * { margin: 0; }
+.cmd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.cmd-bar .cmd-shells { margin: 0; }
+.cmd-bar .tb-filter { flex: 1 1 16rem; flex-direction: row; align-items: center; gap: var(--space-3); min-inline-size: 0; margin: 0; max-inline-size: none; }
+.cmd-bar .tb-filter .input { flex: 1 1 auto; min-inline-size: 0; }
+.cmd-bar .tb-count { flex: none; margin: 0; }
+.tb-toc { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.tb-toc a[hidden] { display: none; }
+.tb-jump { min-block-size: var(--target-min); min-inline-size: var(--target-min); justify-content: center; text-decoration: none; }
+.cmd-pane .tb-h { margin: 0 0 var(--space-2); font-size: var(--type-title-size); scroll-margin-block-start: calc(var(--case-sticky-top) + 72px); }
+.cmd-pane .tb-section + .tb-section { margin-block-start: var(--gap-section); }
+.cmd-pane .tb-section[hidden] { display: none; }
+
+/* ---- setup (F9): a lead, one action row, step 1 the path, step 2 the checklist ---- */
+.stage.setup { gap: var(--gap-stack); }
+.setup-lead { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.setup-lead > p { margin: 0; display: inline; }
+.setup-lead > p + p::before { content: " "; }
+.stage.setup .stage-kicker { margin: 0 0 calc(-1 * var(--space-2)); }
+.setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related) var(--space-3); }
+.setup-actions .primary-action, .setup-actions .done-note { padding: 0; margin: 0; }
+.stage.setup > .form-error:empty { display: none; }
+.setup-paths .paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--gap-stack); }
+.setup-paths .path-card { display: grid; gap: var(--gap-related); align-content: start; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--surface-lift); }
+.setup-paths .path-card > * { margin: 0; }
+.stage.setup .block > h3 { margin: 0 0 var(--gap-related); }
+
+/* ---- the Debrief tab (F8): one reading column; the contents sticky beside it on wide screens ---- */
+.debrief { display: flex; flex-direction: column; gap: var(--gap-stack); }
+.debrief > * { margin: 0; }
+.debrief > :not(.reading) { max-inline-size: var(--read); }
+.debrief .stage-kicker { margin: 0 0 calc(-1 * var(--space-2)); }
+.debrief-card { display: grid; gap: var(--gap-stack); }
+.debrief-card .score-card { display: grid; gap: var(--gap-stack); }
+.debrief-card .score-card > * { margin: 0; }
+.debrief-share { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--gap-related); }
+.debrief-share .share-line { margin: 0; }
+.debrief-next { display: flex; flex-wrap: wrap; gap: var(--gap-related); }
+@media (min-width: 1280px) {
+  .ws-pane-debrief { max-inline-size: calc(var(--read) + 16rem + var(--space-6)); }
+  .ws-pane-debrief .reading { display: grid; grid-template-columns: minmax(0, var(--read)) 16rem; gap: var(--space-6); align-items: start; }
+  .ws-pane-debrief .reading > .toc { grid-column: 2; grid-row: 1; position: sticky; inset-block-start: calc(var(--case-sticky-top) + var(--space-4)); margin: 0; }
+  .ws-pane-debrief .reading > .prose { grid-column: 1; grid-row: 1; }
+  .ws-pane-debrief .reading > .toc[hidden] + .prose { grid-column: 1 / -1; }
 }
-.wb-tab:hover { background: var(--hover-fill); color: var(--text-1); }
-.wb-tab[aria-selected="true"] { color: var(--text-1); font-weight: 600; box-shadow: inset 0 -3px 0 var(--accent); }
-.wb-tab:focus-visible { outline-offset: -2px; }
-.wb-tab .tab-badge { font-variant-numeric: tabular-nums; }
-.wb-keys { flex: none; font-size: var(--type-label-size); color: var(--text-2); white-space: nowrap; }
-.wb-pane { display: flex; flex-direction: column; gap: var(--gap-stack); min-inline-size: 0; }
-.wb-pane > * { margin: 0; }
-.wb-pane:focus-visible { outline-offset: var(--focus-offset); }
-.wb-pane .wb-h { margin: 0; }
-.wb-more { margin: 0; }
 
-/* Evidence: the stage's Explorer tip, then each file as a link into the Explorer */
-.ev-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--gap-related); }
-.ev-item { display: grid; gap: 2px; min-inline-size: 0; }
-.ev-item > .small { max-inline-size: var(--measure); }
-.ev-link { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-1); min-block-size: var(--target-min, 24px); align-self: start; overflow-wrap: anywhere; }
-.ev-link code { font-size: var(--type-small-size); }
-.wb-pane-evidence > .btn { align-self: start; }
-
-/* wide: the question column stays in view (sticky, scrolling inside itself when taller than the screen) and the
-   tab row sticks under the case status line */
-@media (min-width: 1025px) {
-  .case-work { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: var(--gap-stack) var(--space-6); }
-  .case-work > .q-col {
-    grid-column: 1; grid-row: 1 / span 2; position: sticky; inset-block-start: var(--case-sticky-top);
-    max-block-size: calc(100dvh - var(--topbar-size, 52px) - var(--case-sticky-top) - var(--space-4)); overflow-y: auto; overscroll-behavior: contain;
-  }
-  .case-work > .wb-tabrow { grid-column: 2; grid-row: 1; position: sticky; inset-block-start: calc(var(--case-status-h) + 2px); z-index: 1; background: var(--canvas); }
-  .case-work > .wb-pane { grid-column: 2; grid-row: 2; }
+/* ---- the Evidence tab: above 640px the Explorer fills the height under the head ("fit") ---- */
+@media (min-width: 641px) {
+  .app-content[data-layout="fit"] .case-ws { flex: 1; min-block-size: 0; }
+  .app-content[data-layout="fit"] .ws-head { position: static; }
+  .app-content[data-layout="fit"] .ws-panes { flex: 1; min-block-size: 0; }
+  .app-content[data-layout="fit"] .ws-pane-evidence:not([hidden]) { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
+  .app-content[data-layout="fit"] .ws-explorer { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
 }
 
-/* narrow: one segmented control over the panes (Question | Commands | Evidence), 44px segments */
 @media (max-width: 1024px) {
-  .wb-tabrow { position: sticky; inset-block-start: calc(var(--case-status-h) + 2px); z-index: 1; padding-block: var(--space-2); border: 0; background: var(--canvas); }
-  .wb-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); inline-size: 100%; padding: var(--space-1); border-radius: var(--radius-control); background: var(--segment-track); }
-  .wb-tab { min-block-size: 44px; padding-inline: var(--space-2); border-radius: var(--radius-control); box-shadow: none; }
-  .wb-tab[aria-selected="true"] { background: var(--segment-thumb); box-shadow: var(--surface-lift); }
-  .wb-keys { display: none; }
+  .cs-n-long { display: none; }
+  .cs-n-short { display: inline; color: var(--text-1); }
 }
+
+/* ---- phones: two rows (the line, the stepper), then a segmented control that includes Hints ---- */
 @media (max-width: 640px) {
+  :root { --case-nav-h: 104px; }
+  /* the top bar's crumb names the case on phones: the h1 stays for screen readers */
+  .cs-title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .cs-line { gap: var(--space-2); }
+  .cs-stage::before { content: none; }
+  .cs-name { display: none; }
+  .cs-class, .cs-event .home-class-event-name { display: none; }
+  /* on an event run the run chip takes the clock's place on phones (#253) */
+  .cs-line:has(.cs-run) .cs-time { display: none; }
+  .cs-item::before { margin-inline-end: var(--space-1); }
+  /* A live class event gets its own row on phones (#275): the line wraps and the event takes the full second row. */
+  .cs-line { flex-wrap: wrap; row-gap: 0; }
+  .cs-stage { flex: none; }
+  .cs-event { order: 10; flex: 1 0 100%; min-block-size: var(--case-status-row2); }
+  .cs-event::before { content: none; }
+  .cs-event .home-class-event-name, .cs-event .cs-class { display: inline; }
+  main.app-content:has(.cs-event:not([hidden])) { --case-status-h: calc(44px + var(--case-status-row2)); }
+  .ws-nav { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-2); padding-block-end: var(--space-2); border: 0; }
+  .ws-steps { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .ws-steps .step { inline-size: 100%; }
+  .ws-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); inline-size: 100%; padding: var(--space-1); border-radius: var(--radius-control); background: var(--segment-track); }
+  .wb-tab { min-block-size: 44px; padding-inline: var(--space-1); border-radius: var(--radius-control); box-shadow: none; font-size: var(--type-label-size); }
+  .wb-tab[aria-selected="true"] { background: var(--segment-thumb); box-shadow: var(--surface-lift); }
+  .wb-tab .tab-badge { display: none; }
+  /* the pinned answer bar is the dock on phones */
+  .ws-dock { display: none; }
   .q-col { padding: var(--space-4); }
 }
 
-/* ---- setup: "I'm ready" in the top block, beside the download ---- */
-.setup-top { display: grid; gap: var(--gap-related); }
-.setup-top > h3 { margin: 0; }
-.setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related) var(--space-3); }
-.setup-actions .primary-action, .setup-actions .done-note { padding: 0; margin: 0; }
-.setup-top > .form-error:empty { display: none; }
-.setup-zip { margin: 0; font-size: var(--type-small-size); color: var(--text-2); }
-
 @media (forced-colors: active) {
-  .q-col { border: 1px solid CanvasText; }
-  .wb-tabs { border: 1px solid CanvasText; }
+  .q-col, .run-choice { border: 1px solid CanvasText; }
+  .ws-tabs { border: 1px solid CanvasText; }
   .wb-tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: none; }
+  .ws-steps .step.is-viewing { border: 1px solid Highlight; }
 }
 @media print {
-  .wb-tabrow, .need-help { display: none !important; }
-  .case-work > [hidden] { display: flex !important; }
-}
-@media (forced-colors: active) {
-  .run-choice { border: 1px solid CanvasText; }
+  .ws-nav, .ws-dock, .need-help { display: none !important; }
+  .ws-panes > [hidden] { display: block !important; }
 }
 
 /* #231: the classes that assigned this case, as one chip (their names in its tooltip and accessible name) */

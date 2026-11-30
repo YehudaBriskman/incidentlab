@@ -76,9 +76,9 @@ test("Hebrew: 'Look for' items and the prompt read right to left, with paths and
   }
 });
 
-test("Hebrew: the toolbox filter keeps its icon beside the placeholder, empty and typed", async ({ page }) => {
+test("Hebrew: the Commands tab's search keeps its icon beside the placeholder, empty and typed", async ({ page }) => {
   await hebrewPlayerOnStageOne(page);
-  await page.goto(`/#/case/${CASE_ID}/toolbox`);
+  await page.goto(`/#/case/${CASE_ID}?tab=commands`);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const filter = page.locator(`#tb-filter-${CASE_ID}`);
   await expect(filter).toBeVisible();
@@ -88,16 +88,15 @@ test("Hebrew: the toolbox filter keeps its icon beside the placeholder, empty an
 test("Hebrew: the Explorer mirrors (files at the right, Analyze at the left), with the case, file and typed filter isolated", async ({ page }) => {
   await hebrewPlayerOnStageOne(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/#/case/${CASE_ID}/explorer`);
+  await page.goto(`/#/case/${CASE_ID}?tab=evidence`);
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const files = page.getByRole("complementary", { name: "קבצים וזמן" });
   await files.getByRole("button").filter({ hasText: /\.log$/ }).first().click();
   await expect(page.locator(".ex-count")).toHaveText(/מתוך/, { timeout: 60_000 });
-  // the header reads right to left: Files, the tool, then the file
+  // the Explorer's row reads right to left: Files, then the file (the case title is the workspace head's h1)
   const x = async (sel: string): Promise<number> => (await page.locator(sel).boundingBox())?.x ?? 0;
-  expect(await x(".ex-files-btn")).toBeGreaterThan(await x(".ex-heading"));
-  expect(await x(".ex-heading")).toBeGreaterThan(await x(".ex-title"));
-  await expect(page.locator(".ex-crumb-text")).toHaveAttribute("dir", "auto");
+  expect(await x(".ex-files-btn")).toBeGreaterThan(await x(".ex-title"));
+  await expect(page.locator("header.case-status h1")).toHaveCount(1);
   await expect(page.locator(".ex-title")).toHaveAttribute("dir", "ltr");
   // the quick filter: the Hebrew placeholder reads right to left, a typed pattern left to right
   const quick = page.getByRole("textbox", { name: "טקסט הסינון בשלב 1" });
@@ -149,8 +148,8 @@ test("Hebrew answer formats keep a path's slash with the path, and free-form ans
   // the path is one left-to-right isolate, slash included
   await expect(format.locator('bdi[dir="ltr"]', { hasText: "/page.html" })).toHaveCount(1);
   await expect(format).toHaveAttribute("dir", "rtl");
-  // the ⓘ stays on the format's line
-  const [fmtBox, dotBox] = await Promise.all([format.boundingBox(), page.locator(".answer-format-line .info-dot").first().boundingBox()]);
-  expect(fmtBox && dotBox && Math.abs(dotBox.y + dotBox.height / 2 - (fmtBox.y + fmtBox.height - 10)) < 20).toBeTruthy();
+  // the ⓘ sits inline beside the label (F15, #281), never on a line of its own
+  const [labelBox, dotBox] = await Promise.all([page.locator(".answer-form .answer-label").boundingBox(), page.locator(".answer-label-row .info-dot").first().boundingBox()]);
+  expect(labelBox && dotBox && Math.abs(dotBox.y + dotBox.height / 2 - (labelBox.y + labelBox.height / 2)) < 8).toBeTruthy();
   await expect(page.locator(".answer-form input").first()).toHaveAttribute("placeholder", "התשובה שלכם");
 });

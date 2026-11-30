@@ -53,11 +53,11 @@ export const TP = defineStrings({
     phOther: "Your answer",
     phInteger: "digits only",
     phIpv4: "N.N.N.N",
-    phSha: "7 hex characters",
+    phSha: "7 hex chars",
     phVersion: "X.Y.Z",
     phChange: "CHG-NNNN",
     phOrder: "ORD-XXXXXX",
-    phAccessKey: "ASIAXXXXXXXXXXXXXXXX",
+    phAccessKey: "ASIA…",
 
     // the live stage meter
     meterUpTo: (n: number): string => `Up to ${n} pts`,
@@ -175,11 +175,11 @@ export const TP = defineStrings({
     phOther: "התשובה שלכם",
     phInteger: "ספרות בלבד",
     phIpv4: "N.N.N.N",
-    phSha: "xxxxxxx (hex)",
+    phSha: "7 תווי hex",
     phVersion: "X.Y.Z",
     phChange: "CHG-NNNN",
     phOrder: "ORD-XXXXXX",
-    phAccessKey: "ASIAXXXXXXXXXXXXXXXX",
+    phAccessKey: "ASIA…",
 
     meterUpTo: (n: number): string => `עד ${n} נק'`,
     meterTime: (bonus: number): string => `בונוס זמן ${ltr(`+${bonus}`)}`,

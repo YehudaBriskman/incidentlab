@@ -12,12 +12,7 @@
 .ex-head { display: flex; align-items: center; gap: var(--space-1) var(--space-2); min-inline-size: 0; min-block-size: var(--control-sm); }
 .ex-files-btn { gap: var(--space-1); flex: none; }
 .ex-files-btn[aria-expanded="true"] { background: var(--fill-inset); color: var(--text-1); }
-.ex-crumb { display: inline-flex; align-items: center; min-block-size: var(--target-min); max-inline-size: 14rem; min-inline-size: 0; flex: 0 1 auto; color: var(--text-2); font-size: var(--type-small-size); text-decoration: none; }
-.ex-crumb-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ex-crumb:hover { color: var(--text-1); text-decoration: underline; text-decoration-color: var(--link-underline); }
-.ex-crumb-sep { flex: none; color: var(--text-2); font-size: var(--type-small-size); }
 /* the page's one h1: the tool, at the size of the row it sits in */
-.ex-heading { flex: none; margin: 0; font-size: var(--type-small-size); font-weight: 600; line-height: var(--type-small-lh); letter-spacing: 0; white-space: nowrap; }
 .ex-head-main { flex: 1 1 8rem; min-inline-size: 0; display: flex; align-items: baseline; gap: var(--space-2); }
 /* the file name keeps its width; the description gives way first */
 .ex-head-title { display: flex; align-items: baseline; gap: var(--space-2); min-inline-size: 0; flex: 0 1 auto; max-inline-size: 100%; }
@@ -400,17 +395,17 @@ th[aria-sort="descending"] .ex-th::after { content: " ▼"; }
 /* the maximized log (#280): only the log and a thin bar of the active filters and the restore button */
 /* the h1 stays for the outline and screen readers (visually hidden); the rest of the header row goes */
 .explorer.is-max .ex-head { min-block-size: 0; }
-.explorer.is-max .ex-head > :not(.ex-heading) { display: none; }
-.explorer.is-max .ex-heading { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.explorer.is-max .ex-head { display: none; }
+/* the maximized log takes the case head's room too (#281); the h1 stays for screen readers; Escape restores */
+.case-ws:has(.explorer.is-max) :is(.ws-nav, .ws-dock, .ws-notice, .cs-progress, .cs-line > :not(.cs-title)) { display: none; }
+.case-ws:has(.explorer.is-max) .cs-title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.case-ws:has(.explorer.is-max) .cs-line { min-block-size: 0; }
 .explorer.is-max :is(.q-strip, .ex-filespane, .ex-analyze, .ex-splitter, .ex-quickset, .ex-add-step, .ex-analyze-btn) { display: none; }
 .explorer.is-max .ex-toolbar { min-block-size: 0; }
 
 /* the header row narrows: first the description, then the case crumb */
 @media (max-width: 1100px) {
   .ex-file-desc { display: none; }
-}
-@media (max-width: 900px) {
-  .ex-crumb, .ex-crumb-sep { display: none; }
 }
 
 /* Phones: the page scrolls; the log keeps most of the screen and the Analyze panel opens in a bottom Sheet. */
@@ -419,8 +414,6 @@ th[aria-sort="descending"] .ex-th::after { content: " ▼"; }
    the top bar's crumb names the page. The Analyze panel and the files open in Sheets. */
 @media (max-width: 640px) {
   .ex-head { flex-wrap: wrap; row-gap: 0; }
-  .ex-heading { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .ex-crumb-sep { display: none; }
   .ex-head-main { flex: 1 1 calc(100% - 8rem); }
   .ex-format { display: none; }
   .ex-quickset { flex-basis: 100%; }
