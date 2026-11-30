@@ -13,6 +13,7 @@ import {
   ClassResponseSchema,
   ClassResetRequestResponseSchema,
   ClassResetRequestsResponseSchema,
+  ClassSummarySchema,
   type ClassResetRequest,
   type ClassBoardResponse,
   type ClassInvite,
@@ -23,7 +24,9 @@ import {
   type UpdateClassRequest,
 } from "../../shared/contract";
 import type { AdminProgressResult } from "./admin-api";
+import { z } from "zod";
 import { request, requestNoContent } from "./api";
+import { FRESH_MS, createSnapshotCache } from "./snapshot-cache";
 
 const seg = encodeURIComponent;
 const classPath = (id: string, rest = ""): string => `/api/classes/${seg(id)}${rest}`;
@@ -37,40 +40,45 @@ const remember = <C extends ClassSummary>(c: C): C => {
 export const cachedClassName = (id: string): string | undefined => names.get(id);
 
 /**
- * The last `GET /api/classes` answer, per account: with each class's glance (#231) it is all home, the catalog
- * and the case page need, so they share it instead of calling once each. Joins, leaves and creates drop it.
+ * The last `GET /api/classes` answer, per account, kept in this tab's sessionStorage (#245): with each class's
+ * glance (#231) it is all home, the catalog, the case page, My stats, Settings and the account menu need, so they
+ * share it instead of calling once each. Every class write from this tab drops it (`classWrite`).
  */
-let mine: { readonly accountId: string; readonly at: number; readonly list: Promise<ClassSummary[]> } | null = null;
+const mine = createSnapshotCache({ name: "classes", schema: z.array(ClassSummarySchema) });
 
 export async function fetchMyClasses(): Promise<ClassSummary[]> {
   return (await request("GET", "/api/classes", ClassesResponseSchema)).classes.map(remember);
 }
 
-/** My classes, from a copy at most `maxAgeMs` old for this account (a failed call is never kept). */
-export function cachedMyClasses(accountId: string, maxAgeMs: number): Promise<ClassSummary[]> {
-  if (mine !== null && mine.accountId === accountId && Date.now() - mine.at < maxAgeMs) return mine.list;
-  const list = fetchMyClasses();
-  const entry = { accountId, at: Date.now(), list };
-  mine = entry;
-  list.catch(() => {
-    if (mine === entry) mine = null;
-  });
-  return list;
+/**
+ * My classes, from a copy at most `maxAgeMs` old for this account (a failed call is never kept). With `onUpdate`,
+ * an older copy (up to ten minutes) comes at once and `onUpdate` gets the server's answer when it differs.
+ */
+export function cachedMyClasses(accountId: string, maxAgeMs: number = FRESH_MS, onUpdate?: (classes: ClassSummary[]) => void): Promise<ClassSummary[]> {
+  return mine.load(accountId, fetchMyClasses, { maxAgeMs, onUpdate }).then((list) => list.map(remember));
 }
 
 /** Drops the shared copy (my classes changed). */
 export const forgetMyClasses = (): void => {
-  mine = null;
+  mine.clear();
 };
 
-export async function createClass(name: string): Promise<ClassDetail> {
+/** A class write: whatever it changes (a name, an event, a membership, a token), my classes' copy is out of date. */
+async function classWrite<T>(write: () => Promise<T>): Promise<T> {
   forgetMyClasses();
-  return remember((await request("POST", "/api/classes", ClassResponseSchema, { name })).class);
+  try {
+    return await write();
+  } finally {
+    forgetMyClasses(); // a read made while the write was out holds the old state
+  }
+}
+
+export async function createClass(name: string): Promise<ClassDetail> {
+  return classWrite(async () => remember((await request("POST", "/api/classes", ClassResponseSchema, { name })).class));
 }
 
 export async function joinClass(code: string): Promise<ClassSummary> {
-  forgetMyClasses();
-  return remember((await request("POST", "/api/classes/join", ClassJoinResponseSchema, { code })).class);
+  return classWrite(async () => remember((await request("POST", "/api/classes/join", ClassJoinResponseSchema, { code })).class));
 }
 
 /** What a join link names before sign-in (#226): the class name and its owner. Public; 404 for an unknown code. */
@@ -83,28 +91,27 @@ export async function fetchClass(id: string): Promise<ClassDetail> {
 }
 
 export async function updateClass(id: string, patch: UpdateClassRequest): Promise<ClassDetail> {
-  return remember((await request("PATCH", classPath(id), ClassResponseSchema, patch)).class);
+  return classWrite(async () => remember((await request("PATCH", classPath(id), ClassResponseSchema, patch)).class));
 }
 
 export async function archiveClass(id: string): Promise<ClassDetail> {
-  return remember((await request("POST", classPath(id, "/archive"), ClassResponseSchema, {})).class);
+  return classWrite(async () => remember((await request("POST", classPath(id, "/archive"), ClassResponseSchema, {})).class));
 }
 
 export async function restoreClass(id: string): Promise<ClassDetail> {
-  return remember((await request("POST", classPath(id, "/restore"), ClassResponseSchema, {})).class);
+  return classWrite(async () => remember((await request("POST", classPath(id, "/restore"), ClassResponseSchema, {})).class));
 }
 
 export async function rotateJoinCode(id: string): Promise<ClassDetail> {
-  return remember((await request("POST", classPath(id, "/join-code/rotate"), ClassResponseSchema, {})).class);
+  return classWrite(async () => remember((await request("POST", classPath(id, "/join-code/rotate"), ClassResponseSchema, {})).class));
 }
 
 export async function rotateBoardToken(id: string): Promise<ClassDetail> {
-  return remember((await request("POST", classPath(id, "/board-token/rotate"), ClassResponseSchema, {})).class);
+  return classWrite(async () => remember((await request("POST", classPath(id, "/board-token/rotate"), ClassResponseSchema, {})).class));
 }
 
 export async function leaveClass(id: string): Promise<void> {
-  forgetMyClasses();
-  await requestNoContent(classPath(id, "/leave"), {});
+  await classWrite(() => requestNoContent(classPath(id, "/leave"), {}));
 }
 
 export async function fetchClassMembers(id: string): Promise<ClassMember[]> {
@@ -116,11 +123,11 @@ export async function approveClassMember(id: string, accountId: string): Promise
 }
 
 export async function removeClassMember(id: string, accountId: string): Promise<void> {
-  await requestNoContent(classPath(id, `/members/${seg(accountId)}/remove`), {});
+  await classWrite(() => requestNoContent(classPath(id, `/members/${seg(accountId)}/remove`), {}));
 }
 
 export async function setClassMemberRole(id: string, accountId: string, role: ClassRole): Promise<ClassMember> {
-  return (await request("POST", classPath(id, `/members/${seg(accountId)}/role`), ClassMemberResponseSchema, { role })).member;
+  return classWrite(async () => (await request("POST", classPath(id, `/members/${seg(accountId)}/role`), ClassMemberResponseSchema, { role })).member);
 }
 
 /** Approves every pending request, or only `accountIds` (#230): one call for the whole room. */
@@ -130,7 +137,7 @@ export async function approveClassMembers(id: string, accountIds?: readonly stri
 
 /** Hands the class to an active co-admin (#232; owner only). */
 export async function transferClass(id: string, accountId: string): Promise<ClassDetail> {
-  return remember((await request("POST", classPath(id, "/transfer"), ClassResponseSchema, { accountId })).class);
+  return classWrite(async () => remember((await request("POST", classPath(id, "/transfer"), ClassResponseSchema, { accountId })).class));
 }
 
 /** The results CSV (#232): a plain same-origin link, so the browser downloads it with the session cookie. */

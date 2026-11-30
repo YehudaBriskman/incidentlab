@@ -19,6 +19,7 @@ import {
   ProgressResponseSchema,
   TodayResponseSchema,
   UserStatsResponseSchema,
+  UserStatsSchema,
   type AccountView,
   type ClassSummary,
   type LeaderboardPeriod,
@@ -34,6 +35,7 @@ import { getLang } from "../i18n/i18n";
 import { isCacheHit, type ClockSample } from "./clock";
 import { shareProgress } from "./progress-bus";
 import { runClassOf } from "./case-run";
+import { createSnapshotCache } from "./snapshot-cache";
 
 const rawBase: unknown = import.meta.env["VITE_API_BASE"];
 const API_BASE = typeof rawBase === "string" ? rawBase.replace(/\/$/, "") : "";
@@ -294,8 +296,22 @@ export async function fetchMyStats(): Promise<UserStats> {
   return (await request("GET", "/api/me/stats", UserStatsResponseSchema)).stats;
 }
 
+/** My stats, kept a minute per account in this tab (#245): home, the catalog and My stats share one call. */
+const statsSnapshot = createSnapshotCache({ name: "stats", schema: UserStatsSchema });
+
+/** My stats from a copy under a minute old; with `onUpdate`, an older copy at once and the server's answer after. */
+export function cachedMyStats(accountId: string, onUpdate?: (stats: UserStats) => void): Promise<UserStats> {
+  return statsSnapshot.load(accountId, fetchMyStats, { onUpdate });
+}
+
+/** A play write or a board opt-in changed my stats: the next read asks the server. */
+export function forgetMyStats(): void {
+  statsSnapshot.clear();
+}
+
 /** Opts in to or out of the public global leaderboard (#175). Returns the updated account. */
 export async function setBoardVisibility(show: boolean): Promise<AccountView> {
+  forgetMyStats();
   return (await request("PUT", "/api/me/board", AccountResponseSchema, { show })).account;
 }
 
@@ -367,6 +383,14 @@ export async function getProgress(caseId: string): Promise<ProgressView> {
  * it (code "unconfirmed"), so the view shows the server's state and the player decides what to do next.
  */
 async function caseWrite<T>(caseId: string, write: () => Promise<T>, progressOf: (result: T) => ProgressView): Promise<T> {
+  try {
+    return await caseWriteOnce(caseId, write, progressOf);
+  } finally {
+    forgetMyStats(); // the write (or a read made while it was out) changed or may have changed my stats (#245)
+  }
+}
+
+async function caseWriteOnce<T>(caseId: string, write: () => Promise<T>, progressOf: (result: T) => ProgressView): Promise<T> {
   try {
     const result = await write();
     shareProgress(progressOf(result));

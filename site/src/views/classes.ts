@@ -11,7 +11,7 @@ import { formActions, formField, type FormField } from "../components/formLayout
 import { pageHeader } from "../components/pagePanel";
 import { TC } from "../i18n/strings-classes";
 import { ApiError } from "../lib/api";
-import { createClass, fetchMyClasses, formatClassCode, joinClass, lookupClass } from "../lib/class-api";
+import { cachedMyClasses, createClass, formatClassCode, joinClass, lookupClass } from "../lib/class-api";
 import { h, setChildren, type Child } from "../lib/dom";
 import { showDialog, toast } from "../lib/overlay";
 import { clearPendingJoin, readPendingJoin, savePendingJoin } from "../lib/pendingJoin";
@@ -132,9 +132,12 @@ function renderClasses(root: HTMLElement): void {
     async function load(): Promise<void> {
       setChildren(listBody, h("p", { class: "muted class-card-note" }, TC().loading));
       try {
-        const classes = await fetchMyClasses();
-        countEl.textContent = `(${classes.length})`;
-        drawList(classes);
+        // A copy under a minute old answers at once; an older one shows while the server is asked (#245).
+        const show = (classes: readonly ClassSummary[]): void => {
+          countEl.textContent = `(${classes.length})`;
+          drawList(classes);
+        };
+        show(await cachedMyClasses(account.id, undefined, show));
       } catch (err: unknown) {
         const retry = h("button", { type: "button", class: "btn btn-sm" }, TC().retry);
         retry.addEventListener("click", () => void load());
