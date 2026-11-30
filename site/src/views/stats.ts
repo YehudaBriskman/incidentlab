@@ -4,13 +4,13 @@
 // Guests see their stats; the guest banner (shell/frame.ts) is their one save prompt here (#227).
 import { ACHIEVEMENT_IDS, type AccountView, type CaseStats, type ClassSummary, type LeaderboardResponse, type UserStats } from "../../shared/contract";
 import { caseSummary, startHereCaseId } from "../content/load";
-import { ApiError, fetchLeaderboard, fetchMyStats } from "../lib/api";
+import { ApiError, cachedMyStats, fetchLeaderboard } from "../lib/api";
 import { h, html, setChildren, type Child } from "../lib/dom";
 import { iconSvg } from "../shell/icons";
 import { tooltip } from "../lib/overlay";
 import "../player.css";
 import "../stats.css";
-import { fetchClass, fetchClassBoard, fetchMyClasses } from "../lib/class-api";
+import { cachedMyClasses, fetchClassBoard } from "../lib/class-api";
 import { HOME_CLASS_LIMIT, achievementProgress, boardEntryFor, classRoleKind, type ClassRoleKind } from "../lib/challenges";
 import { TC } from "../i18n/strings-challenges";
 import { dataTable, type Column } from "../components/dataTable";
@@ -310,7 +310,7 @@ function draw(root: HTMLElement, account: AccountView, stats: UserStats, board: 
             // 4. History.
             historySection(stats),
           ],
-      classesSection(account, stats.username),
+      classesSection(account),
       settingsLink(account),
     ),
   );
@@ -348,22 +348,22 @@ function classColumns(): Column<ClassRow>[] {
 }
 
 /**
- * Each class's board place: GET /api/classes, then for at most HOME_CLASS_LIMIT active memberships the class detail
- * (for its board token) and the class board, which is public and CDN-cached. Pending requests have no board.
+ * Each class's board place: my classes (GET /api/classes, shared for a minute, #245), then for at most
+ * HOME_CLASS_LIMIT active memberships the class board, which is public and CDN-cached. The board token comes with
+ * the classes' glance (#245), so no class detail call is needed. Pending requests have no board.
  */
-async function loadClassRows(username: string): Promise<ClassRow[]> {
-  const classes = (await fetchMyClasses()).filter((c) => c.status === "active" && c.membership !== null);
+async function loadClassRows(account: AccountView): Promise<ClassRow[]> {
+  const classes = (await cachedMyClasses(account.id)).filter((c) => c.status === "active" && c.membership !== null);
   let budget = HOME_CLASS_LIMIT;
   return Promise.all(
     classes.map(async (summary): Promise<ClassRow> => {
       const blank: ClassRow = { summary, rank: null, of: 0, score: null, failed: false };
-      if (summary.membership?.status !== "active" || budget <= 0) return blank;
+      const token = summary.glance?.boardToken;
+      if (summary.membership?.status !== "active" || token === undefined || budget <= 0) return blank;
       budget -= 1;
       try {
-        const detail = await fetchClass(summary.id);
-        if (detail.boardToken === undefined) return blank;
-        const board = await fetchClassBoard(detail.boardToken, null);
-        const entry = boardEntryFor(board.entries, username);
+        const board = await fetchClassBoard(token, null);
+        const entry = boardEntryFor(board.entries, account.username);
         return { summary, rank: entry?.rank ?? null, of: board.entries.length, score: entry?.score ?? null, failed: false };
       } catch {
         return { ...blank, failed: true };
@@ -372,7 +372,7 @@ async function loadClassRows(username: string): Promise<ClassRow[]> {
   );
 }
 
-function classesSection(account: AccountView, username: string): HTMLElement {
+function classesSection(account: AccountView): HTMLElement {
   const body = h("div", { class: "stats-classes-body" });
   const section = h(
     "section",
@@ -391,7 +391,7 @@ function classesSection(account: AccountView, username: string): HTMLElement {
   }
   const load = (): void => {
     setChildren(body, h("p", { class: "muted small", role: "status" }, T().loading));
-    loadClassRows(username)
+    loadClassRows(account)
       .then((rows) => {
         if (rows.length === 0) {
           setChildren(body, h("p", { class: "muted small" }, TC().statsClassesEmpty), h("a", { class: "btn btn-sm", href: "#/classes" }, TC().ctaAction));
@@ -421,7 +421,7 @@ export function renderStats(root: HTMLElement): void {
     (account) => {
       setChildren(root, h("section", { class: "center-card" }, h("p", { class: "muted" }, TA().statsLoading)));
       const board = fetchLeaderboard(null).catch(() => null); // comparisons only: never blocks the page
-      Promise.all([fetchMyStats(), board])
+      Promise.all([cachedMyStats(account.id), board])
         .then(([stats, leaderboard]) => draw(root, account, stats, leaderboard))
         .catch((err: unknown) => {
           setChildren(
