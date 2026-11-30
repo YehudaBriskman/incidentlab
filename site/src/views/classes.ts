@@ -11,7 +11,7 @@ import { formActions, formField, type FormField } from "../components/formLayout
 import { pageHeader } from "../components/pagePanel";
 import { TC } from "../i18n/strings-classes";
 import { ApiError } from "../lib/api";
-import { createClass, fetchMyClasses, formatClassCode, joinClass, lookupClass } from "../lib/class-api";
+import { cachedMyClasses, createClass, formatClassCode, joinClass, lookupClass } from "../lib/class-api";
 import { h, setChildren, type Child } from "../lib/dom";
 import { showDialog, toast } from "../lib/overlay";
 import { clearPendingJoin, readPendingJoin, savePendingJoin } from "../lib/pendingJoin";
@@ -178,16 +178,20 @@ function renderClasses(root: HTMLElement): void {
       isAdmin(account) ? h("p", { class: "muted small class-card-note" }, TC().adminNote) : null,
       listBody,
     );
-    setChildren(body, h("div", { class: "classes-grid" }, listPanel, h("div", { class: "classes-side" }, joinCard(isAdmin(account)), aboutCard())));
+    setChildren(body, h("div", { class: "classes-grid" }, listPanel, h("div", { class: "classes-side" }, joinCard(isAdmin(account), () => void load()), aboutCard())));
     void load();
 
     async function load(): Promise<void> {
       setChildren(listBody, h("p", { class: "muted class-card-note" }, TC().loading));
       try {
-        // The catalog names today's case (#241); a catalog failure only leaves the id on screen.
-        const [classes] = await Promise.all([fetchMyClasses(), catalogReady.catch(() => undefined)]);
-        countEl.textContent = `(${classes.length})`;
-        drawList(classes);
+        // A copy under a minute old answers at once; an older one shows while the server is asked (#245). The
+        // catalog names today's case (#241); a catalog failure only leaves the id on screen.
+        const show = (classes: readonly ClassSummary[]): void => {
+          countEl.textContent = `(${classes.length})`;
+          drawList(classes);
+        };
+        const [classes] = await Promise.all([cachedMyClasses(account.id, undefined, show), catalogReady.catch(() => undefined)]);
+        show(classes);
       } catch (err: unknown) {
         const retry = h("button", { type: "button", class: "btn btn-sm" }, TC().retry);
         retry.addEventListener("click", () => void load());
@@ -300,7 +304,8 @@ function renderClasses(root: HTMLElement): void {
 }
 
 /** "Join with a code": the code field and the result of the last try. */
-function joinCard(siteAdmin: boolean): HTMLElement {
+/** `joined`: after a join attempt, so the list shows the new class (the write dropped the shared copy, #245). */
+function joinCard(siteAdmin: boolean, joined: () => void): HTMLElement {
   const code: FormField = formField({
     label: TC().codeLabel,
     help: TC().joinBody,
@@ -341,6 +346,7 @@ function joinCard(siteAdmin: boolean): HTMLElement {
       submit.textContent = TC().joinSubmit;
       setChildren(result, card);
       card.querySelector<HTMLElement>(".class-note-title")?.focus();
+      joined();
     });
   });
   return h(

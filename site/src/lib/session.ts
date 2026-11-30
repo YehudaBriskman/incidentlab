@@ -1,8 +1,10 @@
 // Client-side view of "who is signed in". The real session is the HttpOnly cookie; this module only
 // caches the account the server reported, and tells listeners (the header menu, views) when it changes.
-import { EMPTY_NOTICES } from "../../shared/contract";
+import { EMPTY_NOTICES, SessionResponseSchema } from "../../shared/contract";
 import type { AccountView, Announcement, Notices, TodayResponse } from "../../shared/contract";
 import { fetchSession, fetchToday, logout, markNoticesRead } from "./api";
+import { FRESH_MS, clearAllSnapshots, createSnapshotCache, dropSnapshots } from "./snapshot-cache";
+import { forgetOwnGains } from "./own-score";
 
 type Listener = (account: AccountView | null) => void;
 
@@ -18,6 +20,14 @@ let targetedAnnouncement: Announcement | null = null;
 let notices: Notices = EMPTY_NOTICES;
 const listeners = new Set<Listener>();
 const extraListeners = new Set<() => void>();
+
+/**
+ * The last signed-in /api/session answer (#245), kept a minute in this tab's sessionStorage: a reload within the
+ * minute asks no function call for it. Signed-out answers are never kept (a sign-in in another tab must show at
+ * once), and signing in or out anywhere drops it (lib/snapshot-cache.ts, the epoch).
+ */
+const sessionSnapshot = createSnapshotCache({ name: "session", schema: SessionResponseSchema });
+const SESSION_SLOT = "session";
 
 export function onAccountChange(fn: Listener): void {
   listeners.add(fn);
@@ -49,6 +59,17 @@ export function likelySignedIn(): boolean {
 
 export function setAccount(account: AccountView | null): void {
   const previous = current;
+  // Someone else (or no one) is signed in now: no copy of the last account's data may be shown (#245).
+  if (known && current?.id !== account?.id) {
+    clearAllSnapshots();
+    forgetOwnGains();
+  }
+  // The same account, as the server now sees it (board opt-in, upgraded, approved, a new password): when its state
+  // changed its other copies go; the session copy takes the new view.
+  else if (known && account !== null && current !== null) {
+    if (!sameAccount(account, current)) dropSnapshots();
+    sessionSnapshot.write(SESSION_SLOT, { account, privateCases: privateCasesHint, announcement: targetedAnnouncement, notices });
+  }
   current = account;
   if (account === null || account.id !== previous?.id) {
     // Another account (or none): its announcement and inbox are not this one's. A sign-in fetches them once.
@@ -85,9 +106,27 @@ function sameAccount(a: AccountView | null, b: AccountView | null): boolean {
   return a.id === b.id && a.status === b.status && a.role === b.role && a.mustChangePassword === b.mustChangePassword && a.kind === b.kind;
 }
 
-/** Asks the server once per page load (or after `refresh`). */
+/** Asks the server once per page load (or after `refresh`), unless a signed-in copy under a minute old answers (#245). */
 export function loadAccount(refresh = false): Promise<AccountView | null> {
   if (!loaded || refresh) {
+    const copy = refresh ? null : sessionSnapshot.peek(SESSION_SLOT);
+    if (copy !== null && copy.ageMs < FRESH_MS && copy.value.account !== null) {
+      const account = copy.value.account;
+      privateCasesHint = copy.value.privateCases;
+      if (!sameAccount(account, current)) {
+        applyingSession = true; // the copy carries the announcement and inbox (#228, #233) too
+        try {
+          setAccount(account);
+        } finally {
+          applyingSession = false;
+        }
+      }
+      setExtras(copy.value.announcement, copy.value.notices);
+      known = true;
+      writeHint(account);
+      loaded = Promise.resolve(account);
+      return loaded;
+    }
     loaded = fetchSession().then(
       ({ account, privateCases, announcement, notices: inbox }) => {
         privateCasesHint = account !== null && privateCases;
@@ -100,6 +139,9 @@ export function loadAccount(refresh = false): Promise<AccountView | null> {
           }
         }
         setExtras(account === null ? null : announcement, account === null ? EMPTY_NOTICES : inbox);
+        // After setAccount, which drops every copy when the account is someone else's.
+        if (account === null) sessionSnapshot.clear();
+        else sessionSnapshot.write(SESSION_SLOT, { account, privateCases, announcement, notices: inbox });
         known = true;
         writeHint(account);
         return account;
@@ -129,8 +171,10 @@ function setExtras(announcement: Announcement | null, inbox: Notices): void {
 async function refreshExtras(): Promise<void> {
   const forId = current?.id;
   try {
-    const { account, announcement, notices: inbox } = await fetchSession();
-    if (account !== null && account.id === forId && current?.id === forId) setExtras(announcement, inbox);
+    const { account, privateCases, announcement, notices: inbox } = await fetchSession();
+    if (account === null || account.id !== forId || current?.id !== forId) return;
+    setExtras(announcement, inbox);
+    sessionSnapshot.write(SESSION_SLOT, { account, privateCases, announcement, notices: inbox });
   } catch {
     /* the next page load brings them */
   }
@@ -156,7 +200,10 @@ export function cachedNotices(): Notices {
 export async function markAllNoticesRead(): Promise<void> {
   const forId = current?.id;
   const inbox = await markNoticesRead();
-  if (current?.id === forId) setExtras(targetedAnnouncement, inbox);
+  if (current === null || current.id !== forId) return;
+  setExtras(targetedAnnouncement, inbox);
+  // the kept session copy (#245) must not bring the old unread count back on the next page load
+  sessionSnapshot.write(SESSION_SLOT, { account: current, privateCases: privateCasesHint, announcement: targetedAnnouncement, notices: inbox });
 }
 
 /** True when the last session answer said the account may have private cases to play (#184). */

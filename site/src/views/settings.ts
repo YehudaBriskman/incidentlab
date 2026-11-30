@@ -14,7 +14,7 @@ import { T } from "../i18n/strings-player";
 import { TSe, settingsSectionLabel } from "../i18n/strings-settings";
 import { TS } from "../i18n/strings-shell";
 import { ApiError, setBoardVisibility } from "../lib/api";
-import { fetchMyClasses } from "../lib/class-api";
+import { cachedMyClasses } from "../lib/class-api";
 import { classRoleKind, type ClassRoleKind } from "../lib/challenges";
 import { h, setChildren, type Child } from "../lib/dom";
 import { toast } from "../lib/overlay";
@@ -83,12 +83,12 @@ function accountRole(account: AccountView): string {
   return account.role === "author" ? TS().roleAuthor : TS().rolePlayer;
 }
 
-/** Your classes with your role in each (GET /api/classes). Loading, empty and failed states keep their place. */
-function classesCard(): HTMLElement {
+/** Your classes with your role in each (GET /api/classes, shared for a minute, #245). Loading, empty and failed states keep their place. */
+function classesCard(account: AccountView): HTMLElement {
   const body = h("div", { class: "settings-classes-body" });
   const load = (): void => {
     setChildren(body, h("p", { class: "muted small", role: "status" }, TSe().classesLoading));
-    fetchMyClasses()
+    cachedMyClasses(account.id)
       .then((all) => {
         const classes = all.filter((c: ClassSummary) => c.status === "active" && c.membership !== null);
         if (classes.length === 0) {
@@ -156,7 +156,7 @@ function accountSection(account: AccountView): Child[] {
       ),
       admin ? h("p", { class: "muted small" }, TSe().adminNote) : null,
     ),
-    admin ? null : isGuest(account) ? card("settings-classes-h", TSe().classesTitle, h("p", { class: "muted small" }, TC().statsClassesGuest)) : classesCard(),
+    admin ? null : isGuest(account) ? card("settings-classes-h", TSe().classesTitle, h("p", { class: "muted small" }, TC().statsClassesGuest)) : classesCard(account),
     signOutCard(account),
   ];
 }

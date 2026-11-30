@@ -20,6 +20,7 @@ import {
   ProgressResponseSchema,
   TodayResponseSchema,
   UserStatsResponseSchema,
+  UserStatsSchema,
   type AccountView,
   type ClassSummary,
   type LeaderboardPeriod,
@@ -36,6 +37,8 @@ import { getLang } from "../i18n/i18n";
 import { isCacheHit, type ClockSample } from "./clock";
 import { shareProgress } from "./progress-bus";
 import { runClassOf } from "./case-run";
+import { createSnapshotCache } from "./snapshot-cache";
+import { noteProgress } from "./own-score";
 
 const rawBase: unknown = import.meta.env["VITE_API_BASE"];
 const API_BASE = typeof rawBase === "string" ? rawBase.replace(/\/$/, "") : "";
@@ -304,8 +307,22 @@ export async function fetchMyStats(): Promise<UserStats> {
   return (await request("GET", "/api/me/stats", UserStatsResponseSchema)).stats;
 }
 
+/** My stats, kept a minute per account in this tab (#245): home, the catalog and My stats share one call. */
+const statsSnapshot = createSnapshotCache({ name: "stats", schema: UserStatsSchema });
+
+/** My stats from a copy under a minute old; with `onUpdate`, an older copy at once and the server's answer after. */
+export function cachedMyStats(accountId: string, onUpdate?: (stats: UserStats) => void): Promise<UserStats> {
+  return statsSnapshot.load(accountId, fetchMyStats, { onUpdate });
+}
+
+/** A play write or a board opt-in changed my stats: the next read asks the server. */
+export function forgetMyStats(): void {
+  statsSnapshot.clear();
+}
+
 /** Opts in to or out of the public global leaderboard (#175). Returns the updated account. */
 export async function setBoardVisibility(show: boolean): Promise<AccountView> {
+  forgetMyStats();
   return (await request("PUT", "/api/me/board", AccountResponseSchema, { show })).account;
 }
 
@@ -368,7 +385,25 @@ const playBody = <B extends object>(caseId: string, body: B): B | (B & { run: { 
 };
 
 export async function getProgress(caseId: string): Promise<ProgressView> {
-  return (await request("GET", caseGetPath(caseId, "progress"), ProgressResponseSchema)).progress;
+  const progress = (await request("GET", caseGetPath(caseId, "progress"), ProgressResponseSchema)).progress;
+  noteProgress(progress); // the baseline the next write's gains are measured from (lib/own-score.ts)
+  // Opening a case starts it (a read that writes): when my stats copy says otherwise, it is out of date (#245).
+  if (progress.run === null && statsDisagree(progress)) forgetMyStats();
+  return progress;
+}
+
+/** My stats copy shows this case in another state than its progress (not started, in progress, completed). */
+function statsDisagree(progress: ProgressView): boolean {
+  const copy = statsSnapshot.peek(progress.accountId);
+  if (copy === null) return false;
+  const status = progress.completedAt !== null ? "completed" : progress.startedAt !== null ? "in-progress" : "not-started";
+  return (copy.value.cases.find((c) => c.caseId === progress.caseId)?.status ?? "not-started") !== status;
+}
+
+/** A write's progress: this tab's boards learn its gains (#245), the other tabs get it over the bus (#203). */
+function tellProgress(progress: ProgressView): void {
+  noteProgress(progress);
+  shareProgress(progress);
 }
 
 /**
@@ -378,13 +413,21 @@ export async function getProgress(caseId: string): Promise<ProgressView> {
  */
 async function caseWrite<T>(caseId: string, write: () => Promise<T>, progressOf: (result: T) => ProgressView): Promise<T> {
   try {
+    return await caseWriteOnce(caseId, write, progressOf);
+  } finally {
+    forgetMyStats(); // the write (or a read made while it was out) changed or may have changed my stats (#245)
+  }
+}
+
+async function caseWriteOnce<T>(caseId: string, write: () => Promise<T>, progressOf: (result: T) => ProgressView): Promise<T> {
+  try {
     const result = await write();
-    shareProgress(progressOf(result));
+    tellProgress(progressOf(result));
     return result;
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
     if (err.progress !== null) {
-      shareProgress(err.progress);
+      tellProgress(err.progress);
       throw err;
     }
     if (err.status !== 0 && err.status < 500) throw err;
@@ -394,7 +437,7 @@ async function caseWrite<T>(caseId: string, write: () => Promise<T>, progressOf:
     } catch {
       throw err;
     }
-    shareProgress(progress);
+    tellProgress(progress);
     throw new ApiError(err.status, err.message, { code: "unconfirmed", progress });
   }
 }

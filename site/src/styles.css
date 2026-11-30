@@ -1541,6 +1541,8 @@ p.notice.form-error { display: block; }
 .lb-table .lb-score { font-weight: 700; color: var(--text); }
 .lb-table tr.is-me > * { background: var(--accent-soft); }
 .lb-you { margin-inline-start: var(--space-2); }
+/* #245: the player's own row shows points the cached board hasn't counted yet */
+.lb-updating { margin-inline-start: var(--space-2); color: var(--text-2); font-size: var(--type-small-size); font-weight: 400; }
 .lb-empty { padding: var(--space-5) 0; }
 .lb-updated { margin-top: var(--space-2); }
 .lb-brand { color: var(--accent-text); margin: 0; font-weight: 700; }
