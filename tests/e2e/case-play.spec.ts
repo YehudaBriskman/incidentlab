@@ -31,17 +31,20 @@ test("case play keeps focus, discloses bonus losses and explains finished stages
     await expect(rules).toHaveAttribute("open", "");
     await expect(rules).toContainText(/\+50 completion bonus/);
     await expect(rules).toContainText(/ends its \+10 clean bonus/);
-    // Both paths are links: the terminal one opens the command list.
-    await expect(page.locator(".paths a.path-card")).toHaveCount(2);
-    // the browser Explorer leads (#224); the terminal path is second
-    await expect(page.locator(".paths a.path-card").first()).toHaveAttribute("href", `#/case/${CASE_ID}/explorer`);
-    await expect(page.locator(".paths a.path-card").nth(1)).toHaveAttribute("href", `#/case/${CASE_ID}/toolbox`);
+    // Step 1 is the choice of path (#281, F9): the browser (the Evidence tab) leads (#224); the terminal path is
+    // second, with the zip and the Commands tab.
+    const paths = page.locator(".setup-paths .path-card");
+    await expect(paths).toHaveCount(2);
+    await expect(paths.first()).toContainText("In your browser");
+    await expect(paths.nth(1).locator("a[download]")).toBeVisible();
+    await expect(paths.nth(1).getByRole("button", { name: "Open Commands" })).toBeVisible();
     await page.getByRole("button", { name: /ready/i }).click();
-    await expect(page.locator(".answer-form input")).toBeVisible();
+    await expect(page.locator("#stage .answer-form input")).toBeVisible();
     await expect.poll(() => focusedClass(page)).toContain("stage-goal");
   });
 
-  await test.step("a hint asks first, names the clean bonus, then focuses the new hint", async () => {
+  await test.step("a hint asks first, names the clean bonus, then focuses the new hint (on the Hints tab)", async () => {
+    await page.getByRole("tab", { name: /^Hints/ }).click();
     const trigger = page.locator(".hint-trigger");
     await expect(trigger).toContainText(/ends the \+10 clean bonus/);
     await trigger.click();
@@ -56,18 +59,20 @@ test("case play keeps focus, discloses bonus losses and explains finished stages
   });
 
   await test.step("a wrong answer marks the field invalid; a right one focuses the result", async () => {
-    const input = page.locator(".answer-form input");
+    await page.getByRole("tab", { name: /^Question/ }).click();
+    const input = page.locator("#stage .answer-form input");
+    const check = page.locator("#stage").getByRole("button", { name: /check answer/i });
     await input.fill("not a time");
-    await page.getByRole("button", { name: /check answer/i }).click();
+    await check.click();
     await expect(input).toHaveAttribute("aria-invalid", "true");
-    await expect(page.locator(".feedback")).toContainText(/nothing was charged/i);
+    await expect(page.locator("#stage .feedback")).toContainText(/nothing was charged/i);
     await input.fill("00:00:00");
-    await page.getByRole("button", { name: /check answer/i }).click();
-    await expect(page.locator(".feedback")).toContainText(/right format, wrong value/i);
+    await check.click();
+    await expect(page.locator("#stage .feedback")).toContainText(/right format, wrong value/i);
     await expect(input).toHaveAttribute("aria-invalid", "true");
 
     await input.fill(answerFor(CASE_ID, "q1"));
-    await page.getByRole("button", { name: /check answer/i }).click();
+    await check.click();
     await expect(page.locator(".result-title")).toBeFocused();
     // The 0 bonus says why, and the bought hint stays readable.
     await expect(page.locator(".breakdown")).toContainText(/lost: hint, wrong answer/);
@@ -79,7 +84,8 @@ test("case play keeps focus, discloses bonus losses and explains finished stages
     await expect.poll(() => focusedClass(page)).toContain("stage-goal");
   });
 
-  await test.step("reveal answer discloses the lost completion bonus, then focuses the result", async () => {
+  await test.step("reveal answer (on the Hints tab) discloses the lost completion bonus, then focuses the result", async () => {
+    await page.getByRole("tab", { name: /^Hints/ }).click();
     const trigger = page.locator(".reveal-trigger");
     await expect(trigger).toContainText(/−50 completion bonus/);
     await trigger.click();
@@ -87,6 +93,8 @@ test("case play keeps focus, discloses bonus losses and explains finished stages
     await expect(prompt).toContainText(/lose the \+50 completion bonus/);
     await expect(prompt.getByRole("button", { name: /keep trying/i })).toBeFocused();
     await prompt.getByRole("button", { name: /yes, reveal/i }).click();
+    // the revealed answer shows with its stage, on the Question tab
+    await expect(page.getByRole("tab", { name: /^Question/ })).toHaveAttribute("aria-selected", "true");
     await expect(page.locator(".result-title")).toBeFocused();
     await expect(page.locator(".answer-line .btn-copy")).toBeVisible();
   });
@@ -97,13 +105,15 @@ test("case play keeps focus, discloses bonus losses and explains finished stages
       expect(res.status(), await res.text()).toBe(200);
     }
     await page.reload();
+    await page.getByRole("tab", { name: /^Debrief/ }).click();
     await expect(page.locator(".stage-totals")).toBeVisible();
     const rows = page.locator(".stage-totals tbody tr");
     await expect(rows.nth(0)).toContainText(/1 hint · 1 wrong/);
     await expect(rows.nth(1)).toContainText(/answer revealed/);
     await expect(rows.nth(2)).toContainText(/clean/);
+    // the next case first (F8); the leaderboard second
+    await expect(page.locator(".debrief-next .btn-primary")).toHaveText("Next case →");
     await expect(page.locator(".debrief-next a[href='#/leaderboard']")).toBeVisible();
-    await expect(page.locator(".debrief-next a[href='#/cases']")).toBeVisible();
   });
 
   await test.step("debrief: the On this page contents jump to a heading and move focus there", async () => {

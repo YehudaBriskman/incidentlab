@@ -48,12 +48,16 @@ test("a member who finished the case earlier plays the event run, and only the c
   expect(globalBefore?.score ?? 0).toBeGreaterThan(0);
   const statsBefore = await statsOf(api);
 
-  // The case page offers the choice and says the earlier solve doesn't count tonight.
+  // A finished case opens on its debrief, which never shows the choice card (F6, #281): the status line's class
+  // event chip offers the choice and says the earlier solve doesn't count tonight.
   await page.addInitScript(() => localStorage.setItem("il.lang", "en"));
   await page.goto(`/#/case/${CASE_ID}`);
-  const choice = page.getByRole("region", { name: "A class event is live on this case" });
-  await expect(choice).toBeVisible();
-  await expect(choice).toContainText("E2E event class");
+  await expect(page.getByRole("tab", { name: /^Debrief/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("region", { name: "A class event is live on this case" })).toHaveCount(0);
+  const chip = page.locator("header.case-status .cs-event-chip");
+  await expect(chip).toContainText("E2E event class");
+  await chip.click();
+  const choice = page.getByRole("dialog", { name: "Which run counts" });
   await expect(choice).toContainText("doesn't count on the class board tonight");
   await choice.getByRole("button", { name: /Play the event run for E2E event class/ }).click();
 
@@ -62,8 +66,8 @@ test("a member who finished the case earlier plays the event run, and only the c
   await expect(run).toContainText("Event run");
   await expect(run).toContainText("E2E event class");
   await page.getByRole("button", { name: /ready/i }).click();
-  await page.locator(".answer-form input").fill(answerFor(CASE_ID, "q1"));
-  await page.locator(".answer-form").getByRole("button", { name: "Check" }).click();
+  await page.locator("#stage .answer-form input").fill(answerFor(CASE_ID, "q1"));
+  await page.locator("#stage .answer-form").getByRole("button", { name: "Check" }).click();
   await expect(page.locator("#stage .result-title")).toBeVisible();
 
   // The rest of the event run through the API, with the run named.
@@ -82,7 +86,8 @@ test("a member who finished the case earlier plays the event run, and only the c
   // Switching back shows the own run, finished as before.
   await page.reload();
   await expect(run).toBeVisible();
-  await run.getByRole("button", { name: "Switch to your own run" }).click();
+  await run.locator(".cs-event-chip").click();
+  await page.getByRole("dialog", { name: "Which run counts" }).getByRole("button", { name: "Switch to your own run" }).click();
   await expect(page.locator("header.case-status .cs-run")).toHaveCount(0);
   await expect(page.locator("header.case-status")).toContainText(/Debrief/);
   await owner.dispose();

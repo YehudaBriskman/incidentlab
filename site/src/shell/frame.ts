@@ -46,6 +46,16 @@ export function showPage(view: Pick<ViewResult, "nav" | "aside" | "sidebar" | "h
   }
 }
 
+/**
+ * Switches the current page between "scroll" and "fit" without remounting it: the case workspace (#281) fits the
+ * content area while its Evidence tab is open and scrolls on every other tab.
+ */
+export function setLayout(layout: "scroll" | "fit"): void {
+  if (parts === null) return;
+  if (layout === "fit") parts.content.setAttribute("data-layout", "fit");
+  else parts.content.removeAttribute("data-layout");
+}
+
 /** Reserves (or releases) the page-panel column before the next view has loaded, so nothing shifts. */
 export function reserveAside(on: boolean): void {
   if (on) document.documentElement.setAttribute("data-aside-page", "");

@@ -21,15 +21,17 @@ export type Who = "visitor" | "guest" | "player" | "admin";
 // The class pages (#182): `:class` and `:board` become the id and board token of a class the signed-in player (or
 // the site admin) creates before the scan.
 export const PAGES: Record<Who, readonly string[]> = {
-  visitor: ["/#/", "/#/home", "/#/cases", "/#/login", "/#/signup", "/#/leaderboard", `/#/case/${CASE}`, `/#/case/${CASE}/explorer`, "/#/classes", "/#/join/ABCDE-FGHJK"],
+  visitor: ["/#/", "/#/home", "/#/cases", "/#/login", "/#/signup", "/#/leaderboard", `/#/case/${CASE}?tab=question`, `/#/case/${CASE}?tab=evidence`, `/#/case/${CASE}?tab=commands`, "/#/classes", "/#/join/ABCDE-FGHJK"],
   // a guest (#176) sees the guest banner on every page, and the account menu says "Guest"
-  guest: ["/#/", "/#/home", `/#/case/${CASE}`, `/#/case/${CASE}/toolbox`, "/#/me", "/#/classes"],
+  guest: ["/#/", "/#/home", `/#/case/${CASE}?tab=question`, `/#/case/${CASE}?tab=commands`, `/#/case/${CASE}?tab=hints`, "/#/me", "/#/classes"],
   player: [
     "/#/",
     "/#/home",
-    `/#/case/${CASE}`,
-    `/#/case/${CASE}/toolbox`,
-    `/#/case/${CASE}/explorer`,
+    // the case workspace (#281): every tab of one page
+    `/#/case/${CASE}?tab=question`,
+    `/#/case/${CASE}?tab=evidence`,
+    `/#/case/${CASE}?tab=commands`,
+    `/#/case/${CASE}?tab=hints`,
     "/#/me",
     "/#/leaderboard",
     "/#/classes",

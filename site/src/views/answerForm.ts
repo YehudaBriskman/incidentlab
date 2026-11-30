@@ -1,10 +1,12 @@
 // The answer form of an active stage: the field with its free format check, the cooldown after a rate limit, the
-// draft kept across redraws, and the submit that charges a wrong answer. The case stage uses it today; the
-// Explorer and the Toolbox can dock the same form (#215), so it owns no layout and knows nothing about the page
-// around it: the host gets callbacks and disposes it on every redraw.
+// draft kept across redraws, and the submit that charges a wrong answer. The Question tab shows the full form; the
+// case workspace's answer dock (#281) shows the compact one on the Evidence, Commands and Hints tabs. It owns no
+// layout and knows nothing about the page around it: the host gets callbacks and disposes it on every redraw.
+// Two live forms of one stage (the Question tab's and the dock) are peers: typing in one fills the other, and a
+// rate-limit cooldown started in one disables both.
 //
 //   const af = answerForm({ caseId, questionId, question, stage, index, cleanOpen, onSolved, onWrong, onServerProgress });
-//   container.append(af.form);         // and, on narrow screens, af.bar?.el
+//   container.append(af.form);         // and, on phones, af.bar?.el
 //   cleanups.add(af.dispose);          // on redraw: stops the cooldown ticker and the bar's observers
 import { SCORING, type ProgressView, type QuestionId, type StageProgress } from "../../shared/contract";
 import type { Question } from "../../shared/case";
@@ -27,6 +29,10 @@ const drafts = new Map<string, string>();
 /** Answer cooldown end (epoch ms) per "caseId:questionId": survives redraws (hint, reveal, language). */
 const cooldowns = new Map<string, number>();
 
+/** The live forms per "caseId:questionId" (the Question tab's and the dock's): drafts and cooldowns reach both. */
+type Peer = { readonly input: HTMLInputElement; readonly cooldown: (until: number) => void };
+const peers = new Map<string, Set<Peer>>();
+
 /** Signing out (or switching player) drops every unchecked draft. */
 export function clearAnswerDrafts(): void {
   drafts.clear();
@@ -44,6 +50,13 @@ export type AnswerFormOptions = {
   readonly cleanOpen: boolean;
   /** Also build the phone answer bar, a second way into this form (see `AnswerBar`). */
   readonly withBar?: boolean;
+  /**
+   * "full" (default): label, format line and field. "dock": the compact row of the workspace's answer dock: the
+   * label is for screen readers, the format is the placeholder and the ⓘ, and the ids are prefixed with "dock-".
+   */
+  readonly variant?: "full" | "dock";
+  /** A quiet note shown under the field from the start (not announced): "✓ Stage 1 solved +143" after a solve. */
+  readonly note?: string;
   /** The server accepted the answer: `next` has the stage solved. The form has announced it. */
   readonly onSolved: (next: ProgressView) => void;
   /** A wrong answer was charged: the stage's new progress (the host refreshes its meter). */
@@ -111,10 +124,12 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
   };
 
   const kind = formatKind(q.answerFormat);
-  const inputId = `answer-${id}`;
+  const dock = opts.variant === "dock";
+  const pre = dock ? "dock-" : "";
+  const inputId = `${pre}answer-${id}`;
   const input = h("input", {
     id: inputId,
-    class: "input input-lg mono",
+    class: dock ? "input mono" : "input input-lg mono",
     type: "text",
     dir: "ltr",
     autocomplete: "off",
@@ -125,12 +140,17 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
     inputmode: formatInputMode(kind),
     maxlength: "200",
     placeholder: formatPlaceholder(kind),
-    "aria-describedby": `fmt-${id} feedback-${id}`,
+    "aria-describedby": `${pre}fmt-${id} ${pre}feedback-${id}`,
   });
   input.value = drafts.get(key) ?? "";
-  const submit = h("button", { type: "submit", class: "btn btn-primary btn-lg answer-submit" }, TP().checkAnswer);
-  const feedback = h("p", { id: `feedback-${id}`, class: "feedback", role: "status" });
+  const submit = h("button", { type: "submit", class: `btn btn-primary ${dock ? "" : "btn-lg "}answer-submit` }, dock ? TP().answerBarCheck : TP().checkAnswer);
+  const checkLabel = (): string => (dock ? TP().answerBarCheck : TP().checkAnswer);
+  const feedback = h("p", { id: `${pre}feedback-${id}`, class: "feedback", role: "status" });
   if (s.wrongAttempts > 0) feedback.textContent = TG().wrongSoFarCost(s.wrongAttempts, wrongPenalty(s.wrongAttempts));
+  else if (opts.note !== undefined) {
+    feedback.className = "feedback is-ok";
+    feedback.textContent = opts.note;
+  }
   const setInvalid = (message: string): void => {
     input.setAttribute("aria-invalid", "true");
     feedback.className = "feedback is-wrong";
@@ -139,6 +159,12 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
   input.addEventListener("input", () => {
     drafts.set(key, input.value);
     if (input.getAttribute("aria-invalid") === "true") input.removeAttribute("aria-invalid");
+    // the peer's own listener keeps its phone bar in step; equal values end the round trip
+    for (const peer of peers.get(key) ?? []) {
+      if (peer.input === input || peer.input.value === input.value) continue;
+      peer.input.value = input.value;
+      peer.input.dispatchEvent(new Event("input"));
+    }
   });
 
   // Rate-limit cooldown. The end time lives in `cooldowns`, so a redraw (hint, reveal, language) keeps
@@ -161,7 +187,7 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
       if (cooldown !== null) window.clearInterval(cooldown);
       cooldowns.delete(key);
       submit.disabled = false;
-      submit.textContent = TP().checkAnswer;
+      submit.textContent = checkLabel();
       feedback.className = "feedback";
       feedback.textContent = T().canTryAgain;
       return false;
@@ -175,17 +201,24 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
     else cooldowns.delete(key);
   }
 
-  // Scoring fine print: read by screen readers in place, shown to sighted players on the ⓘ beside the format.
+  // Scoring fine print: read by screen readers in place, shown to sighted players on the ⓘ. The ⓘ sits inline
+  // beside the label (F15, #281), so it never wraps onto a line of its own; the dock keeps it in the field's row.
   const costText = TP().costNote(SCORING.WRONG_COST, SCORING.WRONG_CAP, SCORING.CLEAN_BONUS, opts.cleanOpen);
   const costNote = h("p", { class: "visually-hidden cost-note" }, costText);
-  const costInfo = h("button", { type: "button", class: "info-dot", "aria-label": costText }, "i");
-  tooltip(costInfo, costText);
+  const infoText = dock ? `${T().format} ${q.answerFormat}. ${costText}` : costText;
+  const costInfo = h("button", { type: "button", class: "info-dot", "aria-label": infoText }, "i");
+  tooltip(costInfo, dock ? h("span", {}, T().format, " ", formatText(q.answerFormat), h("br", {}), costText) : costText);
   const form = h(
     "form",
-    { class: "answer-form", id: `form-${id}`, novalidate: true },
-    h("label", { class: "answer-label", for: inputId }, T().yourAnswer),
-    h("p", { id: `fmt-${id}`, class: "muted small answer-format-line" }, T().format, " ", formatText(q.answerFormat), costInfo),
-    h("div", { class: "answer-row" }, input, submit),
+    // The dock's form is its own class, so `.answer-form` still names the Question tab's form alone.
+    { class: dock ? "dock-form" : "answer-form", id: `${pre}form-${id}`, novalidate: true },
+    dock
+      ? h("label", { class: "visually-hidden", for: inputId }, TP().answerBarInput(opts.index))
+      : h("div", { class: "answer-label-row" }, h("label", { class: "answer-label", for: inputId }, T().yourAnswer), costInfo),
+    dock
+      ? h("p", { id: `${pre}fmt-${id}`, class: "visually-hidden" }, T().format, " ", q.answerFormat)
+      : h("p", { id: `${pre}fmt-${id}`, class: "muted small answer-format-line" }, T().format, " ", formatText(q.answerFormat)),
+    h("div", { class: "answer-row" }, input, dock ? costInfo : null, submit),
     feedback,
     costNote,
   );
@@ -212,7 +245,7 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
     const done = (): void => {
       busy = false;
       submit.removeAttribute("aria-disabled");
-      if (!cooldowns.has(key)) submit.textContent = TP().checkAnswer;
+      if (!cooldowns.has(key)) submit.textContent = checkLabel();
     };
     submitAnswer(caseId, id, answer)
       .then(({ correct, progress: next }) => {
@@ -242,7 +275,9 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
         const server = recoverFromWrite(err);
         if (server !== null) return opts.onServerProgress(server);
         if (err instanceof ApiError && err.isRateLimited) {
-          startCooldown(Date.now() + (err.retryAfterSeconds ?? 60) * 1000);
+          const until = Date.now() + (err.retryAfterSeconds ?? 60) * 1000;
+          startCooldown(until);
+          for (const peer of peers.get(key) ?? []) if (peer !== self) peer.cooldown(until);
           return;
         }
         feedback.className = "feedback is-wrong";
@@ -250,11 +285,18 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
       });
   });
 
+  const self: Peer = { input, cooldown: startCooldown };
+  const group = peers.get(key) ?? new Set<Peer>();
+  group.add(self);
+  peers.set(key, group);
+
   const dispose = (): void => {
     for (const t of intervals) window.clearInterval(t);
     intervals.clear();
     for (const stop of stops) stop();
     stops.clear();
+    group.delete(self);
+    if (group.size === 0 && peers.get(key) === group) peers.delete(key);
   };
   return { form, input, bar, dispose };
 }
@@ -310,6 +352,7 @@ function answerBar(index: number, form: HTMLFormElement, input: HTMLInputElement
   const mirror = (): void => {
     note.textContent = feedback.textContent ?? "";
     note.classList.toggle("is-wrong", feedback.classList.contains("is-wrong"));
+    note.classList.toggle("is-ok", feedback.classList.contains("is-ok"));
     if (input.getAttribute("aria-invalid") === "true") barInput.setAttribute("aria-invalid", "true");
     else barInput.removeAttribute("aria-invalid");
     barSubmit.disabled = submit.disabled;
