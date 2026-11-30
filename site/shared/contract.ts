@@ -256,7 +256,37 @@ export type Schedule = z.infer<typeof ScheduleSchema>;
 
 // ---- live event -------------------------------------------------------------
 
-export const AnnouncementSchema = z.object({ text: z.string().trim().min(1).max(280), level: z.enum(["info", "warning"]) });
+/**
+ * Who a site announcement is for (#228): everyone, signed-in players with an account, guests, or the active members
+ * of one class. A class's own announcement is always for its members, so its audience stays "everyone".
+ */
+export const ANNOUNCEMENT_AUDIENCES = ["everyone", "signed-in", "guests", "class"] as const;
+export const AnnouncementAudienceSchema = z.enum(ANNOUNCEMENT_AUDIENCES);
+export type AnnouncementAudience = z.infer<typeof AnnouncementAudienceSchema>;
+/** Audiences the public, CDN-cached GET /api/event may carry; the others ride on GET /api/session only. */
+export const PUBLIC_ANNOUNCEMENT_AUDIENCES: readonly AnnouncementAudience[] = ["everyone", "guests"];
+export const ANNOUNCEMENT_MAX = 280;
+export const AnnouncementSchema = z
+  .object({
+    /** the English text (before #228 the only text); may be empty when the Hebrew one is set */
+    text: z.string().trim().max(ANNOUNCEMENT_MAX),
+    level: z.enum(["info", "warning"]),
+    // additive (#228): every announcement stored before parses with these defaults
+    /** the Hebrew text; each language falls back to the other when its own is empty */
+    textHe: z.string().trim().max(ANNOUNCEMENT_MAX).default(""),
+    audience: AnnouncementAudienceSchema.default("everyone"),
+    /** the class an "audience: class" site announcement is for */
+    classId: z.string().regex(/^[0-9A-Za-z]{12}$/, "invalid class id").nullable().default(null),
+    /** shown only on this case's routes (null: every route) */
+    caseId: CaseIdSchema.nullable().default(null),
+  })
+  .refine((a) => a.text !== "" || a.textHe !== "", "an announcement needs a text")
+  .refine((a) => a.audience !== "class" || a.classId !== null, "pick the class the announcement is for");
+export type Announcement = z.infer<typeof AnnouncementSchema>;
+
+/** The text to show in `lang`, falling back to the other language when that one is empty. */
+export const announcementText = (a: Pick<Announcement, "text" | "textHe">, lang: "en" | "he"): string =>
+  lang === "he" ? (a.textHe !== "" ? a.textHe : a.text) : a.text !== "" ? a.text : a.textHe;
 
 export const EventSchema = z.object({
   name: z.string().trim().max(80),
@@ -485,11 +515,54 @@ export type AdminPasswordResetRequest = z.infer<typeof AdminPasswordResetRequest
 export const AdminPasswordResetRequestsResponseSchema = z.object({ requests: z.array(AdminPasswordResetRequestSchema) });
 // POST /api/auth/logout (body {}) -> 204, clears the cookie
 // GET  /api/me -> {account}   (401 when not signed in)
+// ---- in-app notices (#233) -------------------------------------------------
+// A small per-account inbox: `notice:<accountId>:<isoTs>:<rand>` records, at most NOTICE_CAP per account, each
+// gone NOTICE_TTL_DAYS after it was written. GET /api/session carries it (no request of its own, no polling).
+// POST /api/me/notices/read {} -> {notices}: marks every notice read (one account write).
+export const NOTICE_CAP = 20;
+export const NOTICE_TTL_DAYS = 60;
+export const NOTICE_KINDS = [
+  "class-join-approved",
+  "class-join-declined",
+  "case-review-approved",
+  "case-review-rejected",
+  "author-access-granted",
+  "author-access-declined",
+  "password-reset-approved",
+] as const;
+export const NoticeKindSchema = z.enum(NOTICE_KINDS);
+export type NoticeKind = z.infer<typeof NoticeKindSchema>;
+export const NoticeSchema = z.object({
+  id: z.string(),
+  /** a string, not the enum: a browser older than the server shows a kind it doesn't know as a generic notice */
+  kind: z.string(),
+  createdAt: z.string(),
+  read: z.boolean(),
+  classId: z.string().nullable().default(null),
+  className: z.string().nullable().default(null),
+  caseId: z.string().nullable().default(null),
+  caseTitle: z.string().nullable().default(null),
+  /** the reviewer's note on a case review */
+  note: z.string().nullable().default(null),
+});
+export type Notice = z.infer<typeof NoticeSchema>;
+export const NoticesSchema = z.object({ unread: z.number().int().min(0), items: z.array(NoticeSchema) });
+export type Notices = z.infer<typeof NoticesSchema>;
+export const EMPTY_NOTICES: Notices = { unread: 0, items: [] };
+export const NoticesResponseSchema = z.object({ notices: NoticesSchema });
+
 // GET  /api/session -> {account | null}   (always 200: the signed-out probe the browser uses, so a visitor's console stays clean)
 export const SessionResponseSchema = z.object({
   account: AccountViewSchema.nullable(),
   /** additive (#184): true when the account may have private cases to play; the browser then asks GET /api/me/cases */
   privateCases: z.boolean().default(false),
+  /**
+   * additive (#228): the site announcement when its audience is signed-in players or a class this account is in.
+   * Those never ride on the public GET /api/event, so strangers never see them.
+   */
+  announcement: AnnouncementSchema.nullable().default(null),
+  /** additive (#233): the account's inbox (empty for guests, the site admin and signed-out visitors) */
+  notices: NoticesSchema.default(EMPTY_NOTICES),
 });
 
 // ---- guests (#176) --------------------------------------------------------

@@ -19,6 +19,7 @@ import type { AccountRecord, ProgressRecord, SessionRecord } from "../domain/typ
 import { GlobalBoardRepository, ScoreRepository } from "./board-repositories.ts";
 import { ClassRepository } from "./class-repository.ts";
 import { ResetRequestRepository } from "./reset-request-repository.ts";
+import { NoticeRepository } from "./notice-repository.ts";
 import { mapWithConcurrency } from "./KvStore.ts";
 import type { KvStore, Versioned } from "./KvStore.ts";
 
@@ -251,6 +252,7 @@ export type Repositories = {
   readonly globalBoard: GlobalBoardRepository;
   readonly classes: ClassRepository;
   readonly resetRequests: ResetRequestRepository;
+  readonly notices: NoticeRepository;
 };
 
 export const createRepositories = (kv: KvStore): Repositories => ({
@@ -265,4 +267,5 @@ export const createRepositories = (kv: KvStore): Repositories => ({
   globalBoard: new GlobalBoardRepository(kv),
   classes: new ClassRepository(kv),
   resetRequests: new ResetRequestRepository(kv),
+  notices: new NoticeRepository(kv),
 });

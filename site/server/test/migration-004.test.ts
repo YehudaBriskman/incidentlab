@@ -52,7 +52,7 @@ test("migration 004 creates Class 1 from today's class: dry run, apply, then a n
   assert.equal(record.joinCode, "night-owls");
   assert.equal(record.memberLimit, 60);
   assert.deepEqual(record.schedule, { timezone: "Asia/Jerusalem", defaultCaseId: "alpha", days: { "2026-12-01": "beta" } });
-  assert.deepEqual(record.event, { name: "Finals", startsAt: "2026-12-01T10:00:00Z", endsAt: "2026-12-01T12:00:00Z", freezeAt: "2026-12-01T11:45:00Z", announcement: { text: "Good luck", level: "info" } });
+  assert.deepEqual(record.event, { name: "Finals", startsAt: "2026-12-01T10:00:00Z", endsAt: "2026-12-01T12:00:00Z", freezeAt: "2026-12-01T11:45:00Z", announcement: { text: "Good luck", level: "info", textHe: "", audience: "everyone", classId: null, caseId: null } });
   assert.deepEqual(record.caseIds, []);
   assert.deepEqual((await kv.get(`classcode:${sha256Hex(normalizeClassCode("NIGHT OWLS"))}`))?.data, { classId: DEFAULT_CLASS_ID });
   assert.deepEqual(await kv.listKeys(`classmember:${DEFAULT_CLASS_ID}:`), [`classmember:${DEFAULT_CLASS_ID}:AAAAAAAAAAAA`, `classmember:${DEFAULT_CLASS_ID}:BBBBBBBBBBBB`]);
