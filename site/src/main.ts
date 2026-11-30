@@ -1,7 +1,19 @@
 import "./styles.css";
 import { applyLang, getLang, isRelabel, loadHebrew, noteRoute } from "./i18n/i18n";
 import { T } from "./i18n/strings-player";
-import { caseSummary, catalogFailed, catalogLoading, catalogReady, loadAllCases, loadCase, reloadCatalog } from "./content/load";
+import {
+  caseSummary,
+  catalogFailed,
+  catalogLoading,
+  catalogReady,
+  catalogRevalidated,
+  catalogSettled,
+  loadAllCases,
+  loadCase,
+  onCatalogChange,
+  reloadCatalog,
+  snapshotChanged,
+} from "./content/load";
 import { h, setChildren } from "./lib/dom";
 import type { View, ViewResult } from "./shell/types";
 import { closeOverlays, toast } from "./lib/overlay";
@@ -48,6 +60,17 @@ function start(): void {
 
   window.addEventListener("hashchange", route);
   route();
+  // A case drawn from the catalog snapshot that the live catalog has since dropped or republished: draw it again
+  // from the live catalog (its new content, or the "not found" card). Once per page load at most (#244).
+  const redrawn = new Set<string>();
+  onCatalogChange(() => {
+    const parts = window.location.hash.replace(/^#\/?/, "").split("?")[0]?.split("/") ?? [];
+    const id = parts[0] === "case" && parts[1] !== undefined ? decodeURIComponent(parts[1]) : null;
+    if (id === null || redrawn.has(id) || !snapshotChanged(id)) return;
+    redrawn.add(id);
+    caseViews?.stopCaseTimers(); // so the router mounts the case again instead of adopting the page on screen
+    route();
+  });
 }
 
 /* ---------- global safety net: never white-screen ---------- */
@@ -418,11 +441,13 @@ function route(): void {
         notFound(TO().notOnRunbook);
         return;
       }
-      if (catalogLoading()) {
-        // Cold deep link: the catalog has not answered yet. Wait for it once, then decide.
+      if (catalogLoading() || (!isKnownCase(id) && !catalogSettled())) {
+        // Cold deep link: the catalog has not answered yet (or the snapshot doesn't list this case: it may be
+        // newer). Wait for the live catalog once, then decide. The page's code loads meanwhile.
         loadingView();
+        if (sub === undefined) void loadCaseViews().catch(() => undefined);
         const token = routeToken;
-        void catalogReady.then(() => {
+        void (catalogLoading() ? catalogReady : catalogRevalidated()).then(() => {
           if (token === routeToken) route();
         });
         return;
