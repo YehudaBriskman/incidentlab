@@ -122,14 +122,15 @@ credit-based pricing**: it charges credits per production deploy and per GB, and
   | `#/leaderboard` | 1 → 1 | 0 → 0 |
   | `#/classes`, `#/settings` | 2 → 2 | 1 → 0 |
   | `#/class/<id>` | 2 → 2 | 1 → 1 (its own detail) |
-| `#/case/<id>` (one page since #299: question, Explorer and Commands tabs) | 3 → 3 (session, progress, classes) | 1 → 1 (its progress; classes from the shared copy, as before) |
-  | Reload within a minute (`#/home`) | 3 → 0 | |
+  | `#/case/<id>` (one page since #299: question, Explorer and Commands tabs) | 3 → 3 (session, progress, classes) | 1 → 1 (its progress; classes from the shared copy, as before) |
+  | Back to the app within a minute (back, or a link back from a static page) | 3 → 0 | |
+  | Reload (asks for fresh data: an owner may have changed the role, a class admin approved) | 3 → 3 | |
 
-  The sequence load home → cases → me → leaderboard → classes → class → settings → home → me → home → reload
-  cost **20 calls before and 4 after**. After a solve the next home or My stats view asks once for stats (the
-  write dropped the copy). Budget: a class-night player who goes back to home or My stats about eight times cost
+  The sequence load home → cases → me → leaderboard → classes → class → settings → home → me → home cost **17
+  calls before and 4 after**. After a solve, or after opening a case the stats copy shows as not started, the next
+  home or My stats view asks once for stats (the copy was dropped). Budget: a class-night player who goes back to home or My stats about eight times cost
   about 12 such calls, now about 4 (one per solve that changed the stats), so a night of 60 saves about 500 calls,
-  and a month of the 30 nights above about 15,000 (12% of the allowance). Daily play saves about 16 calls per
+  and a month of the 30 nights above about 15,000 (12% of the allowance). Daily play saves about 13 calls per
   session like the sequence above.
   - **Own fresh score.** The boards stay CDN-cached and unpurged by solves; the tab adds the points its own
     writes just earned to the player's row ("updating…") until a board answer generated after the solve arrives

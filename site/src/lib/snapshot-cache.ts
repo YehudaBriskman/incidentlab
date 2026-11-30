@@ -1,6 +1,6 @@
 // Short-lived copies of personalised API answers (#245): the session, My stats and my classes, kept in this tab's
-// sessionStorage for about a minute, so moving between home, a case and My stats (or reloading) asks the server
-// once instead of on every route. They never leave the browser and never reach the CDN.
+// sessionStorage for about a minute, so moving between home, a case and My stats (or coming back to the page)
+// asks the server once instead of on every route. They never leave the browser and never reach the CDN.
 //
 // Rules:
 // - Each copy names the account it belongs to; another account's copy is ignored.
@@ -10,6 +10,8 @@
 // - Signing in or out anywhere bumps a session epoch in localStorage, which every tab's copies carry: a copy from
 //   before the epoch (another account in another tab) is ignored. `clearAllSnapshots` drops every copy.
 // - A write that changes the data calls `clear()`. A call that started before the clear does not save its answer.
+// - A reload is the player asking for fresh data (an owner may have changed their role, a class admin approved
+//   them): it starts without the stored copies. Other page loads in the tab (back, a link back) use them.
 import { z } from "zod";
 
 /** The part of Web Storage the cache uses (tests pass a Map-backed one). */
@@ -53,6 +55,16 @@ function currentEpoch(): string {
   }
 }
 
+/** This page load is a reload (the browser's Reload, or location.reload()). */
+function isReload(): boolean {
+  try {
+    const nav = performance.getEntriesByType("navigation")[0];
+    return nav !== undefined && "type" in nav && nav.type === "reload";
+  } catch {
+    return false;
+  }
+}
+
 const caches = new Set<{ clear: () => void }>();
 
 /** Signed in, out or as someone else: every tab's copies from before now stop counting, and this tab's go. */
@@ -93,6 +105,8 @@ export function createSnapshotCache<S extends z.ZodType>(options: {
   readonly schema: S;
   readonly storage?: () => KeyValueStorage | null;
   readonly now?: () => number;
+  /** start without the stored copy (default: when this page load is a reload) */
+  readonly fresh?: boolean;
 }): SnapshotCache<z.infer<S>> {
   type T = z.infer<S>;
   const key = PREFIX + options.name;
@@ -101,6 +115,13 @@ export function createSnapshotCache<S extends z.ZodType>(options: {
   let memory: Entry<T> | null = null;
   let generation = 0;
   let inFlight: { readonly account: string; readonly generation: number; readonly promise: Promise<T> } | null = null;
+  if (options.fresh ?? isReload()) {
+    try {
+      storage()?.removeItem(key);
+    } catch {
+      /* storage blocked: nothing is stored either */
+    }
+  }
 
   const readStored = (): Entry<T> | null => {
     if (memory !== null) return memory;

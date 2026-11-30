@@ -100,6 +100,17 @@ test("signing in or out (in any tab) makes every earlier copy stop counting", as
   assert.equal(a.cache.peek("acc-1"), null, "this tab's own cache dropped it too");
 });
 
+test("a reload starts without the stored copy (the player asked for fresh data)", async () => {
+  const tabStorage = memoryStorage();
+  const t = setup(tabStorage);
+  await t.cache.load("acc-1", t.fetch);
+  const back = createSnapshotCache({ name: "stats", schema: Stats, storage: () => tabStorage, now: () => 1_000_000, fresh: false });
+  assert.notEqual(back.peek("acc-1"), null, "back or a link back: the copy serves");
+  const reloaded = createSnapshotCache({ name: "stats", schema: Stats, storage: () => tabStorage, now: () => 1_000_000, fresh: true });
+  assert.equal(reloaded.peek("acc-1"), null);
+  assert.equal(tabStorage.getItem("il.swr.stats"), null);
+});
+
 test("clear() drops the copy, and a call already in flight does not save its old answer", async () => {
   const t = setup();
   await t.cache.load("acc-1", t.fetch);

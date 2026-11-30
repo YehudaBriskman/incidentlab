@@ -87,12 +87,18 @@ test("a signed-in navigation asks for the session, stats and classes once", asyn
   await settle(page);
   expect(api.take()).toEqual([`GET /api/classes/${classIds[0] ?? ""}`]);
 
-  // A reload within the minute needs no session, stats or classes call either.
+  // Coming back to the app within the minute (here from a static page) needs no session, stats or classes call.
+  await page.goto("/accessibility.html");
   await page.goto("/#/home");
-  await page.reload();
   await expect(page.getByRole("region", { name: "Your classes" })).toContainText("E2E calls A");
   await settle(page);
   expect(api.take()).toEqual([]);
+
+  // A reload is a request for fresh data: it asks again.
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Your classes" })).toContainText("E2E calls A");
+  await settle(page);
+  expect(api.take().sort()).toEqual(["GET /api/classes", "GET /api/me/stats", "GET /api/session"]);
 });
 
 test("a write is never hidden by the copy: a joined class and a solve show at once", async ({ page, browser, baseURL }) => {
