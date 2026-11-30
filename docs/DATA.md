@@ -7,7 +7,7 @@ click may lose it. This document is the contract for anyone changing stored reco
 
 | Store | What | Notes |
 |---|---|---|
-| `incidentlab-v2` | Live data: `account:`, `username:`, `session:`, `progress:<case>:<account>`, `score:<account>`, `globalboard:<account>`, `class:`, `classcode:`, `classmember:`, `memberof:` (#179), `eventprogress:` (#253), `resetrequest:` (#254), `authorrequest:` (#234), `config:*` (schedule, settings, event, migrations ledger, `config:usage` #235), `firstblood:`, `audit:`, `trash:`, `legacy:`, `ratelimit:`, `case:`, `evidence:` (binary), `upload:` | Never rename. A new name means an empty store. That's how round-1 players were orphaned. |
+| `incidentlab-v2` | Live data: `account:`, `username:`, `session:`, `progress:<case>:<account>`, `score:<account>`, `globalboard:<account>`, `class:`, `classcode:`, `classmember:`, `memberof:` (#179), `eventprogress:` (#253), `resetrequest:` (#254), `authorrequest:` (#234), `notice:` (#233), `config:*` (schedule, settings, event, migrations ledger, `config:usage` #235), `firstblood:`, `audit:`, `trash:`, `legacy:`, `ratelimit:`, `case:`, `evidence:` (binary), `upload:` | Never rename. A new name means an empty store. That's how round-1 players were orphaned. |
 | `incidentlab-backups` | `daily/<YYYY-MM-DD>.json` snapshots, 30 days | Written by the scheduled function `backup-daily` |
 | `incidentlab-players` | Round-1 anonymous players (pre-accounts) | Read-only. Migration 002 copies it to `legacy:<id>` |
 | `~/.incidentlab-backups/` (your machine) | Pre-deploy, pre-migrate, pre-restore and manual snapshots | Mode 600, never in the repo |
@@ -107,6 +107,18 @@ credit-based pricing**: it charges credits per production deploy and per GB, and
   private cases, at most one `memberof:` listing otherwise. Only when it is true does the browser call
   `GET /api/me/cases` (`no-store`), once per page load or sign-in. Private content is `no-store` too: a call per
   case open, for the few players who can see one. Public content stays CDN-cached.
+- **Targeted announcements (#228)** add no call. An announcement for everyone or guests stays on the CDN-cached
+  `/api/event`; one for signed-in players or a class is left off it and rides on `GET /api/session`, which the
+  browser already makes once per page load. That costs the session call one `config:event` read, plus one class and
+  one membership read when the audience is a class. A class's own note scoped to a case shows on that case's pages
+  from the class lookup the case page already makes (`GET /api/classes`, shared and cached 10 minutes). Edits to a
+  targeted announcement reach a player on their next page load (the event poll still updates the public ones).
+- **In-app notices (#233)** add no polling and no call on a page load: the inbox rides on `GET /api/session`. An
+  account whose `noticesAt` is null or older than 60 days costs no storage operation; otherwise one
+  `notice:<accountId>:` listing plus one read per live notice (at most 20). A sign-in makes one more session call to
+  fetch the new account's inbox (sign-ins are rare). "Mark all read" is one `POST` and one account write. Writing a
+  notice (a join decided, a review, an author-access decision, an approved reset) costs one record, one account
+  write (`noticesAt`) and one listing to keep the cap, on a request that was being made anyway.
 - **Scale check (#185).** `tests/load/seed-scale.ts` fills an in-memory store with a public-site-sized data set:
   2,000 accounts (200 guests, 563 opted in to the global board), 20 cases with 9,369 progress records and a
   `score:` summary per account, and 100 classes of 10 to 60 members (3,490 memberships). `tests/load/scale-check.ts`
@@ -231,6 +243,7 @@ They contain the answer keys, so they are never committed, deployed or put under
 | Key | Holds | Notes |
 |---|---|---|
 | `score:<accountId>` | `ScoreRecord` (`site/server/domain/score.ts`) | `{total, stagesSolved, casesCompleted, firstBloods, lastSolveAt}` plus `cases`: per case, every solved stage with its points and solve time, and the completion bonus with its time. Always derived from the account's progress records. `ScoreService` re-derives a case's part after each solve or reveal, admin reset, account delete and trash restore. It writes with `setIfMatch` and re-reads the progress record after the summary, so retries and races can't double-count. |
+| `notice:<accountId>:<isoTs>:<rand>` (#233) | `{schemaVersion, accountId, kind, createdAt, classId, className, caseId, caseTitle, note}` | One in-app notice. Additive prefix. At most 20 per account (the oldest go when a new one is written) and gone 60 days after it was written (weekly hygiene). Read state is not on the record: the account's `noticesReadAt` (additive, default null) marks everything written up to then as read, and `noticesAt` (additive, default null) is the newest notice's time, so the session call skips the listing for an account with none. |
 | `globalboard:<accountId>` | `{accountId, since}` | Exists only while the account opts in (`PUT /api/me/board`). The public board lists this prefix and reads only those accounts and their summaries. |
 
 The account's `showOnGlobalBoard` flag is the player's choice. The board also checks that the account is
@@ -386,6 +399,7 @@ same pass by hand: a dry run that only reads and reports, then `--apply`, which 
 | `audit:` | key timestamp older than 90 days | deleted; keys that don't start with a timestamp are left alone |
 | `trash:` | past the 7-day restore window | deleted (Recently deleted drops them too, but only when someone opens it) |
 | `resetrequest:` (#254) | past `expiresAt` (7 days after the request) | deleted, whatever the status |
+| `notice:` (#233) | key timestamp 60 days ago or more | deleted (the session call already hides them); a listing only, no reads |
 
 A restored guest still has its old `lastSeenAt`, so the next weekly run trashes it again unless it plays.
 Cost: one listing per prefix plus one read per `account:`, `session:` and `ratelimit:` key, once a week. It
