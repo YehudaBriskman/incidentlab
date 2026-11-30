@@ -1,5 +1,5 @@
 import "./styles.css";
-import { applyLang, isRelabel, noteRoute } from "./i18n/i18n";
+import { applyLang, getLang, isRelabel, loadHebrew, noteRoute } from "./i18n/i18n";
 import { T } from "./i18n/strings-player";
 import { caseSummary, catalogFailed, catalogLoading, catalogReady, loadAllCases, loadCase, reloadCatalog } from "./content/load";
 import { h, setChildren } from "./lib/dom";
@@ -22,27 +22,33 @@ import { focusRoute } from "./shell/routeFocus";
 import { parseSettingsRoute } from "./lib/settings-route";
 import { legacyCaseRedirect, paneRedirect } from "./lib/case-tabs";
 
-applySettings(loadSettings()); // settings-boot.js already did this before first paint; resync in case it failed
-applyLang();
-labelStatic();
-
 const root = document.getElementById("app");
 if (!(root instanceof HTMLElement)) throw new Error("#app root missing");
 const appRoot: HTMLElement = root;
 
-/* ---------- app frame: global nav, top bar, content area (src/shell/) ---------- */
-const navEl = document.getElementById("app-nav");
-if (navEl instanceof HTMLElement) mountNav(navEl);
-const topbarEl = document.querySelector("header.topbar");
-if (topbarEl instanceof HTMLElement) mountTopbar(topbarEl);
-const contentEl = document.querySelector("main.app-content");
-const pageHeaderEl = document.querySelector(".page-header");
-const asideEl = document.querySelector("aside.page-aside");
-const noticeEl = document.querySelector(".app-notice");
-if (contentEl instanceof HTMLElement && pageHeaderEl instanceof HTMLElement && asideEl instanceof HTMLElement && noticeEl instanceof HTMLElement) {
-  initFrame({ content: contentEl, header: pageHeaderEl, aside: asideEl, notice: noticeEl });
+/** Draws the frame and the first route; in Hebrew only once its tables are in (`boot` at the end of this file). */
+function start(): void {
+  applySettings(loadSettings()); // settings-boot.js already did this before first paint; resync in case it failed
+  applyLang();
+  labelStatic();
+
+  /* ---------- app frame: global nav, top bar, content area (src/shell/) ---------- */
+  const navEl = document.getElementById("app-nav");
+  if (navEl instanceof HTMLElement) mountNav(navEl);
+  const topbarEl = document.querySelector("header.topbar");
+  if (topbarEl instanceof HTMLElement) mountTopbar(topbarEl);
+  const contentEl = document.querySelector("main.app-content");
+  const pageHeaderEl = document.querySelector(".page-header");
+  const asideEl = document.querySelector("aside.page-aside");
+  const noticeEl = document.querySelector(".app-notice");
+  if (contentEl instanceof HTMLElement && pageHeaderEl instanceof HTMLElement && asideEl instanceof HTMLElement && noticeEl instanceof HTMLElement) {
+    initFrame({ content: contentEl, header: pageHeaderEl, aside: asideEl, notice: noticeEl });
+  }
+  new MutationObserver(() => applyPendingRestore()).observe(appRoot, { childList: true, subtree: true });
+
+  window.addEventListener("hashchange", route);
+  route();
 }
-new MutationObserver(() => applyPendingRestore()).observe(appRoot, { childList: true, subtree: true });
 
 /* ---------- global safety net: never white-screen ---------- */
 // Uncaught errors become error toasts (lib/overlay.ts): they stay until dismissed and repeats count up.
@@ -185,8 +191,9 @@ function loadingView(): void {
 function lazyView(load: () => Promise<View>): void {
   if (!isRelabel() || appRoot.childElementCount === 0) loadingView();
   const token = routeToken;
-  load()
-    .then((view) => {
+  // The lazy pages' Hebrew tables (the case, its tools, the console) load beside their code.
+  Promise.all([load(), getLang() === "he" ? loadHebrew("more").catch(() => undefined) : undefined])
+    .then(([view]) => {
       if (token === routeToken) mount(view());
       clearReloadGuard(sessionStore()); // this route's code loaded and ran: a later deploy may reload once again
     })
@@ -458,5 +465,7 @@ document.querySelector(".skip-link")?.addEventListener("click", (ev) => {
   appRoot.focus();
 });
 
-window.addEventListener("hashchange", route);
-route();
+// The Hebrew tables load only for Hebrew (#244); settings-boot.js already started their fetch. If they fail, the
+// page draws in English rather than not at all. (No top-level await: it would split the entry into many chunks.)
+if (getLang() === "he") void loadHebrew("core").catch(() => undefined).then(start);
+else start();

@@ -26,6 +26,14 @@
   if (lang !== "he" && lang !== "en") lang = (navigator.language || "").toLowerCase().indexOf("he") === 0 ? "he" : "en";
   root.lang = lang;
   root.dir = lang === "he" ? "rtl" : "ltr";
+  // The Hebrew strings are a chunk of their own (#244, named by vite.config.ts): fetch it beside the app's code.
+  var heChunk = document.querySelector('meta[name="il-he"]');
+  if (lang === "he" && heChunk !== null && document.head !== null) {
+    var preload = document.createElement("link");
+    preload.rel = "modulepreload";
+    preload.href = heChunk.getAttribute("content") || "";
+    if (preload.href !== "") document.head.appendChild(preload);
+  }
   if (path !== "") root.setAttribute("data-boot", "app");
   if (signedIn) root.setAttribute("data-signed", "");
   // the landing has no app rail for visitors (#295); index.html starts with the flag, so a no-JS paint matches

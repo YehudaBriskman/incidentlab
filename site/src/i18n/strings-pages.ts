@@ -9,42 +9,25 @@ import { defineStrings, getLang, type Lang } from "./i18n";
 
 export type InfoSection = { readonly title: string; readonly items: readonly string[] };
 
-export const TPg = defineStrings({
-  en: {
-    aboutTitle: "About IncidentLab",
-    aboutLead:
-      "IncidentLab is a free training site for incident forensics. Each case is a fictional company's outage with realistic evidence: logs, metrics, chat and a git history. You work it end to end, one question at a time, until you can name the root cause.",
-    howTitle: "How a case works",
-    whoTitle: "Who it's for",
-    whoBody:
-      "Engineers who want practice reading production evidence, and instructors who run classes and event nights. A class gets its own board, schedule and events.",
-    costTitle: "What it costs",
-    costBody:
-      "Nothing. There are no ads and no paid tier, and you don't need an email address: play as a guest, or create an account with a username and a password.",
-    aboutMore: "How your data is handled is on the privacy page.",
-    browseCases: "Browse all cases",
+const en = {
+  aboutTitle: "About IncidentLab",
+  aboutLead:
+    "IncidentLab is a free training site for incident forensics. Each case is a fictional company's outage with realistic evidence: logs, metrics, chat and a git history. You work it end to end, one question at a time, until you can name the root cause.",
+  howTitle: "How a case works",
+  whoTitle: "Who it's for",
+  whoBody:
+    "Engineers who want practice reading production evidence, and instructors who run classes and event nights. A class gets its own board, schedule and events.",
+  costTitle: "What it costs",
+  costBody:
+    "Nothing. There are no ads and no paid tier, and you don't need an email address: play as a guest, or create an account with a username and a password.",
+  aboutMore: "How your data is handled is on the privacy page.",
+  browseCases: "Browse all cases",
 
-    privacyTitle: "Privacy",
-    privacyLead: "What IncidentLab stores about you, what it doesn't, and for how long.",
-  },
-  he: {
-    aboutTitle: "אודות IncidentLab",
-    aboutLead:
-      "IncidentLab הוא אתר אימון חינמי לחקירת תקלות. כל תיק הוא תקלה בחברה בדיונית, עם ראיות מציאותיות: לוגים, מטריקות, צ'אט והיסטוריית git. חוקרים אותו מההתחלה ועד הסוף, שאלה אחר שאלה, עד שמזהים את שורש הבעיה.",
-    howTitle: "איך עובד תיק",
-    whoTitle: "למי זה מתאים",
-    whoBody:
-      "למהנדסים שרוצים להתאמן בקריאת ראיות מפרודקשן, ולמדריכים שמעבירים כיתות וערבי אירוע. לכל כיתה יש טבלת מובילים, לוח זמנים ואירועים משלה.",
-    costTitle: "כמה זה עולה",
-    costBody:
-      "כלום. אין פרסומות ואין מסלול בתשלום, ולא צריך כתובת אימייל: אפשר לשחק כאורחים, או לפתוח חשבון עם שם משתמש וסיסמה.",
-    aboutMore: "איך הנתונים שלכם נשמרים מוסבר בדף הפרטיות.",
-    browseCases: "לכל התיקים",
-
-    privacyTitle: "פרטיות",
-    privacyLead: "מה IncidentLab שומר עליכם, מה לא, ולכמה זמן.",
-  },
-});
+  privacyTitle: "Privacy",
+  privacyLead: "What IncidentLab stores about you, what it doesn't, and for how long.",
+};
+export type PagesStrings = typeof en;
+export const TPg = defineStrings("pages", en);
 
 /** The privacy page's sections, per language (lists, so they live outside defineStrings). */
 const PRIVACY: Readonly<Record<Lang, readonly InfoSection[]>> = {
