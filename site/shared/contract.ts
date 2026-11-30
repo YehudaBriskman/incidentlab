@@ -811,6 +811,8 @@ export const ClassGlanceSchema = z.object({
   event: ClassEventSchema,
   caseIds: z.array(z.string()),
   today: z.object({ date: IsoDateSchema, caseId: z.string().nullable() }),
+  /** additive (#245): the class board's capability token, the one the class detail gives active members (My stats reads the board with it) */
+  boardToken: z.string().optional(),
 });
 export type ClassGlance = z.infer<typeof ClassGlanceSchema>;
 

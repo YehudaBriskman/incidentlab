@@ -409,9 +409,10 @@ class response is personalised (`no-store`), except the public class board (belo
   so a teacher who plays a case neither ranks nor takes the class's first bloods. `boardIncludesAdmins: true`
   (PATCH, class admins) puts them back. The results CSV lists them either way, without a rank when left off.
 - **The class glance (#231, #245):** `GET /api/classes` gives each class the caller is an active member of (and
-  that is active) a `glance: {event, caseIds, today: {date, caseId}}`, the class's day in its own time zone. Home,
-  the catalog and the case page read it instead of one `GET /api/classes/:id` per class. It costs no extra reads:
-  the listing already loads each class record.
+  that is active) a `glance: {event, caseIds, today: {date, caseId}, boardToken}`, the class's day in its own time
+  zone. Home, the catalog, the case page and My stats read it instead of one `GET /api/classes/:id` per class. It
+  costs no extra reads: the listing already loads each class record. `boardToken` (additive, #245) is the same
+  capability the class detail gives active members, so it reaches no one who could not already read it.
 - **Event runs (#253).** During a live class event a member may play an assigned case in a separate record that
   counts on that class's board only, so a case finished before the event can still score that night. A play
   route names the run with `run: {classId}` (POST body) or `?run=<classId>` (GET); `EventRunService` accepts it only
