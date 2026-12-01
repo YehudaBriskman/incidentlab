@@ -92,6 +92,8 @@ if [[ "$BUILD_SITE" -eq 1 ]]; then
     npm ci || npm install
     npm run build
   )
+  banner "Check: role tokens only, no retired names or raw radii (scripts/check-tokens.mjs)"
+  node scripts/check-tokens.mjs
   banner "Check: colour contrast, WCAG 2 + APCA (scripts/check-contrast.mts)"
   node --experimental-strip-types scripts/check-contrast.mts
   banner "Check: no case content, paid content or answers in the bundle (scripts/check-bundle.mjs)"

@@ -8,13 +8,13 @@
    ===================================================================== */
 
 /* ---- shared: page header, meta, numbers, the info dot ---- */
-:is(.case-head-title, .stats-page, .author-page, .toolbox-page, .lb-page:not(.is-projector) .lb-head, .center-card) h1 {
+:is(.stats-page, .author-page, .toolbox-page, .lb-page:not(.is-projector) .lb-head, .center-card) h1 {
   font-size: var(--type-page-title-compact-size); font-weight: 700; letter-spacing: var(--type-page-title-compact-track); line-height: var(--type-page-title-compact-lh);
 }
-.page-meta, .player-tag { margin: 0; font-size: var(--type-small-size); color: var(--text-muted); }
-.page-meta strong, .player-tag strong { color: var(--text); font-weight: 600; }
+.page-meta, .player-tag { margin: 0; font-size: var(--type-small-size); color: var(--text-2); }
+.page-meta strong, .player-tag strong { color: var(--text-1); font-weight: 600; }
 .tnum, .progress-stats, .score-big, .breakdown td.num, .stats-table td.num { font-variant-numeric: tabular-nums; }
-.eyebrow { font-size: var(--type-small-size); font-weight: 500; color: var(--text-muted); letter-spacing: 0; }
+.eyebrow { font-size: var(--type-small-size); font-weight: 500; color: var(--text-2); letter-spacing: 0; }
 /* a quiet "i" that holds fine print in a tooltip; 24px target (WCAG 2.5.8) */
 .info-dot {
   display: inline-grid; place-items: center; inline-size: 24px; block-size: 24px; margin-inline-start: var(--space-2);
@@ -22,19 +22,18 @@
   font: inherit; font-size: var(--type-label-size); font-weight: 600; line-height: 1; cursor: help; vertical-align: middle;
   transition: background-color var(--motion-settle) var(--ease-standard);
 }
-.info-dot:hover { background: var(--fill-track); color: var(--text); }
+.info-dot:hover { background: var(--fill-track); color: var(--text-1); }
 
 /* ---- case header: title, the stage row, progress; spacing instead of a rule ---- */
 .case-head { border-bottom: 0; padding-block: 0; margin-bottom: var(--gap-section); }
-.case-head-title { margin-block: var(--gap-related) var(--gap-stack); }
 .progress { margin-top: var(--gap-stack); }
 .progress-track { block-size: 6px; border-radius: var(--radius-pill); background: var(--fill-track); }
 .progress-fill { border-radius: var(--radius-pill); }
 .progress-stats { font-size: var(--type-small-size); color: var(--text-2); }
 /* phone stage row: each step is a pill-shaped hit area */
 .step { border-radius: var(--radius-pill); }
-.step.is-viewing { border-radius: var(--radius-pill); box-shadow: none; background: var(--fill-inset); color: var(--text); }
-.step:not(:disabled):not([aria-disabled="true"]):hover { background: var(--hover); }
+.step.is-viewing { border-radius: var(--radius-pill); box-shadow: none; background: var(--fill-inset); color: var(--text-1); }
+.step:not(:disabled):not([aria-disabled="true"]):hover { background: var(--hover-fill); }
 
 /* ---- stage ---- */
 .stage-kicker { font-size: var(--type-small-size); font-weight: 600; letter-spacing: 0; color: var(--accent-text); }
@@ -49,23 +48,23 @@
 .meter-track { background: transparent; }
 
 /* the stage card, answer form and result panel */
-.question-box { padding: var(--pad-card); border: 0; border-radius: var(--radius-card); box-shadow: var(--surface-lift); background: var(--surface); }
+.question-box { padding: var(--pad-card); border: 0; border-radius: var(--radius-card); box-shadow: var(--surface-lift); background: var(--level-1); }
 /* plain inline flow: the ⓘ follows the last word instead of wrapping to a line of its own (#286) */
 .answer-format-line { display: block; }
 .answer-label { font-size: var(--type-small-size); }
 .result-panel { padding: var(--pad-card); border: 0; border-radius: var(--radius-card); box-shadow: var(--surface-lift); }
-.result-panel.is-revealed { background: var(--surface); }
+.result-panel.is-revealed { background: var(--level-1); }
 /* a guest's save card after a solve and on the debrief (#227): quiet, the stage's Continue stays the one primary */
 .guest-save {
   display: grid; gap: var(--gap-related); margin-block-start: var(--gap-stack); padding: var(--pad-card);
-  border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--surface-lift);
+  border-radius: var(--radius-card); background: var(--level-1); box-shadow: var(--surface-lift);
   border-inline-start: 4px solid var(--info-fg);
 }
 .guest-save-title { margin: 0; font-size: var(--type-title-size); line-height: var(--type-title-lh); }
 .guest-save-body { margin: 0; color: var(--text-2); max-inline-size: var(--measure); }
 .guest-save-actions { display: flex; flex-wrap: wrap; gap: var(--gap-related); }
 .guest-save-later { justify-self: start; }
-.breakdown th, .breakdown td { border-bottom-color: color-mix(in oklab, var(--border) 60%, transparent); }
+.breakdown th, .breakdown td { border-bottom-color: color-mix(in oklab, var(--edge-subtle) 60%, transparent); }
 .breakdown caption { letter-spacing: 0; }
 /* a decorative stroke icon (shell/icons.ts) before its text label: "Answer revealed", "First blood" (#137) */
 .with-icon { display: inline-flex; align-items: center; gap: var(--gap-tight); }
@@ -74,7 +73,7 @@
 .inline-icon svg { display: block; }
 
 /* hints and tips: soft cards and tone, not side stripes */
-.hint { background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--surface-lift); padding: var(--space-4) var(--pad-card); }
+.hint { background: var(--level-1); border-radius: var(--radius-card); box-shadow: var(--surface-lift); padding: var(--space-4) var(--pad-card); }
 .hint-label { font-size: var(--type-label-size); font-weight: 600; }
 .tip { border-inline-start: 0; background: var(--fill-inset); border-radius: var(--radius-card); padding: var(--space-4); }
 .reveal { border-top: 0; padding-top: var(--space-3); }
@@ -103,7 +102,7 @@
 .cmd[open] > .cmd-sum::before { transform: rotate(45deg); }
 .cmd-title { flex: 0 1 auto; max-inline-size: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-body-size); font-weight: 600; color: var(--text-1); }
 .cmd-line { flex: 1 1 0; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-label-size); color: var(--text-2); }
-.cmd-line .ph { color: var(--accent-strong); font-style: italic; }
+.cmd-line .ph { color: var(--accent-text); font-style: italic; }
 .cmd-sum > :is(.cmd-tag, .cmd-cost) { flex: none; margin: 0; }
 .cmd-cost { font-size: var(--type-label-size); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .cmd-body { padding: var(--space-1) var(--space-2) var(--space-4); padding-inline-start: calc(var(--space-2) + 10px + var(--space-3)); }
@@ -137,17 +136,10 @@
 .cmd-shells-legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* toolbox: the "This stage (n)" filter chip */
-.tb-chip {
-  display: inline-flex; align-items: center; min-block-size: var(--control-xs); margin-block-start: var(--space-2); padding: 0 var(--space-3);
-  border: 0; border-radius: var(--radius-pill); background: var(--fill-inset); color: var(--text-2);
-  font: inherit; font-size: var(--type-small-size); font-weight: 500; cursor: pointer;
-}
-.tb-chip:hover { color: var(--text-1); }
-.tb-chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; box-shadow: inset 0 0 0 1px var(--edge-selected); }
-@media (pointer: coarse) { .tb-chip, .cmd-shell-opt { min-block-size: var(--target-min); } }
+@media (pointer: coarse) { .cmd-shell-opt { min-block-size: var(--target-min); } }
 @media (forced-colors: active) {
-  .tb-chip, .cmd-shells-track { border: 1px solid CanvasText; }
-  :is(.tb-chip[aria-pressed="true"], .cmd-shell-opt:has(input:checked)) { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: none; }
+  .cmd-shells-track { border: 1px solid CanvasText; }
+  :is(.cmd-shell-opt:has(input:checked)) { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: none; }
 }
 
 /* ---- phones (#132, #218, #281): the answer bar pinned to the bottom edge while the real field is off screen
@@ -163,7 +155,7 @@
     inset-inline: calc(var(--rail-size) + var(--space-2)) var(--space-2);
     inset-block-end: calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
     margin: 0; padding: var(--space-2);
-    background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--elevation-2);
+    background: var(--level-1); border-radius: var(--radius-card); box-shadow: var(--elevation-2);
     transition: opacity var(--motion-settle) var(--ease-standard), visibility 0s linear 0s;
   }
   .answer-bar[data-shown="false"] {
@@ -191,7 +183,7 @@
 }
 
 /* setup: the briefing and the two paths are soft cards */
-.briefing { background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--surface-lift); padding: var(--space-1) var(--pad-card); }
+.briefing { background: var(--level-1); border-radius: var(--radius-card); box-shadow: var(--surface-lift); padding: var(--space-1) var(--pad-card); }
 .briefing[open] { padding-bottom: var(--pad-card); }
 .path-card { padding: var(--pad-card); }
 .notice { padding: var(--space-4) var(--pad-card); }
@@ -211,12 +203,12 @@
 .stats-page .stat-label { font-size: var(--type-label-size); font-weight: 500; color: var(--text-2); letter-spacing: 0; text-transform: none; }
 .stats-page .stat-value-row .stat-value, .stats-page .stat-value { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; }
 .stats-page .stat-unit { font-size: var(--type-label-size); }
-.stats-page .stat-sub { font-size: var(--type-label-size); color: var(--text-muted); }
+.stats-page .stat-sub { font-size: var(--type-label-size); color: var(--text-2); }
 .stats-page .kpi-grid { margin-block: var(--gap-stack); }
 .detail-list { padding: var(--space-4) var(--pad-card); border: 0; border-radius: var(--radius-card); margin-block-end: var(--gap-section); }
 .detail-list dt { font-size: var(--type-label-size); color: var(--text-2); }
 .ach { padding: var(--space-4); border: 0; }
-.ach.is-earned { box-shadow: var(--surface-lift), inset 0 0 0 1px var(--accent-line); }
+.ach.is-earned { box-shadow: var(--surface-lift), inset 0 0 0 1px var(--edge-selected); }
 .ach-icon { border-radius: var(--radius-control); color: var(--text-2); }
 .ach-icon svg { display: block; }
 .ach.is-earned .ach-icon { color: var(--accent-text); }
@@ -249,7 +241,7 @@ input[type="checkbox"].switch:checked::before { transform: none; background: var
 .lb-page:not(.is-projector) .lb-head { margin-bottom: var(--gap-stack); }
 .lb-select { min-block-size: var(--control-sm); border-radius: var(--radius-control); }
 .lb-frozen-banner { border: 0; border-radius: var(--radius-card); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--info-fg) 35%, transparent); }
-.lb-table th, .lb-table td { border-bottom-color: color-mix(in oklab, var(--border) 60%, transparent); }
+.lb-table th, .lb-table td { border-bottom-color: color-mix(in oklab, var(--edge-subtle) 60%, transparent); }
 .is-projector .lb-table { border-radius: var(--radius-card); }
 
 /* ---- auth: the form card at padding 24 with 40px fields ---- */
@@ -273,7 +265,7 @@ input[type="checkbox"].switch:checked::before { transform: none; background: var
 
 /* ---- authoring ---- */
 .author-page .page-meta, .author-page > p.muted { font-size: var(--type-small-size); }
-.form-section { padding: var(--pad-card); border: 0; border-radius: var(--radius-card); box-shadow: var(--surface-lift); background: var(--surface); }
+.form-section { padding: var(--pad-card); border: 0; border-radius: var(--radius-card); box-shadow: var(--surface-lift); background: var(--level-1); }
 /* a borderless fieldset: the legend sits inside the card as its title */
 .form-section-legend { float: inline-start; inline-size: 100%; padding: 0; margin: 0; font-size: var(--type-title-size); font-weight: 600; }
 .form-section :is(.input, select) { min-block-size: var(--control-base); }

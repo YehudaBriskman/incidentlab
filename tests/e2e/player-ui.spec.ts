@@ -85,3 +85,13 @@ test("skip link stays off screen at 200% text and shows on focus", async ({ page
   const shown = await skip.boundingBox();
   expect(shown?.y ?? -1).toBeGreaterThanOrEqual(0);
 });
+
+test.describe("skip link in Hebrew", () => {
+  test.use({ locale: "he-IL" });
+  test("leaves no edge at the top of the page", async ({ page }) => {
+    await page.goto("/#/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "he");
+    const box = await page.locator(".skip-link").boundingBox();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThan(0);
+  });
+});
