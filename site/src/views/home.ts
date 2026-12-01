@@ -14,6 +14,7 @@ import type { CaseSummary } from "../content/catalog-schema";
 import { dataTable, type Column, type DataTable } from "../components/dataTable";
 import type { SortState } from "../components/table-core";
 import { cachedMyStats } from "../lib/api";
+import { holdHomeShape, readHomeShape, saveHomeShape } from "../lib/home-shape";
 import { playNow } from "../lib/playNow";
 import { START_HERE } from "../lib/startHere";
 import { h, setChildren, type Child } from "../lib/dom";
@@ -577,6 +578,8 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
   // The dashboard has no filters: its rows are the recommended order. Only the catalog reads (and writes) the query.
   let filters: CaseFilters = parseFilters(catalog ? queryOfHash() : new URLSearchParams());
   let state: HomeState = { loading: true, today: null, todayFailed: false, stats: new Map(), statsFailed: false, isPlayer: false, me: null, classes: { kind: "loading" } };
+  // #237: while loading, a signed-in player's cards take the room they had last time (lib/home-shape.ts)
+  const remembered = catalog || !likelySignedIn() ? null : readHomeShape(window.innerWidth);
   /** the account the current answers were loaded for (`id:kind`): a change to another account reloads */
   let loadedFor: string | null = null;
 
@@ -764,7 +767,7 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
       top.classList.remove("is-single");
       setChildren(top, startHereSkeleton(), todayCard(state, signedIn, reload));
     } else {
-      const single = isSingleCard(state, signedIn);
+      const single = state.loading && remembered !== null ? remembered.single : isSingleCard(state, signedIn);
       top.classList.toggle("is-single", single);
       if (single) setChildren(top, todayCard(state, signedIn, reload));
       else setChildren(top, continueCard(state, signedIn), todayCard(state, signedIn, reload));
@@ -781,7 +784,20 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
       applyRows();
     }
     fit();
+    shapeCards();
   };
+
+  /** Holds the remembered card sizes until every answer a card draws from is in, then remembers the new ones. */
+  function shapeCards(): void {
+    if (catalog || !onHome() || !likelySignedIn()) return;
+    const account = cachedAccount();
+    const awaitingClasses = account === null || (isClassPlayer(account) && state.classes.kind === "loading");
+    if (state.loading || awaitingClasses) {
+      if (remembered !== null) holdHomeShape(dash, remembered);
+    } else if (!state.todayFailed && !state.statsFailed && state.classes.kind !== "failed") {
+      saveHomeShape(dash, window.innerWidth, top.classList.contains("is-single"));
+    }
+  }
 
   /** The challenge row: who it is for comes from the account (a guess until /api/session answers). */
   function drawChallenges(): void {
@@ -797,6 +813,7 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
     chal.classList.toggle("is-single", mode === "guest");
     setChildren(chal, mode === "guest" ? null : classesCard(state.classes, reloadClasses), streakCard(streak));
     fit();
+    shapeCards();
   }
   function reloadClasses(): void {
     state = { ...state, classes: { kind: "loading" } };
