@@ -200,6 +200,11 @@ export type ExplorerOptions = {
 export type ExplorerHandle = {
   /** Opens an evidence file by path (a deep link followed while the Explorer is already on screen). */
   readonly openFile: (path: string) => void;
+  /**
+   * Opens a file with the line filters and JSON conditions of an Explorer query (`f=`, `q=`, `jf=`), replacing the
+   * ones on screen: a stage tip's "Open in Evidence" (#300) while the Explorer is already mounted.
+   */
+  readonly applyQuery: (query: string) => void;
   /** Stops the worker, observers and listeners: the workspace calls it when the case page goes away. */
   readonly dispose: () => void;
 };
@@ -429,8 +434,8 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
   const hist = makeAgg("histogram", T().exTsRegex, T().exHistPh);
   const aggs: Agg[] = [uniq, hist];
 
-  const timeInput = h("input", { class: "input ex-input mono", id: "ex-time", placeholder: "epoch / ISO / 13/Nov/2026:00:00:00 +0000 / Nov 18 07:00:07", spellcheck: "false", autocomplete: "off" });
-  const yearInput = h("input", { class: "input ex-input mono ex-year", id: "ex-year", type: "number", min: "1970", max: "2100", inputmode: "numeric" });
+  const timeInput = h("input", { class: "input ex-input mono", id: "ex-time", dir: "ltr", placeholder: "epoch / ISO / 13/Nov/2026:00:00:00 +0000 / Nov 18 07:00:07", spellcheck: "false", autocomplete: "off" });
+  const yearInput = h("input", { class: "input ex-input mono ex-year", id: "ex-year", dir: "ltr", type: "number", min: "1970", max: "2100", inputmode: "numeric" });
   const zoneSel = h("select", { class: "input ex-select", id: "ex-zone" }, ...ZONES.map((z) => h("option", { value: z }, zoneLabel(z))));
   const timeNote = h("p", { class: "ex-muted ex-time-note" });
   const timeOut = h("dl", { class: "ex-time-out", dir: "ltr" });
@@ -1097,6 +1102,7 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
       });
       // The label opens the place the filter is edited (a maximized log is restored first).
       const label = h("button", { class: "ex-fchip-label", type: "button", "aria-describedby": "ex-edit-help" }, ...chip.label);
+      label.title = label.textContent ?? ""; // the chip ellipsises at 22rem: its full filter on hover
       label.addEventListener("click", () => {
         if (maxed) setMax(false);
         chip.edit();
@@ -2580,6 +2586,19 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
     openFile: (path) => {
       const f = EVIDENCE_FILES.find((x) => x.path === path);
       if (f !== undefined && f !== file) selectFile(f);
+    },
+    applyQuery: (query) => {
+      const next = decodeState(query);
+      const f = EVIDENCE_FILES.find((x) => x.path === next.file);
+      if (f === undefined) return;
+      steps = next.steps.length > 0 ? next.steps : [{ kind: "contains", text: "", ci: true }];
+      conds = next.json.map((j) => ({ ...j }));
+      lastEdited = null;
+      renderPipeline();
+      renderConds();
+      if (f !== file) return selectFile(f); // it filters once the file is in the worker
+      syncHash();
+      scheduleFilter();
     },
     dispose: teardown,
   };

@@ -167,7 +167,9 @@ export function commandCard(item: ToolItem, ctx: CommandContext): HTMLElement {
     shell = texts.has(preferred) ? preferred : "bash";
     if (full) code.textContent = current();
     else setChildren(code, syntaxNodes(current()));
-    setChildren(line, syntaxNodes(freeTexts.get(shell) ?? freeTexts.get("bash") ?? ""));
+    const free = freeTexts.get(shell) ?? freeTexts.get("bash") ?? "";
+    setChildren(line, syntaxNodes(free));
+    line.title = free; // one ellipsised line: the whole syntax on hover (the summary names it in full)
     fallback.textContent = shell === preferred ? "" : TG().shellFallback(shellLabel(preferred));
     fallback.hidden = shell === preferred;
     if (labNote !== null) labNote.hidden = shell !== "lab";
@@ -236,7 +238,7 @@ export function commandCard(item: ToolItem, ctx: CommandContext): HTMLElement {
   const row = h(
     "details",
     { class: `cmd${full ? " is-revealed" : ""}`, "data-tool": toolId ?? null, open: openRows.has(rowKey) },
-    h("summary", { class: "cmd-sum" }, h("span", { class: "cmd-title" }, item.title), line, tag),
+    h("summary", { class: "cmd-sum" }, h("span", { class: "cmd-title", title: item.title }, item.title), line, tag),
     h(
       "div",
       { class: "cmd-body" },

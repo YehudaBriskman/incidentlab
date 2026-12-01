@@ -101,6 +101,8 @@
   inline-size: 34px; min-block-size: var(--control-md); padding: 0; flex-direction: row; justify-content: center; align-items: center;
   border-radius: var(--radius-pill);
 }
+/* a touch target on coarse pointers is 44 by 44 (#287): the step widens to --target-min, the circle stays */
+@media (pointer: coarse) { .ws-steps .step { inline-size: max(34px, var(--target-min)); } }
 .ws-steps .step-icon { inline-size: 24px; block-size: 24px; border-width: 2px; font-size: var(--type-label-size); }
 .ws-steps .step.is-current .step-icon { border-width: 2px; box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--edge-selected); }
 .ws-steps .step.is-viewing { background: var(--fill-inset); }
@@ -187,6 +189,40 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
 .need-help-body { margin: 0; }
 .need-help-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related); }
 
+/* ---- the side column (#300): the stage's tip, commands and bought hints beside the card above 1200px ---- */
+.q-side { display: grid; gap: var(--gap-stack); align-content: start; min-inline-size: 0; }
+.q-side > * { margin: 0; }
+.q-side .tip h3, .q-side-block h3 { margin: 0 0 var(--space-2); font-size: var(--type-small-size); font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--text-2); }
+.q-side-block { display: grid; gap: var(--space-2); justify-items: start; }
+.q-side-block > * { margin: 0; }
+.q-side-list { display: grid; gap: var(--space-1); inline-size: 100%; margin: 0; padding: 0; list-style: none; }
+.q-side-cmd {
+  display: grid; gap: 2px; inline-size: 100%; min-block-size: var(--control-md); padding: var(--space-2) var(--space-3);
+  border: 0; border-radius: var(--radius-control); background: var(--surface); box-shadow: var(--surface-lift); color: var(--text-1);
+  font: inherit; text-align: start; cursor: pointer;
+}
+.q-side-cmd:hover { background: var(--hover-fill); }
+.q-side-cmd-title, .q-side-cmd-line { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-side-cmd-title { font-size: var(--type-small-size); font-weight: 600; }
+.q-side-cmd-tag { font-weight: 400; color: var(--success-fg); }
+.q-side-cmd-line { font-size: var(--type-label-size); color: var(--text-2); }
+[dir="rtl"] .q-side-cmd-line { text-align: right; } /* LTR code, aligned with the row's start */
+.q-side-more { min-block-size: var(--target-min); font-size: var(--type-small-size); }
+.q-side-hint-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--type-small-size); }
+.q-side-hint-list .hint { margin: 0; }
+@media (min-width: 1200px) {
+  .ws-pane-question:has(.stage.has-side) { max-inline-size: calc(var(--read) + 20rem + var(--space-6)); }
+  /* the card keeps the reading measure; the side column takes what is left, 15 to 20rem */
+  .stage.is-active.has-side { display: grid; grid-template-columns: minmax(0, var(--read)) minmax(15rem, 20rem); gap: var(--space-6); align-items: start; }
+  .q-side .tip { max-inline-size: none; padding: var(--space-4); }
+}
+@media (max-width: 1199px) {
+  .q-side-cmds, .q-side-hints { display: none; }
+}
+@media (forced-colors: active) {
+  .q-side-cmd { border: 1px solid ButtonText; }
+}
+
 /* ---- the Hints tab ---- */
 .hints-pane { display: flex; flex-direction: column; gap: var(--gap-stack); }
 .hints-pane > * { margin: 0; }
@@ -227,6 +263,9 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
 .setup-paths .path-card { display: grid; gap: var(--gap-related); align-content: start; border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--surface-lift); }
 .setup-paths .path-card > * { margin: 0; }
 .stage.setup .block > h3 { margin: 0 0 var(--gap-related); }
+/* the checklist's label is each checkbox's target (#287) */
+.stage.setup .check { min-block-size: var(--target-min); align-items: center; }
+.stage.setup .check input { margin-block-start: 0; }
 
 /* ---- the Debrief tab (F8): one reading column; the contents sticky beside it on wide screens ---- */
 .debrief { display: flex; flex-direction: column; gap: var(--gap-stack); }
@@ -281,7 +320,9 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
   .cs-event .home-class-event-name, .cs-event .cs-class { display: inline; }
   main.app-content:has(.cs-event:not([hidden])) { --case-status-h: calc(44px + var(--case-status-row2)); }
   .ws-nav { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-2); padding-block-end: var(--space-2); border: 0; }
-  .ws-steps { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  /* eight steps of at least --target-min (44 on touch, #287); below about 380px the row scrolls instead of shrinking */
+  .ws-stepper { overflow-x: auto; overscroll-behavior-inline: contain; scrollbar-width: none; }
+  .ws-stepper .ws-steps { display: grid; grid-template-columns: repeat(8, minmax(var(--target-min), 1fr)); }
   .ws-steps .step { inline-size: 100%; }
   .ws-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); inline-size: 100%; padding: var(--space-1); border-radius: var(--radius-control); background: var(--segment-track); }
   .wb-tab { min-block-size: 44px; padding-inline: var(--space-1); border-radius: var(--radius-control); box-shadow: none; font-size: var(--type-label-size); }
