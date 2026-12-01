@@ -186,6 +186,7 @@ test("a teacher approves a join: the student sees the badge and the notice, then
   await student.page.goto("/#/home");
   await expect(accountButton(student.page)).toBeVisible();
   await expect(student.page.locator("header.topbar .account-badge")).toBeHidden();
+  await expect(student.page.locator(".home-class-row")).toContainText("Waiting for approval");
 
   // the teacher approves it in Members
   await teacher.page.goto(`/#/class/${cls.id}/manage?tab=members`);
@@ -193,6 +194,18 @@ test("a teacher approves a join: the student sees the badge and the notice, then
   await expect(requests.locator(".class-request")).toHaveCount(1, { timeout: 30_000 });
   await requests.getByRole("button", { name: "Approve all (1)" }).click();
   await expect(requests.getByRole("status").filter({ hasText: "1 student approved." })).toBeVisible();
+
+  // A later page load that isn't a reload, with the session copy past its minute and my classes' copy still fresh:
+  // the notice it brings drops the classes copy, so home doesn't contradict it with "Waiting for approval".
+  await student.page.evaluate(() => {
+    const key = "il.swr.session";
+    const copy = JSON.parse(sessionStorage.getItem(key) ?? "null") as { at: number };
+    sessionStorage.setItem(key, JSON.stringify({ ...copy, at: copy.at - 61_000 }));
+  });
+  await student.page.goto("/?later=1#/home");
+  await expect(student.page.locator("header.topbar .account-badge")).toHaveText("1");
+  await expect(student.page.locator(".home-class-row")).toBeVisible();
+  await expect(student.page.locator(".home-class-row")).not.toContainText("Waiting for approval");
 
   // the student's next page load carries the notice: a badge on the avatar, named too
   await student.page.reload();

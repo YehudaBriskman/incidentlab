@@ -120,7 +120,9 @@ credit-based pricing**: it charges credits per production deploy and per GB, and
   notice (a join decided, a review, an author-access decision, an approved reset) costs one record, one account
   write (`noticesAt`) and one listing to keep the cap, on a request that was being made anyway.
   Both ride in the kept session copy (#245): a navigation within the minute shows the copy, a reload asks again, and
-  "Mark all read" updates the copy so the badge doesn't come back.
+  "Mark all read" updates the copy so the badge doesn't come back. A session answer that brings a join decision the
+  copy didn't have also drops my classes' copy, so the page never contradicts the notice: that costs one
+  `GET /api/classes` on that load, once per decision.
 - **Signed-in navigation (#245).** Session, My stats and my classes are `no-store`, so every ask is a call. They
   are now kept in a per-tab `sessionStorage` copy (`site/src/lib/snapshot-cache.ts`): keyed by account and by a
   session epoch that any sign-in or sign-out bumps (in `localStorage`, so every tab sees it), used as is for 60 s,

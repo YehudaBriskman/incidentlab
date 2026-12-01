@@ -3,6 +3,8 @@
 import { EMPTY_NOTICES, SessionResponseSchema } from "../../shared/contract";
 import type { AccountView, Announcement, Notices, TodayResponse } from "../../shared/contract";
 import { fetchSession, fetchToday, logout, markNoticesRead } from "./api";
+import { forgetMyClasses } from "./class-api";
+import { bringsClassNews } from "./notice-refresh";
 import { FRESH_MS, clearAllSnapshots, createSnapshotCache, dropSnapshots } from "./snapshot-cache";
 import { forgetOwnGains } from "./own-score";
 
@@ -138,6 +140,8 @@ export function loadAccount(refresh = false): Promise<AccountView | null> {
             applyingSession = false;
           }
         }
+        // A join decided since the last copy of the inbox: my classes' copy is from before it (#233, #245).
+        if (account !== null && bringsClassNews(sessionSnapshot.peek(SESSION_SLOT)?.value.notices ?? null, inbox)) forgetMyClasses();
         setExtras(account === null ? null : announcement, account === null ? EMPTY_NOTICES : inbox);
         // After setAccount, which drops every copy when the account is someone else's.
         if (account === null) sessionSnapshot.clear();
