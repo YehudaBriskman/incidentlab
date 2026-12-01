@@ -596,6 +596,15 @@ code, pre, kbd, samp, .mono, .code-block, .syntax-block, .share-text, .answer-co
    settings-boot.js picked shows), the loading card everywhere else. The app replaces both on its first render. */
 :root:not([data-boot="app"]) .boot-loading { display: none; }
 :root[data-boot="app"] .boot-view { display: none; }
+/* the skeleton of the first paint: the case workspace on #/case/<id>, a generic page elsewhere (#237) */
+:root:not([data-boot-route="case"]) .boot-sk-case, :root[data-boot-route="case"] .boot-sk-page { display: none; }
+/* the announcement's place, held from the remembered event until the app draws the real one (#237) */
+:root:not([data-boot-notice]) .boot-notice { display: none; }
+.boot-notice .banner-text-body::before { content: var(--boot-notice, ""); }
+.boot-notice .banner-icon::before { content: "i"; }
+:root[data-boot-notice="warning"] .boot-notice { --tone-fg: var(--warning-fg); --tone-bg: var(--warning-bg); }
+:root[data-boot-notice="warning"] .boot-notice .banner-icon::before { content: "!"; }
+:root[data-boot-notice="warning"] .boot-notice .banner-text { font-weight: 600; }
 :root:lang(he) .boot-t:lang(en), :root:not(:lang(he)) .boot-t:lang(he) { display: none; }
 [hidden] { display: none !important; }
 
@@ -912,16 +921,16 @@ main.app-content {
   :root[data-aside-page] .app-content[data-layout="fit"] .page-aside { align-self: stretch; min-block-size: 0; max-block-size: none; }
 }
 /* the announcement: one compact dismissible notice at the top of the content area */
-.announce, .guest-banner { margin-block-end: var(--space-3); }
-:is(.announce, .guest-banner) .banner-text { padding-block: var(--space-1); }
+.announce, .guest-banner, .boot-notice { margin-block-end: var(--space-3); }
+:is(.announce, .guest-banner, .boot-notice) .banner-text { padding-block: var(--space-1); }
 /* the guest banner's two actions drop under the text when the line is too narrow for both (#227) */
 .guest-banner { flex-wrap: wrap; }
 .guest-banner .banner-text { flex: 1 1 16rem; }
 .announce[data-tone="warning"] .banner-text { font-weight: 600; }
 /* #228: on case routes every banner is one line; More/Less (a disclosure, only when the text is cut) shows the rest */
 .announce-stack { display: contents; }
-.banner.is-compact { flex-wrap: nowrap; align-items: center; }
-.banner.is-compact .banner-text { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner.is-compact, :root[data-boot-compact] .boot-notice { flex-wrap: nowrap; align-items: center; }
+.banner.is-compact .banner-text, :root[data-boot-compact] .boot-notice .banner-text { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .banner.is-compact .banner-actions { flex-wrap: nowrap; }
 .banner-more { flex: none; margin-block: var(--space-1); }
 .banner-more[hidden] { display: none; }
@@ -1891,6 +1900,81 @@ th[aria-sort="ascending"] .dt-sort-icon, th[aria-sort="descending"] .dt-sort-ico
 .stat-skeleton { inline-size: 5ch; block-size: 1.6rem; }
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion=reduce]) .dt-skeleton { animation: skeleton-pulse 1.4s ease-in-out infinite; }
+}
+
+/* ============ route skeletons (#237; shell/skeleton.ts, index.html's first paint; DESIGN.md "Skeleton") ============
+   A loading route shows its own layout in .dt-skeleton blocks, never a page-blocking card. It stays invisible for
+   --sk-delay (150 ms; 0 once the first paint already showed one), so a fast switch shows nothing. */
+.sk { min-inline-size: 0; }
+.sk-wait { animation: sk-wait 0s linear var(--sk-delay, 150ms) backwards; }
+@keyframes sk-wait { from { visibility: hidden; } }
+.sk-body { display: flex; flex-direction: column; gap: var(--gap-stack); min-inline-size: 0; }
+.sk-body .dt-skeleton { display: block; }
+/* the track fill reads on the canvas and on cards alike (--surface-2 is the canvas tone) */
+.sk-body .dt-skeleton, .sk-steps .dt-skeleton, .sk-table .dt-skeleton { background: var(--fill-track); }
+.sk-head { display: flex; flex-direction: column; gap: var(--gap-related); padding-block-start: var(--space-2); }
+.sk-h1 { inline-size: min(16rem, 60%); block-size: 2rem; }
+.sk-sub { inline-size: min(26rem, 85%); block-size: 1rem; }
+.sk-card {
+  display: flex; flex-direction: column; gap: var(--space-3); min-inline-size: 0;
+  padding: var(--pad-card); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--surface-lift);
+}
+.sk-card-title { inline-size: min(14rem, 50%); block-size: 1.15rem; }
+.sk-card-title.is-wide { inline-size: min(32rem, 90%); block-size: 1.4rem; }
+.sk-line { inline-size: 100%; }
+.sk-line.is-short { inline-size: 60%; }
+.sk-label { inline-size: 7rem; max-inline-size: 80%; block-size: 0.75rem; }
+.sk-th { inline-size: 4rem; block-size: 0.75rem; }
+.sk-table .dt-skeleton { display: block; }
+.sk-table td .dt-skeleton { inline-size: 70%; }
+.sk-table .num .dt-skeleton { margin-inline-start: auto; inline-size: 3rem; }
+@media (max-width: 640px) { .sk-table :is(th, td):nth-child(n + 4) { display: none; } }
+.sk-body .kpi-grid { margin: 0; }
+.sk-kpi-wide { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .sk-kpi-wide { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .sk-kpi-wide { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sk-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--gap-stack); align-items: start; }
+@media (max-width: 860px) { .sk-cols { grid-template-columns: minmax(0, 1fr); } }
+.sk-controls { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.sk-control { inline-size: 16rem; max-inline-size: 100%; block-size: var(--control-md); border-radius: var(--radius-control); }
+/* the case workspace (case.css): the status line, the stepper and tabs, then the stage card */
+:root {
+  --case-status-h: 44px;
+  --case-status-row2: 28px;   /* the second row a live class event takes on phones (#275) */
+  --case-nav-h: 48px;
+  --case-sticky-top: calc(var(--case-status-h) + var(--case-nav-h) + var(--space-3));
+}
+.sk-case { display: flex; flex-direction: column; gap: var(--gap-stack); min-inline-size: 0; }
+.sk-case-status { display: flex; align-items: center; gap: var(--space-3); min-block-size: var(--case-status-h); min-inline-size: 0; }
+.sk-case-title {
+  flex: 0 1 auto; min-inline-size: 4rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--type-title-size); font-weight: 700; line-height: 1.3; color: var(--text-1);
+}
+.sk-case-title-bar { inline-size: 12rem; block-size: 1.3rem; }
+.sk-chip { inline-size: 9rem; block-size: 0.9rem; }
+.sk-case-nav {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); min-inline-size: 0; min-block-size: var(--case-nav-h);
+  border-block-end: 1px solid var(--edge-subtle);
+}
+/* one 34px slot per step, like .ws-steps .step, with the 24px step mark centred in it */
+.sk-steps { display: flex; flex: none; }
+.sk-body .sk-step, .sk-steps .sk-step { display: block; inline-size: 24px; block-size: 24px; margin-inline: 5px; border-radius: var(--radius-full); }
+.sk-tabs { display: flex; flex-wrap: wrap; gap: var(--space-5); padding-inline: var(--space-3); }
+.sk-tab { inline-size: 4.5rem; block-size: 0.9rem; }
+.sk-stage { max-inline-size: var(--read); }
+.sk-kicker { inline-size: 6rem; block-size: 0.85rem; }
+.sk-answer { display: flex; gap: var(--space-3); padding-block-start: var(--space-3); }
+.sk-input { flex: 1; block-size: var(--control-md); border-radius: var(--radius-control); }
+.sk-button { flex: none; inline-size: 9rem; block-size: var(--control-md); border-radius: var(--radius-control); }
+@media (max-width: 640px) {
+  :root { --case-nav-h: 104px; }
+  /* phones: the crumb names the case (the title line is for screen readers), the stepper and a segmented tab row */
+  .sk-case-title, .sk-case-title-bar { display: none; }
+  .sk-case-nav { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-2); padding-block-end: var(--space-2); border: 0; }
+  .sk-steps { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); justify-items: center; }
+  .sk-tabs { flex-wrap: nowrap; gap: var(--space-2); block-size: calc(44px + 2 * var(--space-1)); padding: var(--space-1) var(--space-3); border-radius: var(--radius-control); background: var(--segment-track); align-items: center; justify-content: space-around; }
+  .sk-tab { inline-size: 3rem; }
+  .sk-button { inline-size: 5rem; }
 }
 .stat-sub.is-up { color: var(--success-fg); }
 .stat-sub.is-down { color: var(--danger-fg); }

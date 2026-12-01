@@ -20,7 +20,7 @@ import { cachedMyClasses } from "../lib/class-api";
 import { classRoleKind } from "../lib/challenges";
 import { h, html, setChildren } from "../lib/dom";
 import { openSheet, popover, type DialogHandle } from "../lib/overlay";
-import { cachedAccount, cachedNotices, isAdmin, isGuest, onAccountChange, onSessionExtrasChange, signOut } from "../lib/session";
+import { cachedAccount, cachedNotices, isAccountKnown, isAdmin, isGuest, likelySignedIn, onAccountChange, onSessionExtrasChange, signOut } from "../lib/session";
 import { formatNumber } from "../i18n/i18n";
 import { TN } from "../i18n/strings-notices";
 import { settingsHref } from "../lib/settings-route";
@@ -299,7 +299,17 @@ export function createAccountMenu(): HTMLElement {
     const account = cachedAccount();
     panel.setAttribute("aria-label", panelLabel());
     button.textContent = "";
-    if (account === null) {
+    button.removeAttribute("aria-busy");
+    if (account === null && !isAccountKnown() && likelySignedIn()) {
+      // A returning player while /api/session answers (#237): the avatar's place, not a flash of "Sign in".
+      button.className = "account-btn is-pending";
+      button.append(h("span", { class: "avatar is-pending", "aria-hidden": "true" }));
+      button.setAttribute("aria-label", TS().accountPanel);
+      button.setAttribute("aria-busy", "true");
+      button.title = TS().accountPanel;
+      badge.hidden = true; // no unread count or guest marker before the account is known
+      place(null);
+    } else if (account === null) {
       // Signed out: the preferences button (an icon, named "Language and display") beside Sign in.
       button.className = "account-btn is-prefs";
       button.append(icon("sliders", "icon"));

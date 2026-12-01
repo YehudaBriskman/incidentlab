@@ -8,7 +8,7 @@
 import { h, html, setChildren, type Child } from "../lib/dom";
 import { nameNode } from "../lib/bidi";
 import { openSheet, type DialogHandle } from "../lib/overlay";
-import { cachedAccount, isAdmin, likelySignedIn, onAccountChange } from "../lib/session";
+import { likelyFrame, likelySignedIn, onAccountChange } from "../lib/session";
 import { TA } from "../i18n/strings-account";
 import { TG } from "../i18n/strings-game";
 import { TS } from "../i18n/strings-shell";
@@ -96,7 +96,6 @@ function isRail(): boolean {
 /** Labels, role visibility and aria-current. Built once and updated in place, so focus survives. */
 function draw(): void {
   if (items === null || navEl === null) return;
-  const account = cachedAccount();
   const labels: Record<NavKey, string> = {
     home: TS().navHome,
     cases: TS().navCases,
@@ -106,6 +105,9 @@ function draw(): void {
     author: TS().navAuthor,
     admin: TS().navConsole,
   };
+  // Until /api/session answers, the frame the last answer showed (#237): a returning player's nav keeps My stats
+  // instead of losing it for the length of the request. likelyFrame() is the real account's once it is known.
+  const frame = likelyFrame();
   const shown: Record<NavKey, boolean> = {
     home: true,
     cases: true,
@@ -113,10 +115,10 @@ function draw(): void {
     // classes (#182): everyone; visitors find what classes are and how to sign in or sign up (#221)
     classes: true,
     // the forced password screen gates every view, so My stats waits for an approved, settled account
-    stats: account !== null && !isAdmin(account) && account.status === "approved" && !account.mustChangePassword,
+    stats: frame.plays,
     // authors and the instructor manage cases (#66); approval and password state are enforced by the server
-    author: account !== null && (account.role === "author" || isAdmin(account)),
-    admin: isAdmin(account),
+    author: frame.author,
+    admin: frame.admin,
   };
   const current = currentNavKey();
   const rail = drawer === null && isRail();

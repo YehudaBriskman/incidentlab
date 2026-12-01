@@ -39,13 +39,48 @@ export function onAccountChange(fn: Listener): void {
    hint from the last answer ("1" signed in, "0" signed out; nothing personal) lets views lay out for the likely
    case at first paint instead of shifting when the answer arrives. No hint means a first visit: signed out. */
 const HINT_KEY = "il.signedIn";
+/**
+ * What the signed-in frame showed last time (#237), so the nav and the case route lay out for it before /api/session
+ * answers: "p" plays cases (an approved, settled player or guest: My stats, progress), "a" authors, "x" the
+ * instructor. Roles only, nothing personal.
+ */
+const FRAME_KEY = "il.frame";
+export type FrameHint = { readonly plays: boolean; readonly author: boolean; readonly admin: boolean };
+const NO_FRAME: FrameHint = { plays: false, author: false, admin: false };
+
+/** An approved, settled account that is not the instructor: it plays cases and has My stats. */
+export function playsCases(account: AccountView | null): boolean {
+  return account !== null && account.role !== "admin" && account.status === "approved" && !account.mustChangePassword;
+}
+
+function frameOf(account: AccountView | null): string {
+  if (account === null) return "";
+  return `${playsCases(account) ? "p" : ""}${account.role === "author" || account.role === "admin" ? "a" : ""}${account.role === "admin" ? "x" : ""}`;
+}
+
 function writeHint(account: AccountView | null): void {
   // The same signal settings-boot.js sets at first paint: CSS lays out the visitor's landing without the app rail (#295).
   document.documentElement.toggleAttribute("data-signed", account !== null);
   try {
     localStorage.setItem(HINT_KEY, account === null ? "0" : "1");
+    localStorage.setItem(FRAME_KEY, frameOf(account));
   } catch {
     /* storage blocked: views fall back to the signed-out guess */
+  }
+}
+
+/** The frame to lay out before the server has answered: the real account's once it has (see isAccountKnown). */
+export function likelyFrame(): FrameHint {
+  if (known) {
+    const f = frameOf(current);
+    return { plays: f.includes("p"), author: f.includes("a"), admin: f.includes("x") };
+  }
+  if (!likelySignedIn()) return NO_FRAME;
+  try {
+    const f = localStorage.getItem(FRAME_KEY) ?? "";
+    return { plays: f.includes("p"), author: f.includes("a"), admin: f.includes("x") };
+  } catch {
+    return NO_FRAME;
   }
 }
 

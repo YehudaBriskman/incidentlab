@@ -35,9 +35,13 @@ export function noteRoute(): void {
 
 export function setLang(lang: Lang): void {
   try { localStorage.setItem(KEY, lang); } catch { /* storage blocked */ }
-  applyLang(lang);
-  relabelHash = window.location.hash;
-  window.dispatchEvent(new HashChangeEvent("hashchange")); // re-render current route in the new language
+  // Every Hebrew table first (#244): the re-render must not draw English and then switch.
+  const ready = lang === "he" ? loadHebrew("all").catch(() => undefined) : Promise.resolve();
+  void ready.then(() => {
+    applyLang(lang);
+    relabelHash = window.location.hash;
+    window.dispatchEvent(new HashChangeEvent("hashchange")); // re-render current route in the new language
+  });
 }
 
 /** BCP 47 locale for Intl formatters in the current language. */
@@ -50,8 +54,89 @@ export function formatNumber(n: number): string {
   return new Intl.NumberFormat(locale(), { maximumFractionDigits: 0 }).format(n);
 }
 
-export function defineStrings<S extends Record<string, string | ((...args: never[]) => string)>>(
-  dict: { en: S; he: S },
-): () => S {
-  return () => dict[getLang()];
+/* ---------- string tables: English in each strings file, Hebrew in i18n/he/ (loaded only for Hebrew, #244) ---------- */
+
+export type StringTable = Record<string, string | ((...args: never[]) => string)>;
+
+/** The Hebrew tables loaded so far, by strings-file name ("account" for strings-account.ts). */
+const hebrew = new Map<string, unknown>();
+const defined = new Set<string>();
+
+/** True when `table` has every key of `en` with the same kind of value: a Hebrew table that fits its English one. */
+export function sameShape<S extends StringTable>(en: S, table: unknown): table is S {
+  if (typeof table !== "object" || table === null) return false;
+  for (const key of Object.keys(en)) {
+    const value: unknown = Reflect.get(table, key);
+    if (typeof value !== typeof en[key]) return false;
+  }
+  return true;
+}
+
+/**
+ * A strings file's tables: `T()` is the active language's. English is in the file itself; Hebrew comes from
+ * `loadHebrew` (before the first render in Hebrew). Until it has loaded, or for a key it lacks, English shows.
+ */
+export function defineStrings<S extends StringTable>(name: string, en: S): () => S {
+  defined.add(name);
+  let he: S | null = null;
+  return () => {
+    if (getLang() !== "he") return en;
+    if (he === null) {
+      const table = hebrew.get(name);
+      if (sameShape(en, table)) he = table;
+      else catchUpHebrew();
+    }
+    return he ?? en;
+  };
+}
+
+let catchingUp = false;
+/**
+ * Hebrew was asked for before its tables loaded: the language changed without setLang (another tab, or storage
+ * edited by hand). Load every table once, then draw the page again in Hebrew.
+ */
+function catchUpHebrew(): void {
+  if (catchingUp || typeof window === "undefined") return;
+  catchingUp = true;
+  void loadHebrew("all").then(
+    () => {
+      applyLang("he");
+      relabelHash = window.location.hash;
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    },
+    () => undefined, // stays English for this page load
+  );
+}
+
+type HebrewGroup = "core" | "more";
+const hebrewLoads = new Map<HebrewGroup, Promise<void>>();
+
+function loadGroup(group: HebrewGroup): Promise<void> {
+  const known = hebrewLoads.get(group);
+  if (known !== undefined) return known;
+  const load = (group === "core" ? import("./he/core") : import("./he/more")).then(
+    (m) => {
+      for (const [name, table] of Object.entries(m.tables)) hebrew.set(name, table);
+    },
+    (err: unknown) => {
+      hebrewLoads.delete(group); // a failed chunk load: the next call tries again
+      throw err;
+    },
+  );
+  hebrewLoads.set(group, load);
+  return load;
+}
+
+/**
+ * Loads the Hebrew tables: "core" (every page's strings, before the first render), "more" (the lazy pages: the
+ * case, its tools, authoring, the console) or "all". English visitors never download them.
+ */
+export function loadHebrew(which: HebrewGroup | "all" = "all"): Promise<void> {
+  if (which === "all") return Promise.all([loadGroup("core"), loadGroup("more")]).then(() => undefined);
+  return loadGroup(which);
+}
+
+/** Strings files defined so far that have no fitting Hebrew table loaded (the tests ask after `loadHebrew`). */
+export function missingHebrew(): string[] {
+  return [...defined].filter((name) => !hebrew.has(name));
 }

@@ -28,8 +28,32 @@ const buildStampPlugin = (): Plugin => {
   };
 };
 
+/**
+ * Names the Hebrew strings chunk in `<meta name="il-he">` (#244): public/settings-boot.js preloads it before the
+ * app's own code runs, for Hebrew visitors only, so the Hebrew tables cost no extra round trip.
+ */
+const hebrewPreloadPlugin = (): Plugin => ({
+  name: "incidentlab-hebrew-preload",
+  transformIndexHtml: {
+    order: "post",
+    handler: (_html, ctx) => {
+      const chunk = Object.values(ctx.bundle ?? {}).find((c) => c.type === "chunk" && c.facadeModuleId?.endsWith("/src/i18n/he/core.ts") === true);
+      return chunk === undefined ? [] : [{ tag: "meta", attrs: { name: "il-he", content: `/${chunk.fileName}` }, injectTo: "head-prepend" }];
+    },
+  },
+});
+
 export default defineConfig({
   base: "/",
-  plugins: [buildStampPlugin()],
-  build: { outDir: "dist", sourcemap: false },
+  plugins: [buildStampPlugin(), hebrewPreloadPlugin()],
+  build: {
+    outDir: "dist",
+    sourcemap: false,
+    rollupOptions: {
+      output: {
+        // zod changes rarely: its own long-cached chunk, so a deploy does not make every visitor fetch it again (#244)
+        manualChunks: (id: string): string | undefined => (/[\\/]node_modules[\\/]zod[\\/]/.test(id) ? "zod" : undefined),
+      },
+    },
+  },
 });

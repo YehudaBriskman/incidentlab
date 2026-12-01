@@ -2,6 +2,7 @@ import { getLang, type Lang } from "../i18n/i18n";
 import { TeasersSchema, type CaseSummary, type CatalogEntry, type Teaser } from "./catalog-schema";
 import type { Case } from "../../shared/case";
 import { fetchDbCatalog, loadDbCase } from "./db-cases";
+import { changedCases, readCatalogSnapshot, writeCatalogSnapshot } from "./catalog-snapshot";
 import { fetchMyCases } from "../lib/api";
 import { pickStartHere } from "../lib/startHere";
 import { loadAccount, mayHavePrivateCases, onAccountChange } from "../lib/session";
@@ -56,23 +57,39 @@ async function fetchPrivateEntries(): Promise<CatalogEntry[]> {
   }
 }
 
+/** The live catalog has answered in this page load (the snapshot alone doesn't count). */
+let fresh = false;
+/** The first live fetch of this page load is over, answered or failed. */
+let settled = false;
+/** The ids the live catalog changed against the snapshot this page started from (`snapshotChanged`). */
+let changedSinceSnapshot: readonly string[] = [];
+
+/** Catalog fetches in flight: they fetch the private entries themselves, so an account change waits for them. */
+let fetching = 0;
+
 async function fetchCatalog(): Promise<void> {
-  const [entries, mine] = await Promise.all([fetchDbCatalog(), fetchPrivateEntries()]);
+  fetching++;
+  const [entries, mine] = await Promise.all([fetchDbCatalog(), fetchPrivateEntries()]).finally(() => fetching--);
   if (entries === null) {
-    catalogState = "failed";
+    // Unreachable: a page drawn from the snapshot keeps it (its content route will say if it is offline too).
+    if (catalogState !== "ready" || fresh) catalogState = "failed";
   } else {
+    if (!fresh && catalogState === "ready") changedSinceSnapshot = changedCases(publicEntries, entries);
     publicEntries = entries;
     privateEntries = mine;
     rebuildCatalog();
     catalogState = "ready";
+    fresh = true;
+    writeCatalogSnapshot(entries);
   }
+  settled = true;
   for (const fn of catalogListeners) fn();
 }
 
 // Someone signed in or out after the catalog loaded: their private cases come or go (one call per sign-in).
 onAccountChange((account) => {
   const id = account?.id ?? null;
-  if (catalogState === "loading" || id === privateOwner) return;
+  if (fetching > 0 || id === privateOwner) return;
   privateOwner = id;
   const next = account === null || account.kind === "guest" ? Promise.resolve([]) : fetchMyCases().catch((): CatalogEntry[] => []);
   void next.then((mine) => {
@@ -83,23 +100,54 @@ onAccountChange((account) => {
   });
 });
 
-/** Resolves once the catalog has loaded, or could not be fetched (`catalogFailed()`); it never rejects. */
-export let catalogReady: Promise<void> = fetchCatalog();
+// A returning visitor starts from the snapshot (#244): the catalog is ready at once and the live answer, fetched
+// in the background as always, replaces it. A first visit waits for the live catalog.
+const snapshot = readCatalogSnapshot();
+if (snapshot !== null) {
+  publicEntries = snapshot;
+  rebuildCatalog();
+  catalogState = "ready";
+}
+
+/** The live catalog of this page load: resolves once it answered, or could not be fetched; it never rejects. */
+let catalogLive: Promise<void> = fetchCatalog();
+
+/**
+ * Resolves once the catalog is usable: at once from the snapshot, else when the live catalog answered or could not
+ * be fetched (`catalogFailed()`). It never rejects.
+ */
+export let catalogReady: Promise<void> = snapshot !== null ? Promise.resolve() : catalogLive;
 
 /** True when the last catalog fetch failed (the API could not be reached). */
 export function catalogFailed(): boolean {
   return catalogState === "failed";
 }
 
-/** True until the first catalog fetch has answered. */
+/** True until the first catalog fetch has answered (never while a snapshot stands in for it). */
 export function catalogLoading(): boolean {
   return catalogState === "loading";
+}
+
+/** True once the first live catalog fetch of this page load is over (answered or failed); false while only the snapshot is known. */
+export function catalogSettled(): boolean {
+  return settled;
+}
+
+/** Resolves when the live catalog of this page load has answered (or failed); no new request. */
+export function catalogRevalidated(): Promise<void> {
+  return catalogLive;
+}
+
+/** True when the live catalog dropped `id` or published a new version of it since the snapshot this page used. */
+export function snapshotChanged(id: string): boolean {
+  return changedSinceSnapshot.includes(id);
 }
 
 /** Fetch the catalog again (a retry after `catalogFailed()`); listeners run when it answers. */
 export function reloadCatalog(): Promise<void> {
   catalogState = "loading";
-  catalogReady = fetchCatalog();
+  catalogLive = fetchCatalog();
+  catalogReady = catalogLive;
   return catalogReady;
 }
 
@@ -114,6 +162,11 @@ const summaryIn = (entry: CatalogEntry, lang: Lang): CaseSummary => (lang === "h
 /** The published version of a case (from the catalog), or undefined before the catalog has it. */
 export function caseVersion(id: string): number | undefined {
   return catalog.get(id)?.version;
+}
+
+/** True for a case in the public catalog: its content is CDN-cached (a private class case's is not, #184). */
+export function isPublicCase(id: string): boolean {
+  return publicEntries.some((e) => e.en.id === id) && !privateEntries.some((e) => e.en.id === id);
 }
 
 export function caseSummary(id: string): CaseSummary | undefined {

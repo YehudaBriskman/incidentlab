@@ -1,0 +1,47 @@
+// Hebrew for strings-guest.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
+import type { GuestStrings } from "../strings-guest";
+// UI strings for guest play (#176): the "Play as guest" choice on the sign-in gate, the guest banner, the
+// account menu for a guest and the upgrade form (views/guest.ts).
+
+
+export const he: GuestStrings = {
+  choiceTitle: "רק רוצים לשחק?",
+  choiceBody: "שחקו כאורחים, בלי חשבון. אפשר לפתוח חשבון אחר כך ולשמור את ההתקדמות.",
+  playAsGuest: "משחק כאורח",
+  gateTitle: "לשחק בתיק הזה עכשיו",
+  gateBody: "בלי חשבון ובלי אימייל. אפשר לפתוח חשבון אחר כך ולשמור את ההתקדמות.",
+  playNow: "לשחק עכשיו, בלי הרשמה",
+  haveAccount: "כבר יש לכם חשבון? כניסה",
+  starting: "מתחילים…",
+  startFailed: "לא הצלחנו להתחיל משחק כאורח. נסו שוב.",
+  rateLimited: "יותר מדי אורחים מהרשת הזו כרגע. פתחו חשבון, או נסו שוב מאוחר יותר.",
+  guestName: "אורח",
+  guestRole: "אורח, ההתקדמות לא שמורה בחשבון",
+  bannerLabel: "מצב אורח",
+  bannerText: "אתם משחקים כאורחים. ההתקדמות נשמרת רק בדפדפן הזה, ואורחים שלא שיחקו 30 יום נמחקים.",
+  signIn: "כניסה",
+  saveStageTitle: "יפה. לשמור את הריצה?",
+  saveDebriefTitle: "שמרו את התוצאה",
+  saveBody: "התקדמות של אורחים נשמרת רק בדפדפן הזה, ואורחים שלא שיחקו 30 יום נמחקים. לחשבון צריך רק שם משתמש וסיסמה, בלי אימייל.",
+  notNow: "לא עכשיו",
+  keepTitle: "כניסה ושמירת ההתקדמות",
+  keepBody: "ההתקדמות שלכם כאורחים עוברת לחשבון. במקרה ששיחקתם בשניהם, נשמרת הריצה המתקדמת יותר, ואף ניקוד לא יורד.",
+  keepSubmit: "כניסה ושמירת ההתקדמות",
+  keeping: "נכנסים…",
+  kept: "נכנסתם. ההתקדמות שלכם כאורחים נמצאת עכשיו בחשבון.",
+  joinedAfter: (name: string) => `הצטרפתם ל־${name}.`,
+  requestedAfter: (name: string) => `ביקשתם להצטרף ל־${name}. הכיתה תופיע בעמוד הבית ברגע שיאשרו.`,
+  joinAfterFailed: "לא הצלחנו להצטרף לכיתה. פתחו שוב את קישור ההצטרפות.",
+  createAccount: "פתיחת חשבון",
+  upgradeTitle: "פתיחת החשבון שלכם",
+  upgradeBody: "ההתקדמות שלכם כאורחים עוברת לחשבון החדש. אורחים נמחקים אחרי 30 יום בלי משחק.",
+  upgradeSubmit: "פתיחת חשבון",
+  upgrading: "פותחים…",
+  cancel: "ביטול",
+  upgraded: "החשבון נפתח. ההתקדמות שלכם שמורה.",
+  notGuest: "לסשן הזה כבר יש חשבון.",
+  signOutTitle: "לצאת ממצב אורח?",
+  signOutBody: "אורחים לא יכולים להתחבר שוב: ההתקדמות בסשן הזה תאבד. פתחו חשבון כדי לשמור אותה.",
+  signOutConfirm: "יציאה ואיבוד ההתקדמות",
+  createFirst: "קודם לפתוח חשבון",
+};

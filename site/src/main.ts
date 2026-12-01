@@ -1,7 +1,19 @@
 import "./styles.css";
-import { applyLang, isRelabel, noteRoute } from "./i18n/i18n";
+import { applyLang, getLang, isRelabel, loadHebrew, noteRoute } from "./i18n/i18n";
 import { T } from "./i18n/strings-player";
-import { caseSummary, catalogFailed, catalogLoading, catalogReady, loadAllCases, loadCase, reloadCatalog } from "./content/load";
+import {
+  caseSummary,
+  catalogFailed,
+  catalogLoading,
+  catalogReady,
+  catalogRevalidated,
+  catalogSettled,
+  loadAllCases,
+  loadCase,
+  onCatalogChange,
+  reloadCatalog,
+  snapshotChanged,
+} from "./content/load";
 import { h, setChildren } from "./lib/dom";
 import type { View, ViewResult } from "./shell/types";
 import { closeOverlays, toast } from "./lib/overlay";
@@ -21,28 +33,56 @@ import { applySettings, loadSettings } from "./shell/settings";
 import { focusRoute } from "./shell/routeFocus";
 import { parseSettingsRoute } from "./lib/settings-route";
 import { legacyCaseRedirect, paneRedirect } from "./lib/case-tabs";
-
-applySettings(loadSettings()); // settings-boot.js already did this before first paint; resync in case it failed
-applyLang();
-labelStatic();
+import { likelyFrame, loadToday } from "./lib/session";
+import { startProgress } from "./lib/early-progress";
+import { initCasePrefetch, prefetchWhenIdle } from "./lib/prefetch";
+import { noteRouteStart, routeSkeleton, type SkeletonKind } from "./shell/skeleton";
+import { createCaseNav } from "./views/caseNav";
 
 const root = document.getElementById("app");
 if (!(root instanceof HTMLElement)) throw new Error("#app root missing");
 const appRoot: HTMLElement = root;
 
-/* ---------- app frame: global nav, top bar, content area (src/shell/) ---------- */
-const navEl = document.getElementById("app-nav");
-if (navEl instanceof HTMLElement) mountNav(navEl);
-const topbarEl = document.querySelector("header.topbar");
-if (topbarEl instanceof HTMLElement) mountTopbar(topbarEl);
-const contentEl = document.querySelector("main.app-content");
-const pageHeaderEl = document.querySelector(".page-header");
-const asideEl = document.querySelector("aside.page-aside");
-const noticeEl = document.querySelector(".app-notice");
-if (contentEl instanceof HTMLElement && pageHeaderEl instanceof HTMLElement && asideEl instanceof HTMLElement && noticeEl instanceof HTMLElement) {
-  initFrame({ content: contentEl, header: pageHeaderEl, aside: asideEl, notice: noticeEl });
+/** Draws the frame and the first route; in Hebrew only once its tables are in (`boot` at the end of this file). */
+function start(): void {
+  applySettings(loadSettings()); // settings-boot.js already did this before first paint; resync in case it failed
+  applyLang();
+  labelStatic();
+
+  /* ---------- app frame: global nav, top bar, content area (src/shell/) ---------- */
+  const navEl = document.getElementById("app-nav");
+  if (navEl instanceof HTMLElement) mountNav(navEl);
+  const topbarEl = document.querySelector("header.topbar");
+  if (topbarEl instanceof HTMLElement) mountTopbar(topbarEl);
+  const contentEl = document.querySelector("main.app-content");
+  const pageHeaderEl = document.querySelector(".page-header");
+  const asideEl = document.querySelector("aside.page-aside");
+  const noticeEl = document.querySelector(".app-notice");
+  if (contentEl instanceof HTMLElement && pageHeaderEl instanceof HTMLElement && asideEl instanceof HTMLElement && noticeEl instanceof HTMLElement) {
+    // index.html's static announcement held the place (#237); the frame's own banner takes it in the same frame
+    noticeEl.querySelector(".boot-notice")?.remove();
+    initFrame({ content: contentEl, header: pageHeaderEl, aside: asideEl, notice: noticeEl });
+  }
+  new MutationObserver(() => applyPendingRestore()).observe(appRoot, { childList: true, subtree: true });
+
+  window.addEventListener("hashchange", () => {
+    noteRouteStart(); // a navigation (or a language switch): the skeleton delay counts from here
+    route();
+  });
+  route();
+  initCasePrefetch(loadCaseViews); // a resting pointer or focus on a case link loads that case ahead of the click
+  // A case drawn from the catalog snapshot that the live catalog has since dropped or republished: draw it again
+  // from the live catalog (its new content, or the "not found" card). Once per page load at most (#244).
+  const redrawn = new Set<string>();
+  onCatalogChange(() => {
+    const parts = window.location.hash.replace(/^#\/?/, "").split("?")[0]?.split("/") ?? [];
+    const id = parts[0] === "case" && parts[1] !== undefined ? decodeURIComponent(parts[1]) : null;
+    if (id === null || redrawn.has(id) || !snapshotChanged(id)) return;
+    redrawn.add(id);
+    caseViews?.stopCaseTimers(); // so the router mounts the case again instead of adopting the page on screen
+    route();
+  });
 }
-new MutationObserver(() => applyPendingRestore()).observe(appRoot, { childList: true, subtree: true });
 
 /* ---------- global safety net: never white-screen ---------- */
 // Uncaught errors become error toasts (lib/overlay.ts): they stay until dismissed and repeats count up.
@@ -65,11 +105,17 @@ function mount(view: ViewResult): void {
     view.main.append(...old.childNodes);
   }
   const relabel = isRelabel();
-  setChildren(appRoot, view.main);
+  fillApp(view.main);
   showPage(view);
   view.start?.();
   // A new page takes focus on its h1 (#246); a language switch or same-page redraw keeps focus where it is.
   focusRoute(appRoot.closest("main") ?? appRoot, relabel);
+}
+
+/** Puts a page (or a card) in #app: whatever was loading is done, so #app is no longer busy. */
+function fillApp(...nodes: Node[]): void {
+  setChildren(appRoot, ...nodes);
+  appRoot.removeAttribute("aria-busy");
 }
 
 /** Adapter for the views still written as `render(root)`: they draw into a layout-neutral wrapper, full width. */
@@ -83,8 +129,7 @@ function legacy(render: (root: HTMLElement) => void): View {
 function notFound(message: string): void {
   document.title = T().notFoundTitle;
   showPage(null);
-  setChildren(
-    appRoot,
+  fillApp(
     h(
       "section",
       { class: "center-card not-found" },
@@ -131,7 +176,7 @@ function reloadForUpdate(): boolean {
   reloading = true;
   failedRetry = null;
   showPage(null);
-  setChildren(appRoot, h("section", { class: "center-card", role: "status" }, h("p", { class: "muted" }, TE().updatedReloading)));
+  fillApp(h("section", { class: "center-card", role: "status" }, h("p", { class: "muted" }, TE().updatedReloading)));
   window.setTimeout(() => window.location.reload(), 300);
   return true;
 }
@@ -147,8 +192,7 @@ function loadFailed(err: unknown): void {
   showPage(null);
   const body =
     kind === "offline" ? TE().loadFailedOffline : needsReload ? TE().loadFailedCode : kind === "server" ? TE().loadFailedServer : TE().loadFailedOther;
-  setChildren(
-    appRoot,
+  fillApp(
     h(
       "section",
       { class: "center-card load-failed", role: "alert" },
@@ -174,19 +218,26 @@ window.addEventListener("vite:preloadError", () => {
   if (navigator.onLine) reloadForUpdate();
 });
 
-function loadingView(): void {
-  setChildren(appRoot, h("section", { class: "center-card" }, h("p", { class: "muted mono" }, T().loading)));
+/**
+ * The route's skeleton in #app (#237): its own layout in placeholder blocks, shown 150 ms into the navigation
+ * (shell/skeleton.ts; on the first route that clock is the page load's, like index.html's static skeleton, so
+ * nothing blinks), with #app aria-busy until the page is mounted.
+ */
+function loadingView(kind: SkeletonKind = "page", title: string | null = null): void {
+  setChildren(appRoot, routeSkeleton(kind, { title }));
+  appRoot.setAttribute("aria-busy", "true");
 }
 
 /**
  * Render a view whose code or content loads asynchronously. A language switch keeps the current page up
- * until the re-render is ready (no "Loading…" flash); a navigation shows the loading card at once.
+ * until the re-render is ready (no skeleton flash); a navigation shows the route's skeleton.
  */
-function lazyView(load: () => Promise<View>): void {
-  if (!isRelabel() || appRoot.childElementCount === 0) loadingView();
+function lazyView(load: () => Promise<View>, kind: SkeletonKind = "page", title: string | null = null): void {
+  if (!isRelabel() || appRoot.childElementCount === 0) loadingView(kind, title);
   const token = routeToken;
-  load()
-    .then((view) => {
+  // The lazy pages' Hebrew tables (the case, its tools, the console) load beside their code.
+  Promise.all([load(), getLang() === "he" ? loadHebrew("more").catch(() => undefined) : undefined])
+    .then(([view]) => {
       if (token === routeToken) mount(view());
       clearReloadGuard(sessionStore()); // this route's code loaded and ran: a later deploy may reload once again
     })
@@ -292,6 +343,12 @@ function route(): void {
     }
     if (parts[0] === "home" && parts.length === 1) {
       mount(homeView("home"));
+      // Today's case is the likeliest next click: its code and content load in idle time (the same /api/today answer).
+      void loadToday()
+        .then((t) => {
+          if (t.caseId !== null) prefetchWhenIdle(t.caseId);
+        })
+        .catch(() => undefined);
       return;
     }
     if (parts[0] === "cases" && parts.length === 1) {
@@ -328,7 +385,7 @@ function route(): void {
     // #223: "Play now" as an address (the static hero's link in index.html works before the app boots): a guest
     // session when signed out, then the start-here case. It replaces itself in the history, so Back skips it.
     if (parts[0] === "play" && parts.length === 1) {
-      loadingView();
+      loadingView("case"); // it ends on the start-here case
       const token = routeToken;
       void playNow({ replace: true }).then((ok) => {
         if (!ok && token === routeToken) window.location.replace("#/home");
@@ -337,36 +394,36 @@ function route(): void {
     }
     if (parts[0] === "leaderboard" && parts.length === 1) {
       // The case picker and titles come from the catalog: wait for it on a cold load (instant afterwards).
-      if (catalogLoading()) lazyView(() => catalogReady.then(() => legacy((root) => renderLeaderboard(root, query))));
+      if (catalogLoading()) lazyView(() => catalogReady.then(() => legacy((root) => renderLeaderboard(root, query))), "board");
       else mount(legacy((root) => renderLeaderboard(root, query))());
       return;
     }
     // Classes (#182): my classes, the join link, a class page, its management and its board (a capability URL).
     if (parts[0] === "classes" && parts.length === 1) {
-      lazyView(() => Promise.all([import("./views/classes"), loadAuthView()]).then(([m]): View => m.classesView));
+      lazyView(() => Promise.all([import("./views/classes"), loadAuthView()]).then(([m]): View => m.classesView), "classes");
       return;
     }
     if (parts[0] === "join" && parts[1] !== undefined && parts.length === 2) {
       const code = parts[1];
-      lazyView(() => Promise.all([import("./views/classes"), loadAuthView()]).then(([m]): View => () => m.joinView(code)));
+      lazyView(() => Promise.all([import("./views/classes"), loadAuthView()]).then(([m]): View => () => m.joinView(code)), "classes");
       return;
     }
     if (parts[0] === "class" && parts[1] !== undefined && (parts.length === 2 || (parts.length === 3 && parts[2] === "manage"))) {
       const id = parts[1];
       // Case titles come from the catalog; management also shows question names (live grid): load every case.
-      if (parts[2] === "manage") lazyView(() => Promise.all([loadClassManage(), loadEveryCase()]).then(([m]): View => () => m.classManageView(id)));
-      else lazyView(() => Promise.all([loadClassPage(), catalogReady]).then(([m]): View => () => m.classPageView(id)));
+      if (parts[2] === "manage") lazyView(() => Promise.all([loadClassManage(), loadEveryCase()]).then(([m]): View => () => m.classManageView(id)), "class");
+      else lazyView(() => Promise.all([loadClassPage(), catalogReady]).then(([m]): View => () => m.classPageView(id)), "class");
       return;
     }
     if (parts[0] === "classboard" && parts[1] !== undefined && parts.length === 2) {
       const board = parts[1];
       const show = legacy((root) => renderLeaderboard(root, query, { board }));
-      if (catalogLoading()) lazyView(() => catalogReady.then(() => show));
+      if (catalogLoading()) lazyView(() => catalogReady.then(() => show), "board");
       else mount(show());
       return;
     }
     if (parts[0] === "me" && parts.length === 1) {
-      lazyView(() => Promise.all([import("./views/stats"), loadAuthView(), catalogReady]).then(([m]) => legacy(m.renderStats)));
+      lazyView(() => Promise.all([import("./views/stats"), loadAuthView(), catalogReady]).then(([m]) => legacy(m.renderStats)), "stats");
       return;
     }
     // Settings (#219): #/settings goes to its first section; an unknown section is a 404.
@@ -395,13 +452,14 @@ function route(): void {
           const main = h("div", { class: "view" });
           return { main, nav: admin.consoleNav("reviews"), start: () => reviews.renderReviews(main) };
         }),
+        "admin",
       );
       return;
     }
     if (parts[0] === "admin" && parts.length === 1) {
       // Admin shows titles and question names of every case: load them all (in parallel with its code).
       // Its sections are nested items in the global nav; the view re-attaches the same dashboard on #/admin?tab=… changes.
-      lazyView(() => Promise.all([import("./views/admin"), loadEveryCase()]).then(([m]): View => m.adminView));
+      lazyView(() => Promise.all([import("./views/admin"), loadEveryCase()]).then(([m]): View => m.adminView), "admin");
       return;
     }
     if (parts[0] === "case" && parts[1] !== undefined) {
@@ -411,11 +469,13 @@ function route(): void {
         notFound(TO().notOnRunbook);
         return;
       }
-      if (catalogLoading()) {
-        // Cold deep link: the catalog has not answered yet. Wait for it once, then decide.
-        loadingView();
+      if (catalogLoading() || (!isKnownCase(id) && !catalogSettled())) {
+        // Cold deep link: the catalog has not answered yet (or the snapshot doesn't list this case: it may be
+        // newer). Wait for the live catalog once, then decide. The page's code loads meanwhile.
+        loadingView(sub === undefined ? "case" : "page");
+        if (sub === undefined) void loadCaseViews().catch(() => undefined);
         const token = routeToken;
-        void catalogReady.then(() => {
+        void (catalogLoading() ? catalogReady : catalogRevalidated()).then(() => {
           if (token === routeToken) route();
         });
         return;
@@ -437,11 +497,17 @@ function route(): void {
       }
       // The case's content comes from the content API (per language), fetched only now.
       const missing: View = () => ({ main: h("div", { class: "view" }), start: () => notFound(T().caseMissing(id)) });
+      // The catalog already names the case: its nav item and the skeleton's title show at once (#237).
+      const title = caseSummary(id)?.title ?? id;
+      if (!isRelabel()) showPage({ nav: createCaseNav({ id, title }, sub === "present" ? "present" : "case") });
       if (sub === "present") {
         lazyView(() => Promise.all([loadCase(id), import("./views/present")]).then(([c, m]): View => (c === undefined ? missing : () => m.presentView(c))));
       } else {
+        // A likely player's progress starts now, beside the content and code, not after them and the gate (#244).
+        // Only for a case the catalog lists, so a mistyped link costs no call the page wouldn't have made.
+        if (likelyFrame().plays) startProgress(id);
         // The one case workspace (#281): Question, Evidence, Commands, Hints and Debrief as tabs of one page.
-        lazyView(() => Promise.all([loadCase(id), loadCaseViews()]).then(([c, views]): View => (c === undefined ? missing : () => views.caseView(c))));
+        lazyView(() => Promise.all([loadCase(id), loadCaseViews()]).then(([c, views]): View => (c === undefined ? missing : () => views.caseView(c))), "case", title);
       }
       return;
     }
@@ -458,5 +524,7 @@ document.querySelector(".skip-link")?.addEventListener("click", (ev) => {
   appRoot.focus();
 });
 
-window.addEventListener("hashchange", route);
-route();
+// The Hebrew tables load only for Hebrew (#244); settings-boot.js already started their fetch. If they fail, the
+// page draws in English rather than not at all. (No top-level await: it would split the entry into many chunks.)
+if (getLang() === "he") void loadHebrew("core").catch(() => undefined).then(start);
+else start();

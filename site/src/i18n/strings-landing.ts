@@ -7,89 +7,49 @@ import { defineStrings, getLang } from "./i18n";
 export type PracticeItem = { readonly title: string; readonly body: string };
 export type TeachItem = { readonly title: string; readonly body: string };
 
-export const TL = defineStrings({
-  en: {
-    pageTitle: "IncidentLab: real incidents, real evidence, your RCA",
-    dashboardTitle: "Home · IncidentLab",
-    crumb: "IncidentLab",
-    goDashboard: "Go to your dashboard",
-    playSecondary: "Play now",
+const en = {
+  pageTitle: "IncidentLab: real incidents, real evidence, your RCA",
+  dashboardTitle: "Home · IncidentLab",
+  crumb: "IncidentLab",
+  goDashboard: "Go to your dashboard",
+  playSecondary: "Play now",
 
-    // the hero's example stage (a picture of the product: evidence, then the question)
-    figureLabel: "An example stage",
-    figureCaption: "A stage from a case: search the evidence, then answer the question.",
-    figureStage: "Stage 2 of 6",
-    figureQuestion: "Which service ran out of database connections first?",
-    figureAnswerLabel: "Your answer",
-    figureResult: "Correct. Stage 3 is open.",
+  // the hero's example stage (a picture of the product: evidence, then the question)
+  figureLabel: "An example stage",
+  figureCaption: "A stage from a case: search the evidence, then answer the question.",
+  figureStage: "Stage 2 of 6",
+  figureQuestion: "Which service ran out of database connections first?",
+  figureAnswerLabel: "Your answer",
+  figureResult: "Correct. Stage 3 is open.",
 
-    howTitle: "How it works",
-    how1Title: "Open the evidence",
-    how1Body: "Logs, metrics, chat and a git history from a fictional company's bad night. It opens in your browser, and a zip is there for your own terminal.",
-    how2Title: "Answer six questions",
-    how2Body: "Each stage asks one thing and checks your answer on the server. Stuck? Hints and ready-made commands cost a few points.",
-    how3Title: "Read the debrief",
-    how3Body: "Once you've named the root cause, read what really happened and see how you scored.",
+  howTitle: "How it works",
+  how1Title: "Open the evidence",
+  how1Body: "Logs, metrics, chat and a git history from a fictional company's bad night. It opens in your browser, and a zip is there for your own terminal.",
+  how2Title: "Answer six questions",
+  how2Body: "Each stage asks one thing and checks your answer on the server. Stuck? Hints and ready-made commands cost a few points.",
+  how3Title: "Read the debrief",
+  how3Body: "Once you've named the root cause, read what really happened and see how you scored.",
 
-    casesTitle: "The cases",
-    casesLead: "Each case is a fictional outage built on a real-world failure mode. New here? Begin with the one marked Start here: it's short and shows you how a case works.",
-    casesLoading: "Loading the cases…",
-    casesFailed: "The case list didn't load.",
-    casesRetry: "Try again",
-    casesAll: "Browse all cases",
-    casesEmpty: "No cases are published yet.",
+  casesTitle: "The cases",
+  casesLead: "Each case is a fictional outage built on a real-world failure mode. New here? Begin with the one marked Start here: it's short and shows you how a case works.",
+  casesLoading: "Loading the cases…",
+  casesFailed: "The case list didn't load.",
+  casesRetry: "Try again",
+  casesAll: "Browse all cases",
+  casesEmpty: "No cases are published yet.",
 
-    practiceTitle: "What you'll practise",
+  practiceTitle: "What you'll practise",
 
-    teachTitle: "For teachers and classes",
-    teachLead: "Run a case with your class. Everyone works the same outage, at their own pace or against the clock, and nobody needs an email address to join.",
-    teachCta: "Set up a class",
+  teachTitle: "For teachers and classes",
+  teachLead: "Run a case with your class. Everyone works the same outage, at their own pace or against the clock, and nobody needs an email address to join.",
+  teachCta: "Set up a class",
 
-    closingTitle: "Try one case, no account needed",
-    closingTitleIn: "Pick up where you left off",
-    footerLabel: "Site",
-  },
-  he: {
-    pageTitle: "IncidentLab: תקלות אמיתיות, ראיות אמיתיות, ה-RCA שלכם",
-    dashboardTitle: "בית · IncidentLab",
-    crumb: "IncidentLab",
-    goDashboard: "למסך הבית שלכם",
-    playSecondary: "לשחק עכשיו",
-
-    figureLabel: "שלב לדוגמה",
-    figureCaption: "שלב מתוך תיק: מחפשים בראיות, ואז עונים על השאלה.",
-    figureStage: "שלב 2 מתוך 6",
-    figureQuestion: "איזה שירות נשאר ראשון בלי חיבורים למסד הנתונים?",
-    figureAnswerLabel: "התשובה שלכם",
-    figureResult: "נכון. שלב 3 פתוח.",
-
-    howTitle: "איך זה עובד",
-    how1Title: "פותחים את הראיות",
-    how1Body: "לוגים, מטריקות, צ'אט והיסטוריית git מלילה רע בחברה בדיונית. הכול נפתח בדפדפן, ויש גם קובץ zip לטרמינל שלכם.",
-    how2Title: "עונים על שש שאלות",
-    how2Body: "כל שלב שואל דבר אחד, והתשובה נבדקת בשרת. נתקעתם? רמזים ופקודות מוכנות עולים כמה נקודות.",
-    how3Title: "קוראים את התחקיר",
-    how3Body: "אחרי שזיהיתם את שורש הבעיה, קוראים מה באמת קרה ורואים כמה נקודות צברתם.",
-
-    casesTitle: "התיקים",
-    casesLead: "כל תיק הוא תקלה בדיונית שבנויה על דפוס כשל מהעולם האמיתי. חדשים כאן? התחילו בתיק שמסומן \"מתחילים כאן\": הוא קצר ומראה איך עובד תיק.",
-    casesLoading: "טוענים את התיקים…",
-    casesFailed: "רשימת התיקים לא נטענה.",
-    casesRetry: "לנסות שוב",
-    casesAll: "לכל התיקים",
-    casesEmpty: "עוד לא פורסמו תיקים.",
-
-    practiceTitle: "מה תתרגלו",
-
-    teachTitle: "למורים ולכיתות",
-    teachLead: "מריצים תיק עם הכיתה. כולם חוקרים את אותה תקלה, כל אחד בקצב שלו או נגד השעון, ואף אחד לא צריך כתובת אימייל כדי להצטרף.",
-    teachCta: "לפתוח כיתה",
-
-    closingTitle: "נסו תיק אחד, בלי חשבון",
-    closingTitleIn: "ממשיכים מאיפה שעצרתם",
-    footerLabel: "האתר",
-  },
-});
+  closingTitle: "Try one case, no account needed",
+  closingTitleIn: "Pick up where you left off",
+  footerLabel: "Site",
+};
+export type LandingStrings = typeof en;
+export const TL = defineStrings("landing", en);
 
 const PRACTICE_EN: readonly PracticeItem[] = [
   { title: "Log forensics", body: "Slice nginx and application logs with grep, awk and sort until the pattern shows." },

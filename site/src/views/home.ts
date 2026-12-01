@@ -9,7 +9,7 @@
 // lives in the URL query (#/cases?difficulty=hard). Each route has its own visible h1 and title.
 import "../home.css";
 import type { AccountView, CaseStats, TodayResponse, UserStats } from "../../shared/contract";
-import { caseSummaries, caseSummary, catalogFailed, catalogReady, reloadCatalog, startHereCaseId } from "../content/load";
+import { caseSummaries, caseSummary, catalogFailed, catalogReady, onCatalogChange, reloadCatalog, startHereCaseId } from "../content/load";
 import type { CaseSummary } from "../content/catalog-schema";
 import { dataTable, type Column, type DataTable } from "../components/dataTable";
 import type { SortState } from "../components/table-core";
@@ -902,6 +902,7 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
         me: newer ?? s.me,
         classes: state.classes,
       };
+      drawnCatalog = JSON.stringify(caseSummaries());
       draw();
     });
   }
@@ -914,6 +915,15 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
   accountChanged = (): void => {
     if (!onHome() || state.loading) return;
     if (accountKey(cachedAccount()) !== loadedFor) reload();
+  };
+  // Drawn from the catalog snapshot (#244): the live catalog may add, drop or rename a case a moment later.
+  // Only a real change redraws, so focus and scroll stay put when the live answer matches the snapshot.
+  let drawnCatalog = JSON.stringify(caseSummaries());
+  catalogChanged = (): void => {
+    const now = JSON.stringify(caseSummaries());
+    if (now === drawnCatalog || !onHome() || state.loading) return;
+    drawnCatalog = now;
+    draw();
   };
 
   draw();
@@ -956,3 +966,5 @@ const accountKey = (acc: AccountView | null): string => (acc === null ? "" : `${
 let activeRender: symbol | null = null;
 let accountChanged: (() => void) | null = null;
 onAccountChange(() => accountChanged?.());
+let catalogChanged: (() => void) | null = null;
+onCatalogChange(() => catalogChanged?.());

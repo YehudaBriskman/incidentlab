@@ -21,6 +21,7 @@ import { openGuestUpgrade, openKeepProgress } from "../shell/frame";
 import { routeParts } from "../shell/nav";
 import type { ViewResult } from "../shell/types";
 import { withApprovedAccount } from "./auth";
+import { delayed, routeSkeleton, tableSkeleton } from "../shell/skeleton";
 import { classEventPhase } from "../lib/challenges";
 import { serverNow } from "../lib/event";
 import { caseSummary, catalogReady } from "../content/load";
@@ -152,7 +153,7 @@ function renderClasses(root: HTMLElement): void {
   document.title = `${TC().classesTitle} · IncidentLab`;
   const createBtn = h("button", { type: "button", class: "btn btn-primary", hidden: true }, TC().createClass);
   const header = pageHeader({ title: TC().classesTitle, meta: TC().classesIntro, actions: createBtn, id: "classes-title" });
-  const body = h("div", { class: "classes-body" }, h("p", { class: "muted" }, TC().loading));
+  const body = h("div", { class: "classes-body" }, routeSkeleton("classes", { headless: true })); // #237
   setChildren(root, header, body);
 
   void loadAccount().then(
@@ -182,7 +183,7 @@ function renderClasses(root: HTMLElement): void {
     void load();
 
     async function load(): Promise<void> {
-      setChildren(listBody, h("p", { class: "muted class-card-note" }, TC().loading));
+      setChildren(listBody, delayed(h("div", { class: "sk" }, h("p", { class: "visually-hidden", role: "status" }, TC().loading), tableSkeleton(3, 3))));
       try {
         // A copy under a minute old answers at once; an older one shows while the server is asked (#245). The
         // catalog names today's case (#241); a catalog failure only leaves the id on screen.
