@@ -630,11 +630,11 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
   // Focusable so keyboard users can open the full-time tooltip; renderUpdated() adds the time as hidden text.
   const updatedEl = h("span", { class: "admin-updated admin-tipped", "aria-live": "off", tabindex: "0" });
   tooltip(updatedEl, () => updatedEl.dataset.full ?? "");
-  const pauseBtn = h("button", { type: "button", class: "btn btn-ghost btn-sm" }, T().admPause);
-  const refreshBtn = h("button", { type: "button", class: "btn btn-ghost btn-sm" }, T().admRefresh);
+  const pauseBtn = h("button", { type: "button", class: "btn btn-sm" }, T().admPause);
+  const refreshBtn = h("button", { type: "button", class: "btn btn-sm" }, T().admRefresh);
   // Tinted, not amber: each view keeps the accent fill for its one primary action (DESIGN.md accent budget).
   const boardBtn = h("button", { type: "button", class: "btn btn-sm admin-quick-board", "data-sidebar-close": "" }, TS().adminProjector);
-  const logoutBtn = h("button", { type: "button", class: "btn btn-ghost btn-sm" }, T().admSignOut);
+  const logoutBtn = h("button", { type: "button", class: "btn btn-sm" }, T().admSignOut);
   // Connection problems and failed actions: one dismissible banner under the tabs (lib/overlay.ts).
   const statusBanner = banner({ tone: "warning", text: "", dismissible: true, className: "admin-banner", onDismiss: () => void (state.banner = null) });
   statusBanner.hide();

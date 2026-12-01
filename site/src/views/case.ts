@@ -300,7 +300,7 @@ function startCase(root: HTMLElement, c: Case): void {
             h("p", {}, p.completedAt !== null ? TR().choiceDone : TR().choiceBody),
             h(
               "button",
-              { type: "button", class: "btn btn-primary btn-sm cs-run-switch", onclick: () => picked !== null && switchRun({ kind: "event", classId: picked.classId }) },
+              { type: "button", class: "btn btn-sm cs-run-switch", onclick: () => picked !== null && switchRun({ kind: "event", classId: picked.classId }) },
               h("span", { class: "run-choice-label" }, TR().playEvent, " ", h("bdi", {}, className)),
             ),
           ],

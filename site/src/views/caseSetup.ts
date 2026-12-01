@@ -106,7 +106,7 @@ export function renderSetup(ctx: CaseCtx, p: ProgressView): HTMLElement {
             "div",
             { class: "row-actions" },
             h("a", { class: "btn btn-sm", href: c.evidenceZip, download: true }, T().downloadBtn),
-            h("button", { type: "button", class: "btn btn-sm btn-ghost", onclick: () => ws.show("commands", { focusTab: true }) }, TW().setupOpenCommands),
+            h("button", { type: "button", class: "btn btn-sm", onclick: () => ws.show("commands", { focusTab: true }) }, TW().setupOpenCommands),
           ),
         ),
       ),

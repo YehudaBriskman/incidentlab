@@ -69,7 +69,7 @@
 .ex-time-out { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); margin: 2px 0 0; font-size: var(--type-label-size); }
 .ex-time-out dt { color: var(--text-2); white-space: nowrap; }
 .ex-time-out dd { margin: 0; word-break: break-all; font-family: var(--font-mono); }
-.ex-zone-tag { color: var(--accent-text); }
+.ex-zone-tag { color: var(--text-2); }
 
 /* the filter toolbar (#280): the quick filter (step 1), the active-filter chips, + add filter, Analyze, Maximize */
 .ex-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-inline-size: 0; }
@@ -239,7 +239,7 @@
 .ex-err { color: var(--danger-fg); font-size: var(--type-small-size); margin: var(--space-2) 0; }
 .ex-err[hidden] { display: none; }
 .ex-big { font-size: var(--type-small-size); margin: var(--space-2) 0; }
-.ex-big strong { font-size: 1.25rem; font-weight: 600; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.ex-big strong { font-size: var(--type-kpi-size); font-weight: var(--type-kpi-weight); color: var(--text-1); font-variant-numeric: tabular-nums; }
 .ex-table-wrap { max-height: 320px; overflow: auto; }
 .ex-table { width: 100%; border-collapse: collapse; font-size: var(--type-small-size); }
 /* the shared table recipe: a muted header band in sentence case over 60% row rules */
@@ -317,7 +317,7 @@ th[aria-sort="descending"] .ex-th::after { content: " ▼"; }
 .ex-drawer[hidden] { display: none; }
 .ex-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .ex-drawer-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ex-detail-h { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: 0; }
+.ex-detail-h { margin: 0; font-size: var(--type-body-size); font-weight: 600; letter-spacing: 0; }
 .ex-detail-h:focus { outline: none; }
 .ex-detail-h:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--radius-mark); }
 .ex-detail-pos { margin: 0; font-size: var(--type-small-size); color: var(--text-2); font-variant-numeric: tabular-nums; }

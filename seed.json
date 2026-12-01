@@ -1,0 +1,39 @@
+{
+  "baseUrl": "http://localhost:8942",
+  "adminLogin": {
+    "username": "admin",
+    "password": "local-admin-key-0123456789"
+  },
+  "playerPassword": "demo-password-1",
+  "players": {
+    "ada": "ada_lovelace",
+    "noa": "noa_shapira",
+    "amir": "amir.t",
+    "dana": "dana_k",
+    "yossi": "יוסי_בן",
+    "lior": "lior-m"
+  },
+  "banned": [
+    "spam_bot_99"
+  ],
+  "class": {
+    "id": "1rCyjKp2ucHX",
+    "name": "Night shift SRE · cohort 7",
+    "owner": "ada_lovelace",
+    "joinCode": "YN8TY-NJAZP",
+    "pendingRequest": "new_student_2"
+  },
+  "notes": {
+    "ada_lovelace": "3am-outage completed; ghost-in-the-network at q4 (used hints)",
+    "noa_shapira": "3am-outage completed with a revealed stage and wrong answers; ghost at q2",
+    "amir.t": "ghost-in-the-network at q5, wrong answers",
+    "dana_k": "who-deleted-prod at q3",
+    "יוסי_בן": "ghost-in-the-network just started (q1 active), Hebrew username",
+    "lior-m": "kubernetes-crime-scene opened, still on setup",
+    "today": "ghost-in-the-network is the incident of the day (2026-12-01)",
+    "event": "Friday Incident Night is live with an announcement; leaderboard freezes in 30 min",
+    "inviteCode": "FRIDAY-2026",
+    "board": "all players but lior-m opted in to the global board",
+    "classNight": "the class event night is live (ends in 90 min, board freezes in 80); assigned: 3am-outage, ghost"
+  }
+}

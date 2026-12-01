@@ -170,7 +170,6 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
 }
 .q-col > * { margin: 0; }
 .q-col .stage-kicker { margin: 0 0 calc(-1 * var(--space-3)); }
-.q-col .stage-goal { font-size: var(--type-title-size, 1.25rem); line-height: 1.3; }
 .q-col .prompt { margin: 0; }
 .q-col .answer-submit { min-inline-size: 0; }
 .q-col .stage-meter { margin: 0; }

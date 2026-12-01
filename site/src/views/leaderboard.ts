@@ -267,7 +267,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
   const body = h("div", { class: "lb-body", "aria-busy": "true" }, delayed(tableSkeleton(6, 5))); // #237: rows until the board answers
   const projectorLink = h(
     "a",
-    { class: projector ? "lb-exit" : "btn btn-sm btn-ghost", href: hashFor(caseId, !projector, board, period) },
+    { class: projector ? "lb-exit" : "btn btn-sm", href: hashFor(caseId, !projector, board, period) },
     projector ? TO().lbExitProjector : TG().lbProjector,
   );
   // The class name heads a class board once it answered (the token alone names nothing).

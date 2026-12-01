@@ -13,7 +13,7 @@
 }
 .page-meta, .player-tag { margin: 0; font-size: var(--type-small-size); color: var(--text-2); }
 .page-meta strong, .player-tag strong { color: var(--text-1); font-weight: 600; }
-.tnum, .progress-stats, .score-big, .breakdown td.num, .stats-table td.num { font-variant-numeric: tabular-nums; }
+.tnum, .progress-stats, .breakdown td.num, .stats-table td.num { font-variant-numeric: tabular-nums; }
 .eyebrow { font-size: var(--type-small-size); font-weight: 500; color: var(--text-2); letter-spacing: 0; }
 /* a quiet "i" that holds fine print in a tooltip; 24px target (WCAG 2.5.8) */
 .info-dot {
@@ -36,16 +36,8 @@
 .step:not(:disabled):not([aria-disabled="true"]):hover { background: var(--hover-fill); }
 
 /* ---- stage ---- */
-.stage-kicker { font-size: var(--type-small-size); font-weight: 600; letter-spacing: 0; color: var(--accent-text); }
+.stage-kicker { font-size: var(--type-small-size); font-weight: 600; letter-spacing: 0; color: var(--text-2); }
 .stage h3, .look-for > summary { font-size: var(--type-small-size); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-2); }
-.stage-goal { font-size: clamp(1.375rem, 1.2rem + 0.9vw, 1.75rem); letter-spacing: -0.015em; line-height: 1.25; }
-/* stage chips: tinted pills, no outline */
-.meter-item { --pill-bg: var(--fill-inset); --pill-line: transparent; border-color: transparent; font-weight: 500; }
-.meter-upto { --pill-bg: var(--fill-track); --pill-line: transparent; font-weight: 600; }
-.meter-bonus, .meter-time { --pill-bg: var(--success-bg); --pill-line: transparent; }
-.meter-item.is-minus { --pill-bg: var(--danger-bg); --pill-line: transparent; }
-.meter-bonus.is-lost { --pill-bg: var(--fill-inset); --pill-line: transparent; }
-.meter-track { background: transparent; }
 
 /* the stage card, answer form and result panel */
 .question-box { padding: var(--pad-card); border: 0; border-radius: var(--radius-card); box-shadow: var(--surface-lift); background: var(--level-1); }
@@ -109,7 +101,6 @@
 .cmd-body .code-wrap { margin-block: 0 var(--space-2); }
 .cmd-body .prose { margin-block-start: var(--space-2); }
 .cmd-shell-note, .cmd-body .lab-note { margin: 0 0 var(--space-2); }
-.btn-reveal { border-style: solid; }
 /* phones: the title and tag on the first line, the syntax under the title */
 @media (max-width: 640px) {
   .cmd-sum { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "chev title tag" ". line line"; row-gap: 2px; column-gap: var(--space-3); }
@@ -191,7 +182,6 @@
 
 /* debrief */
 .score-card { padding: var(--pad-card); border-radius: var(--radius-card); box-shadow: var(--surface-lift); }
-.score-big { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
 
 /* ---- toolbox page ---- */
 .toolbox-page .tb-section > h2, .toolbox-page .block > h2 { font-size: var(--type-title-size); letter-spacing: -0.005em; }
@@ -201,17 +191,16 @@
 .stats-page .stat-tile { border-radius: var(--radius-card); }
 .stats-page .stat-tile.kpi { padding: var(--space-4) var(--space-5); gap: var(--space-1); }
 .stats-page .stat-label { font-size: var(--type-label-size); font-weight: 500; color: var(--text-2); letter-spacing: 0; text-transform: none; }
-.stats-page .stat-value-row .stat-value, .stats-page .stat-value { font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; }
 .stats-page .stat-unit { font-size: var(--type-label-size); }
 .stats-page .stat-sub { font-size: var(--type-label-size); color: var(--text-2); }
 .stats-page .kpi-grid { margin-block: var(--gap-stack); }
 .detail-list { padding: var(--space-4) var(--pad-card); border: 0; border-radius: var(--radius-card); margin-block-end: var(--gap-section); }
 .detail-list dt { font-size: var(--type-label-size); color: var(--text-2); }
 .ach { padding: var(--space-4); border: 0; }
-.ach.is-earned { box-shadow: var(--surface-lift), inset 0 0 0 1px var(--edge-selected); }
+.ach.is-earned { box-shadow: var(--surface-lift), inset 0 0 0 1px var(--success-line); }
 .ach-icon { border-radius: var(--radius-control); color: var(--text-2); }
 .ach-icon svg { display: block; }
-.ach.is-earned .ach-icon { color: var(--accent-text); }
+.ach.is-earned .ach-icon { color: var(--success-fg); }
 .ach-label { font-weight: 600; }
 .ach-desc { font-size: var(--type-small-size); }
 .achievements h2, .stats-page h2 { font-size: var(--type-title-size); }
@@ -296,7 +285,7 @@ input[type="checkbox"].switch:checked::before { transform: none; background: var
 .present-file-desc { color: var(--text-2); font-size: var(--type-small-size); }
 .present-stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--space-3); }
 .present-stage { padding: var(--space-4); border-radius: var(--radius-card); background: var(--fill-inset); }
-.present-stage-n { margin: 0; font-size: var(--type-label-size); font-weight: 600; color: var(--accent-text); }
+.present-stage-n { margin: 0; font-size: var(--type-label-size); font-weight: 600; color: var(--text-2); }
 .present-stage-name { margin: var(--space-1) 0; font-weight: 600; }
 .present-stage-goal { margin: 0; color: var(--text-2); font-size: var(--type-small-size); }
 @media (max-width: 640px) { .present-files { grid-template-columns: minmax(0, 1fr); } .present-file-desc { margin-block-end: var(--space-2); } }
@@ -321,7 +310,7 @@ input[type="checkbox"].switch:checked::before { transform: none; background: var
 .slide-body.has-more { box-shadow: inset 0 -24px 20px -20px color-mix(in oklab, var(--text-1) 22%, transparent); }
 .slide-body.is-scrolled { box-shadow: inset 0 24px 20px -20px color-mix(in oklab, var(--text-1) 22%, transparent); }
 .slide-body.has-more.is-scrolled { box-shadow: inset 0 24px 20px -20px color-mix(in oklab, var(--text-1) 22%, transparent), inset 0 -24px 20px -20px color-mix(in oklab, var(--text-1) 22%, transparent); }
-.slide-kicker { margin: 0; font-size: clamp(1rem, 0.8rem + 0.8vw, 1.5rem); font-weight: 600; color: var(--accent-text); }
+.slide-kicker { margin: 0; font-size: clamp(1rem, 0.8rem + 0.8vw, 1.5rem); font-weight: 600; color: var(--text-2); }
 .slide-title { margin: 0; font-size: clamp(2rem, 1.2rem + 3vw, 4rem); line-height: 1.1; letter-spacing: var(--type-display-track); }
 .slide-lead { margin: 0; max-inline-size: 48ch; font-size: clamp(1.25rem, 0.9rem + 1.4vw, 2.25rem); line-height: 1.35; color: var(--text-1); }
 .slide-prose { max-inline-size: none; font-size: clamp(1.0625rem, 0.85rem + 0.7vw, 1.375rem); }
