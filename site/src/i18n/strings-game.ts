@@ -1,8 +1,10 @@
 import { defineStrings, formatNumber as num } from "./i18n";
 import type { IconName } from "../shell/icons";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 // Round 2 player UI: paid commands, scoring v2, events, leaderboard, achievements, password changes.
-const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
 const en = {
@@ -71,7 +73,7 @@ const en = {
   meterTimeFull: (left: string): string => `full for ${left}`,
   meterTimeFading: "fading",
   meterTimeGone: "expired",
-  wrongSoFarCost: (n: number, penalty: number): string => `${n} wrong ${plural(n, "attempt", "attempts")} so far (−${penalty} pts).`,
+  wrongSoFarCost: (n: number, penalty: number): string => `${pl(n, { one: `# wrong attempt`, other: `# wrong attempts` })} so far (−${penalty} pts).`,
   perStage: "Per stage",
   completionBonus: "Completion bonus",
   completionNone: "Completion bonus (needs every stage solved without revealing an answer)",

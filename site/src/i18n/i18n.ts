@@ -46,7 +46,7 @@ export function setLang(lang: Lang): void {
 
 /** BCP 47 locale for Intl formatters in the current language. */
 export function locale(lang: Lang = getLang()): string {
-  return lang === "he" ? "he-IL" : "en-US";
+  return lang === "he" ? "he-IL" : "en-GB";
 }
 
 /** Whole numbers with the locale's thousands separator ("1,030"). */

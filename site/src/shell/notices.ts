@@ -36,7 +36,7 @@ export function noticeText(n: Notice): { text: string; href: string | null; link
 function when(iso: string): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return "";
-  return new Intl.DateTimeFormat(locale(getLang()), { dateStyle: "medium", timeStyle: "short" }).format(t);
+  return new Intl.DateTimeFormat(locale(getLang()), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(t);
 }
 
 function noticeItem(n: Notice): HTMLLIElement {

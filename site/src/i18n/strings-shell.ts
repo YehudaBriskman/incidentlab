@@ -1,4 +1,7 @@
 import { defineStrings, formatNumber as num } from "./i18n";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 /** Signed amounts as an LTR isolate (LRI…PDI), so "−5" keeps its sign before the digits in Hebrew. */
 const ltr = (text: string): string => `\u2066${text}\u2069`;
@@ -66,8 +69,8 @@ const en = {
   sideHintsUsed: (used: number, total: number, pts: number): string =>
     `${used} of ${total} hints used${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
   sideCommandsUsed: (n: number, pts: number): string =>
-    `${n} ${n === 1 ? "command" : "commands"} revealed${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
-  sideStageHints: (left: number, cost: number): string => `This stage: ${left} ${left === 1 ? "hint" : "hints"} left, the next costs ${num(cost)} pts`,
+    `${pl(n, { one: "# command revealed", other: "# commands revealed" })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
+  sideStageHints: (left: number, cost: number): string => `This stage: ${pl(left, { one: `# hint left`, other: `# hints left` })}, the next costs ${num(cost)} pts`,
   sideStageNoHints: "This stage: no hints left",
 
   // toolbox sidebar
@@ -123,9 +126,9 @@ const en = {
   // the account menu (shell/accountMenu.ts, #220)
   prefsButton: "Language and display",
   menuDisplayOptions: "Display options…",
-  classOwnerOf: (n: number): string => (n === 1 ? "Owner of 1 class" : `Owner of ${num(n)} classes`),
-  classAdminOf: (n: number): string => (n === 1 ? "Co-admin of 1 class" : `Co-admin of ${num(n)} classes`),
-  classMemberOf: (n: number): string => (n === 1 ? "Member of 1 class" : `Member of ${num(n)} classes`),
+  classOwnerOf: (n: number): string => pl(n, { one: `Owner of # class`, other: `Owner of # classes` }),
+  classAdminOf: (n: number): string => pl(n, { one: `Co-admin of # class`, other: `Co-admin of # classes` }),
+  classMemberOf: (n: number): string => pl(n, { one: `Member of # class`, other: `Member of # classes` }),
 
   // the owner's area has one name (#221)
   navConsole: "Platform console",

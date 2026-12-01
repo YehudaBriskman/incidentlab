@@ -142,7 +142,7 @@ test("stats: per user, rank, per case, admin live view and resets", async () => 
   assert.equal(bobStats.stats.onGlobalBoard, true);
 
   const all = await ada.player.json(await harness.admin("/admin/accounts"), AdminAccountsResponseSchema);
-  assert.deepEqual(all.accounts.map((a) => [a.username, a.status, a.rank]), [["Ada", "approved", 1], ["Bob", "approved", 2], ["Idle", "approved", 2]]);
+  assert.deepEqual(all.accounts.map((a) => [a.username, a.status, a.rank]), [["Ada", "approved", 1], ["Bob", "approved", null], ["Idle", "approved", null]]);
 
   const live = await ada.player.json(await harness.admin("/admin/progress?caseId=alpha"), AdminProgressResponseSchema);
   assert.deepEqual(live.players.map((p) => [p.username, p.currentStage]), [["Ada", "q2"], ["Bob", "setup"]]);

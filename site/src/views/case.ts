@@ -31,7 +31,7 @@ import { answerForm, clearAnswerDrafts } from "./answerForm";
 import { createWorkspace, type Workspace } from "./caseWorkspace";
 import { TW } from "../i18n/strings-case";
 import "../player.css";
-import { formatElapsed } from "../lib/time";
+import { formatClock } from "../lib/time";
 import { formatNumber, isRelabel } from "../i18n/i18n";
 import { commandsPane, isCleanSoFar, type CommandsPane, type CommandsState } from "./toolbox";
 import { T } from "../i18n/strings-player";
@@ -191,7 +191,7 @@ function startCase(root: HTMLElement, c: Case): void {
     } else {
       const start = Date.parse(p.setupDoneAt);
       const end = p.completedAt !== null ? Date.parse(p.completedAt) : Date.now();
-      const clock = formatElapsed(end - start);
+      const clock = formatClock(end - start);
       if (elTime.dataset.clock !== clock) {
         elTime.dataset.clock = clock;
         setChildren(elTime, h("span", { "aria-hidden": "true" }, "⏱ "), h("span", { class: "visually-hidden" }, `${TW().statusTimeSr} `), h("bdi", { class: "tnum", dir: "ltr" }, clock));

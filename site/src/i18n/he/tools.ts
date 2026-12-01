@@ -4,6 +4,8 @@ import type { ToolsStrings } from "../strings-tools";
 
 import { plural, type PluralForms } from "../../lib/plural";
 
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
+
 // Counted nouns go through one helper on Intl.PluralRules (#251): English one/other, Hebrew one/two/other.
 const pHe = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 const DAYS_HE: PluralForms = { one: "יום אחד", two: "יומיים", other: "# ימים" };
@@ -271,8 +273,6 @@ export const he: ToolsStrings = {
   hlEpoch: "עמודת epoch",
   admSetup: "הכנה",
   admFinished: "סיימו",
-  admJustNow: "הרגע",
-  admAgo: (v: string) => `לפני ${v}`,
   admSetupTip: (done: boolean, spent: string) => `הכנה: ${done ? "הושלמה" : "בתהליך"} · זמן ${spent}`,
   admStatus: (s: string) => ({ solved: "נפתר", revealed: "נחשף", active: "פעיל", locked: "נעול" } as Record<string, string>)[s] ?? s,
   admWrongAttempts: (n: number) => `ניסיונות שגויים: ${n}`,
@@ -371,7 +371,7 @@ export const he: ToolsStrings = {
   admStageFunnel: "משפך שלבים",
   admNeedsHelp: "זקוקים לעזרה",
   admPlayers: "משתתפים",
-  admOfMembers: (n: string): string => `מתוך ${n} חברים בכיתה`,
+  admOfMembers: (n: number): string => pl(n, { one: `מתוך חבר כיתה אחד`, two: `מתוך שני חברי כיתה`, other: `מתוך # חברים בכיתה` }),
   admNotStarted: (n: string): string => `טרם התחילו (${n})`,
   admNotStartedHint: "חברי הכיתה שעוד לא פתחו את התיק הזה.",
   admDangerZone: "אזור מסוכן",
@@ -386,10 +386,10 @@ export const he: ToolsStrings = {
   admFunnelColShare: "סיימו, שיעור",
   admKeyFinished: "סיימו",
   admKeyReached: "הגיעו",
-  admStuckTip: (m: number) => `${m} דקות בשלב הנוכחי`,
+  admStuckTip: (m: number) => pl(m, { one: `דקה אחת בשלב הנוכחי`, two: `שתי דקות בשלב הנוכחי`, other: `# דקות בשלב הנוכחי` }),
   admStuckBadge: (t: string) => `תקוע ${t}`,
   admNobodyStuck: "אף אחד לא תקוע כרגע.",
-  admHelpDetail: (wrong: number, hints: number) => `${wrong} שגויים · ${hints} רמזים`,
+  admHelpDetail: (wrong: number, hints: number) => `${pl(wrong, { one: `שגוי אחד`, two: `שני שגויים`, other: `# שגויים` })} · ${pl(hints, { one: `רמז אחד`, two: `שני רמזים`, other: `# רמזים` })}`,
   admProgressLabel: (n: number, total: number) => `התקדמות: ${n} מתוך ${total}`,
   admDeleteLabel: (name: string) => `מחיקה של ${name}`,
   admDelete: "מחיקה",
@@ -450,6 +450,7 @@ export const he: ToolsStrings = {
   admColCreated: "נוצר",
   admColRank: "דירוג",
   admColCompleted: "הושלמו",
+  admColCasesRatio: "תיקים שהושלמו / נפתחו",
   admColAccuracy: "דיוק",
   admColHints: "רמזים",
   admColWrong: "שגויים",
@@ -790,18 +791,20 @@ export const he: ToolsStrings = {
   admSelectAll: "בחירת הכול",
   admSelectedN: (n: number) => pHe(n, { one: "אחד נבחר", two: "שניים נבחרו", other: "# נבחרו" }),
   admSelectLabel: (name: string) => `בחירה של \u2068${name}\u2069`,
-  admApproveSelected: (n: number) => (n === 1 ? "אישור ההרשמה שנבחרה" : `אישור ${n} שנבחרו`),
-  admRejectSelected: (n: number) => (n === 1 ? "דחיית ההרשמה שנבחרה" : `דחיית ${n} שנבחרו`),
+  admApproveSelected: (n: number) => pl(n, { one: `אישור ההרשמה שנבחרה`, two: `אישור שתי ההרשמות שנבחרו`, other: `אישור # שנבחרו` }),
+  admRejectSelected: (n: number) => pl(n, { one: `דחיית ההרשמה שנבחרה`, two: `דחיית שתי ההרשמות שנבחרו`, other: `דחיית # שנבחרו` }),
   admRejectSelectedTitle: (n: number) => pHe(n, { one: "לדחות הרשמה אחת?", two: "לדחות שתי הרשמות?", other: "לדחות # הרשמות?" }),
   admRejectSelectedBody: "הם לא יוכלו להתחבר עד שתאשרו אותם מאוחר יותר מרשימת החשבונות.",
   admPointsShort: (n: string) => `${n} נק׳`,
   admRankShort: (n: string) => `מקום ${n}`,
-  admCasesShort: (done: string, started: string) => `${done}/${started} תיקים`,
+  admCasesShort: (done: string, started: number) => pl(started, { one: `${done}/# תיק`, other: `${done}/# תיקים` }),
   admAccuracyShort: (pct: string) => `דיוק ${pct}`,
   admSeenLine: (ago: string) => `נראה לאחרונה ${ago}`,
-  admExtraLine: (hints: string, wrong: string, commands: string) => `${hints} רמזים · ${wrong} שגויים · ${commands} פקודות`,
+  admExtraLine: (hints: number, wrong: number, commands: number) =>
+    `${pl(hints, { one: `רמז אחד`, two: `שני רמזים`, other: `# רמזים` })} · ${pl(wrong, { one: `שגוי אחד`, two: `שני שגויים`, other: `# שגויים` })} · ${pl(commands, { one: `פקודה אחת`, two: `שתי פקודות`, other: `# פקודות` })}`,
   admAcctSummary: (total: string, pending: string, active: string) => `${total} חשבונות · ${pending} ממתינים · ${active} פעילים ב־24 שעות`,
-  admLiveSummary: (players: string, finished: string, help: string) => `${players} משחקים · ${finished} סיימו · ${help} זקוקים לעזרה`,
+  admLiveSummary: (players: number, finished: number, help: number) =>
+    `${pl(players, { one: `משתתף אחד משחק`, two: `שני משתתפים משחקים`, other: `# משחקים` })} · ${pl(finished, { one: `אחד סיים`, two: `שניים סיימו`, other: `# סיימו` })} · ${pl(help, { one: `אחד זקוק לעזרה`, two: `שניים זקוקים לעזרה`, other: `# זקוקים לעזרה` })}`,
   admActiveOnly: "פעילים בלבד",
   admNoActive: "אין כרגע אף אחד פעיל (מי שסיימו ומי שלא פעילים מוסתרים).",
   admDensityLabel: "צפיפות שורות",

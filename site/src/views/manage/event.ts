@@ -13,10 +13,12 @@ import { fetchAdminClasses } from "../../lib/admin-api";
 import type { AdminEventResult } from "../../lib/admin-api";
 import { caseSummaries } from "../../content/load";
 import { TN } from "../../i18n/strings-notices";
-import { errMessage, dateTimeZoneEl, formatDateTime, formatDuration, locale, ms } from "./format";
+import { errMessage, dateTimeZoneEl, formatDateTime, formatDuration, ms } from "./format";
 import type { ManageHost } from "./host";
 import { blankAnnouncement, browserTimeZone, cloneEvent, eventSig, isoToLocalInput, localInputToIso, normalizeEvent } from "./eventModel";
 import { headWithHint } from "./ui";
+import { formatTimeOfDay } from "../../lib/time";
+import { getLang } from "../../i18n/i18n";
 
 /** "Start now" opens the window for this long. */
 const EVENT_QUICK_MINUTES = 60;
@@ -569,7 +571,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
         h("span", { class: "adm-ev-part" }, s.strong ? h("strong", {}, s.text) : s.text, i < segs.length - 1 ? " ·" : ""),
       ),
     );
-    evClockEl.textContent = T().admServerClock(new Intl.DateTimeFormat(locale(), { timeStyle: "medium" }).format(now));
+    evClockEl.textContent = T().admServerClock(formatTimeOfDay(+now, getLang()));
   }
 
   /**

@@ -1,5 +1,8 @@
 // Hebrew for strings-board.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { BoardStrings } from "../strings-board";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 
 // Strings for the opt-in global leaderboard (#175): the switch on #/me, the rank tile, the account menu line
@@ -30,7 +33,7 @@ export const he: BoardStrings = {
   lbPeriodAll: "כל הזמנים",
   lbPeriodSince: (when: string): string => `נקודות שנצברו מאז ${when}.`,
   lbSearchLabel: "חיפוש שחקן",
-  lbSearchCount: (n: number, total: number): string => (n === 1 ? `שחקן אחד מתוך ${total} תואם.` : `${n} מתוך ${total} שחקנים תואמים.`),
+  lbSearchCount: (n: number, total: number): string => pl(n, { one: `שחקן אחד מתוך ${total} תואם.`, two: `שני שחקנים מתוך ${total} תואמים.`, other: `# מתוך ${total} שחקנים תואמים.` }),
   lbSearchNone: "אף שחקן בטבלה הזו לא תואם את השם הזה.",
   lbSearchCapped: (shown: number): string => `מוצגים ${shown} הראשונים. הקלידו עוד מהשם כדי לצמצם.`,
   lbJumpToMe: "קפיצה אליי",

@@ -1,13 +1,15 @@
 // Hebrew for strings-play.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { PlayStrings } from "../strings-play";
 import { formatNumber as num } from "../i18n";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 // Case play loop (wave 3): focus and announcements, upfront costs, the answer form, the stepper,
 // the toolbox filter and the shared confirm/copy controls. Costs use U+2212 (−), which keeps its
 // place before the digits in RTL.
 /** Signed amounts as an LTR isolate (LRI…PDI), so "+10" and "−5" keep their sign before the digits in Hebrew. */
 const ltr = (text: string): string => `\u2066${text}\u2069`;
-const heCount = (n: number, one: string, two: string, many: string): string => (n === 1 ? one : n === 2 ? two : `${n} ${many}`);
 
 export const he: PlayStrings = {
   copy: "העתקה",
@@ -39,9 +41,9 @@ export const he: PlayStrings = {
     `תשובה שגויה עולה ${wrong} נק' (עד ${ltr(`−${cap}`)} לשלב)${cleanOpen ? ` ומבטלת את בונוס הפתרון הנקי (${ltr(`+${clean}`)})` : ""}. תשובה בפורמט לא נכון לא עולה כלום.`,
   formatMismatch: (format: string): string => `זה לא תואם את הפורמט (${format}). לא ירדו נקודות; תקנו ובדקו שוב.`,
   wrongValue: (n: number, cost: number): string =>
-    `הפורמט נכון, הערך לא (${ltr(`−${cost}`)} נק'). ${heCount(n, "תשובה שגויה אחת", "שתי תשובות שגויות", "תשובות שגויות")} בשלב הזה.`,
+    `הפורמט נכון, הערך לא (${ltr(`−${cost}`)} נק'). ${pl(n, { one: "תשובה שגויה אחת", two: "שתי תשובות שגויות", other: "# תשובות שגויות" })} בשלב הזה.`,
   wrongValueCapped: (n: number, cap: number): string =>
-    `הפורמט נכון, הערך לא. ${n} תשובות שגויות; הקנס מוגבל ל־${ltr(`−${cap}`)}, כך שניסיונות נוספים לא עולים עוד.`,
+    `הפורמט נכון, הערך לא. ${pl(n, { one: "תשובה שגויה אחת", two: "שתי תשובות שגויות", other: "# תשובות שגויות" })}; הקנס מוגבל ל־${ltr(`−${cap}`)}, כך שניסיונות נוספים לא עולים עוד.`,
   phTime: "HH:MM:SS",
   phOther: "התשובה שלכם",
   phInteger: "ספרות בלבד",
@@ -102,14 +104,14 @@ export const he: PlayStrings = {
 
   stageCosts: (hints: number, commands: number, wrong: number): string => {
     const parts = [
-      hints > 0 ? heCount(hints, "רמז אחד", "שני רמזים", "רמזים") : null,
-      commands > 0 ? heCount(commands, "פקודה אחת", "שתי פקודות", "פקודות") : null,
-      wrong > 0 ? heCount(wrong, "שגיאה אחת", "שתי שגיאות", "שגיאות") : null,
+      hints > 0 ? pl(hints, { one: "רמז אחד", two: "שני רמזים", other: "# רמזים" }) : null,
+      commands > 0 ? pl(commands, { one: "פקודה אחת", two: "שתי פקודות", other: "# פקודות" }) : null,
+      wrong > 0 ? pl(wrong, { one: "שגיאה אחת", two: "שתי שגיאות", other: "# שגיאות" }) : null,
     ].filter((x) => x !== null);
     return parts.length === 0 ? "נקי" : parts.join(" · ");
   },
 
-  shareHints: (n: number): string => (n === 0 ? "ללא רמזים" : heCount(n, "רמז אחד", "שני רמזים", "רמזים")),
+  shareHints: (n: number): string => (n === 0 ? "ללא רמזים" : pl(n, { one: "רמז אחד", two: "שני רמזים", other: "# רמזים" })),
   sharePts: (score: number): string => `${num(score)} נק'`,
   sharePar: (par: number): string => `יעד ${num(par)}`,
 

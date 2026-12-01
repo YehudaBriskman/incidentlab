@@ -15,7 +15,7 @@ import { isSettingsSection, settingsHref } from "../lib/settings-route";
 import { cachedClassName } from "../lib/class-api";
 import { onConnectivity } from "../lib/api";
 import { h, html, setChildren } from "../lib/dom";
-import { cachedEvent, formatCountdown, onEventChange, serverNow, startEventPolling } from "../lib/event";
+import { cachedEvent, onEventChange, serverNow, startEventPolling } from "../lib/event";
 import { cachedAccount, isAdmin, loadAccount, onAccountChange } from "../lib/session";
 import { caseSummary, onCatalogChange } from "../content/load";
 import { asLiveEvent, eventDisplayPhase, eventLine, eventWhen } from "../views/leaderboard";
@@ -23,6 +23,8 @@ import { ICONS } from "./icons";
 import { currentNavKey, openNavDrawer, routeParts } from "./nav";
 import { createAccountMenu } from "./accountMenu";
 import { cachedToday, msUntilNextDay, onTodayChange, refreshToday } from "./today";
+import { formatCountdown } from "../lib/time";
+import { getLang } from "../i18n/i18n";
 
 /* ---------- breadcrumb ---------- */
 
@@ -218,7 +220,7 @@ function createStatusChip(): HTMLElement {
     title.hidden = false;
     if (title.textContent !== summary.title) title.textContent = summary.title;
     const ms = msUntilNextDay(today.timezone, serverNow());
-    time.textContent = ms === null ? "" : formatCountdown(ms);
+    time.textContent = ms === null ? "" : formatCountdown(ms, getLang());
     time.hidden = ms === null;
     const full = TS().statusTodayTitle(summary.title, time.textContent);
     chip.title = full;

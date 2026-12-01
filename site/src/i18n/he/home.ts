@@ -1,6 +1,9 @@
 // Hebrew for strings-home.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { HomeStrings } from "../strings-home";
 import { formatNumber as num } from "../i18n";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 // Strings for the home dashboard (views/home.ts): the "Continue" and "Today's case" cards and the cases table.
 // Case titles, file paths and user names are never concatenated in here: the view puts them in their own <bdi>.
@@ -38,7 +41,7 @@ export const he: HomeStrings = {
   filter: "סינון",
   filterTitle: "סינון התיקים",
   filterCount: (n: number): string => `(${num(n)})`,
-  filterActive: (n: number): string => (n === 1 ? "מסנן אחד פעיל" : `${num(n)} מסננים פעילים`),
+  filterActive: (n: number): string => pl(n, { one: `מסנן אחד פעיל`, two: `שני מסננים פעילים`, other: `# מסננים פעילים` }),
   sort: "מיון",
   sortDefault: "מומלץ",
   sortTitle: "שם, א עד ת",

@@ -1,11 +1,13 @@
 // UI strings for targeted announcements (#228: the banners, the guest note in the account chip, the audience and
 // case fields of the announcement form) and in-app notices (#233: the account-menu badge and the Notifications list).
 // Names the players or admins typed (a class, a case title) are wrapped in FSI…PDI, so they never reorder a sentence.
-import { defineStrings, formatNumber } from "./i18n";
+import { defineStrings } from "./i18n";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 /** First-strong isolate: an admin-typed name keeps its own direction inside a sentence of the other script. */
 const iso = (s: string): string => `⁨${s}⁩`;
-const num = (n: number): string => formatNumber(n);
 
 const en = {
   // banners
@@ -19,8 +21,8 @@ const en = {
   guestNoteTitle: "Playing as a guest",
   // notices
   notices: "Notifications",
-  noticesCount: (n: number) => (n === 1 ? "Notifications, 1 unread" : `Notifications, ${num(n)} unread`),
-  badgeLabel: (n: number) => (n === 1 ? "1 unread notification" : `${num(n)} unread notifications`),
+  noticesCount: (n: number) => pl(n, { one: `Notifications, # unread`, other: `Notifications, # unread` }),
+  badgeLabel: (n: number) => pl(n, { one: `# unread notification`, other: `# unread notifications` }),
   noticesEmpty: "Nothing new. When a teacher, a reviewer or the site owner decides something for you, it shows up here.",
   markAllRead: "Mark all read",
   marking: "Marking…",

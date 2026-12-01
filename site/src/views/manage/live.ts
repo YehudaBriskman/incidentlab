@@ -193,7 +193,7 @@ export function createLivePanel(opts: LiveOptions): LivePanel {
       tile(
         T().admPlayers,
         fmtInt(players.length),
-        members === null ? T().admStuckCount(needing) : `${T().admOfMembers(fmtInt(base))} · ${T().admStuckCount(needing)}`,
+        members === null ? T().admStuckCount(needing) : `${T().admOfMembers(base)} · ${T().admStuckCount(needing)}`,
       ),
       tile(T().admFinished, fmtInt(finished.length), base ? formatPct(finished.length / base) : undefined),
       // Averaged over every player on the case (Stats averages finishers only): the label says which.
@@ -204,7 +204,7 @@ export function createLivePanel(opts: LiveOptions): LivePanel {
       ),
       tile(T().admMedianTime, med === null ? "—" : formatFinish(med), T().admFinishedSample(finished.length, fmtInt(finished.length))),
     );
-    setTilesSummary(liveTiles, T().admLiveSummary(fmtInt(players.length), fmtInt(finished.length), fmtInt(needing)));
+    setTilesSummary(liveTiles, T().admLiveSummary(players.length, finished.length, needing));
   }
 
   /** Who in the class hasn't opened the case (#229): hidden on the site-wide dashboard and until progress loads. */

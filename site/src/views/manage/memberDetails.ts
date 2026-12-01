@@ -106,7 +106,7 @@ export function caseStatsList(list: readonly CaseStats[]): HTMLElement {
 /** The columns that are off in the chooser still show in the expanded row, so nothing is out of reach. */
 export function acctExtras(a: UserStats): string {
   return [
-    T().admExtraLine(fmtInt(a.hintsUsed), fmtInt(a.wrongAttempts), fmtInt(a.commandsRevealed)),
+    T().admExtraLine(a.hintsUsed, a.wrongAttempts, a.commandsRevealed),
     T().admBadgesTip(listText(a.achievements.map((x) => T().admAchievement(x.id)))),
     T().admStreakTip(a.streak.current, a.streak.best),
     `${T().admColCreated}: ${formatDateTime(a.createdAt)}`,
