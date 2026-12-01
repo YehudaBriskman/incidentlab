@@ -783,8 +783,19 @@ a.status-chip:hover { background: var(--hover-fill); color: var(--text-1); }
   .status-chip .status-label { display: none; }
   .status-chip.is-event { gap: var(--space-1); padding-inline: var(--space-2); }
   .status-chip.is-event .status-title { max-inline-size: 5.5rem; }
+  /* #237: the event's name over its clock, so the chip is narrow enough for the bar to stay one row; the chip
+     arriving never pushes the page down */
+  .status-chip.is-event:not([hidden]) { display: inline-grid; grid-template-columns: auto minmax(0, max-content); align-content: center; row-gap: 0; line-height: 1.25; }
+  .status-chip.is-event .status-dot { grid-area: 1 / 1 / span 2; align-self: center; }
+  .status-chip.is-event :is(.status-title, .status-time) { grid-column: 2; overflow: hidden; text-overflow: ellipsis; }
+  .net-status.is-down .net-text { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
 .topbar-tools { display: flex; align-items: center; gap: var(--space-1); flex: none; }
+
+/* one row from 360px up (#237): the status shrinks (its texts clip) rather than wrapping the bar under the page */
+@media (min-width: 360px) and (max-width: 640px) {
+  .topbar { flex-wrap: nowrap; }
+}
 
 /* account (#220): the one menu of the top bar. A circular avatar button (signed in) or the preferences button
    (signed out, an icon beside Sign in) opens a popover; on phones the same content is a bottom Sheet. */
