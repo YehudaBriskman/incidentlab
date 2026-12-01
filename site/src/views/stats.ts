@@ -15,7 +15,7 @@ import { HOME_CLASS_LIMIT, achievementProgress, boardEntryFor, classRoleKind, ty
 import { TC } from "../i18n/strings-challenges";
 import { dataTable, type Column } from "../components/dataTable";
 import { statGrid, statTile } from "../components/statGrid";
-import { formatElapsed } from "../lib/time";
+import { formatDuration } from "../lib/time";
 import { formatNumber, getLang } from "../i18n/i18n";
 import { TA } from "../i18n/strings-account";
 import { TB } from "../i18n/strings-board";
@@ -98,7 +98,7 @@ function caseColumns(): Column<CaseStats>[] {
       numeric: true,
       className: "tnum",
       sortValue: (c) => (played(c) ? c.durationSeconds : null),
-      cell: (c) => (c.durationSeconds === null || !played(c) ? none() : formatElapsed(c.durationSeconds * 1000)),
+      cell: (c) => (c.durationSeconds === null || !played(c) ? none() : formatDuration(c.durationSeconds, getLang())),
     },
     { id: "hints", header: TA().colHints, numeric: true, className: "tnum", sortValue: (c) => (played(c) ? c.hintsUsed : null), cell: (c) => count(c, c.hintsUsed) },
     { id: "commands", header: TG().colCommands, numeric: true, className: "tnum", sortValue: (c) => (played(c) ? c.commandsRevealed : null), cell: (c) => count(c, c.commandsRevealed) },
@@ -275,7 +275,7 @@ function historySection(stats: UserStats): HTMLElement | null {
 }
 
 function draw(root: HTMLElement, account: AccountView, stats: UserStats, board: LeaderboardResponse | null): void {
-  const since = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" }).format(new Date(stats.createdAt));
+  const since = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric" }).format(new Date(stats.createdAt));
   const zero = isZeroState(stats);
 
   setChildren(

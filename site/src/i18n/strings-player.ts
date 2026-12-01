@@ -1,7 +1,10 @@
 import { defineStrings } from "./i18n";
+import { formatDuration } from "../lib/time";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 
-const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 
 const en = {
   // main.ts
@@ -26,7 +29,7 @@ const en = {
   step2Body: "Six short questions, each with the commands you need.",
   step3Title: "Read the debrief",
   step3Body: "See the full root cause and your score.",
-  featuredMeta: (difficulty: string, minutes: number, stages: number): string => `${difficulty} · ~${minutes} min · ${stages} stages`,
+  featuredMeta: (difficulty: string, minutes: number, stages: number): string => `${difficulty} · ~${formatDuration(minutes * 60, "en")} · ${stages} stages`,
   resumeInvestigation: "Resume investigation →",
   startInvestigation: "Start investigation →",
   heroA: "Real incidents. Real evidence. ",
@@ -80,7 +83,7 @@ const en = {
   openExplorerBtn: "Open the Evidence Explorer",
   orDownload: "Prefer your terminal? Download the evidence (.zip)",
   downloadBtn: "⬇ Download evidence (.zip)",
-  whatsInside: (n: number): string => `What's inside (${n} files)`,
+  whatsInside: (n: number): string => pl(n, { one: `What's inside (# file)`, other: `What's inside (# files)` }),
   checklistHead: "2. Checklist",
   choosePath: (n: number): string => `${n}. Choose your path`,
   pathTerminal: "Use your terminal →",
@@ -99,7 +102,7 @@ const en = {
   yourAnswerLabel: "Your answer: ",
   finishPrevious: "Finish the previous stage to unlock this one.",
   submit: "Submit",
-  wrongSoFar: (n: number): string => `${n} wrong ${plural(n, "attempt", "attempts")} so far.`,
+  wrongSoFar: (n: number): string => pl(n, { one: `# wrong attempt so far.`, other: `# wrong attempts so far.` }),
   tooMany: (s: number): string => `Too many attempts. Try again in ${s}s.`,
   tooManyUntil: (time: string): string => `Too many attempts. You can try again at ${time}.`,
   waitBtn: (t: string): string => `Wait ${t}`,
@@ -107,7 +110,7 @@ const en = {
   yourAnswer: "Your answer",
   format: "Format: ",
   typeFirst: "Type an answer first.",
-  notQuite: (n: number): string => `Not quite. ${n} wrong ${plural(n, "attempt", "attempts")}. Check the format and try again.`,
+  notQuite: (n: number): string => `Not quite. ${pl(n, { one: `# wrong attempt`, other: `# wrong attempts` })}. Check the format and try again.`,
   revealConfirm: "Yes, reveal it",
   usefulCommands: "Useful commands",
   needCommands: "Need commands? ",
@@ -117,7 +120,7 @@ const en = {
   hints: "Hints",
   noMoreHints: "No more hints for this stage.",
   shareText: (title: string, scorePar: string, hints: number, elapsed: string): string =>
-    `IncidentLab · ${title} · ${scorePar} · ${hints} ${plural(hints, "hint", "hints")} · ${elapsed}`,
+    `IncidentLab · ${title} · ${scorePar} · ${pl(hints, { one: "# hint", other: "# hints" })} · ${elapsed}`,
   loadingDebrief: "Loading the debrief…",
   finishAll: "Finish every stage to unlock the debrief.",
   caseClosed: "Case closed. Here's the full story.",

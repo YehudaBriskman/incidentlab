@@ -5,7 +5,7 @@
 import type { Lang } from "../i18n/i18n";
 
 /** The same BCP 47 tags as i18n.ts `locale()` (kept here so the helper loads in node tests without the DOM). */
-const locale = (lang: Lang): string => (lang === "he" ? "he-IL" : "en-US");
+const locale = (lang: Lang): string => (lang === "he" ? "he-IL" : "en-GB");
 
 export type PluralForms = {
   /** n = 1 in English and Hebrew */

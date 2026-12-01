@@ -15,6 +15,7 @@ import { TGu } from "../i18n/strings-guest";
 import { TO } from "../i18n/strings-onboard";
 import { T } from "../i18n/strings-player";
 import { guestChoice } from "./guest";
+import { formatTimeOfDay } from "../lib/time";
 
 const PENDING_POLL_MS = 8_000;
 /** How long "Password changed" stays on screen before the gate moves on. */
@@ -128,8 +129,6 @@ export function goToAdmin(): void {
   if (window.location.hash === "#/admin") window.dispatchEvent(new HashChangeEvent("hashchange"));
   else window.location.hash = "#/admin";
 }
-
-const timeFmt = (): Intl.DateTimeFormat => new Intl.DateTimeFormat(getLang() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 /**
  * Resolves the signed-in account and calls `onReady` once it is an approved player with a usable password.
@@ -1116,7 +1115,7 @@ function renderPending(root: HTMLElement, account: AccountView, onApproved: () =
     checking = true;
     loadAccount(true)
       .then((fresh) => {
-        lastChecked.textContent = TO().pendingLastChecked(timeFmt().format(new Date()));
+        lastChecked.textContent = TO().pendingLastChecked(formatTimeOfDay(Date.now(), getLang()));
         if (fresh !== null && fresh.status === "pending") return;
         stopAuthTimers();
         if (fresh === null) {

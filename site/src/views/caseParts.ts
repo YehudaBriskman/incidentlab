@@ -7,7 +7,7 @@ import { h, html, type Child } from "../lib/dom";
 import { ICONS, type IconName } from "../shell/icons";
 import { bidiProse } from "../lib/bidi";
 import { md, mdInline } from "../lib/markdown";
-import { formatElapsed } from "../lib/time";
+import { formatClock, formatDuration } from "../lib/time";
 import { formatNumber } from "../i18n/i18n";
 import { caseSummaries } from "../content/load";
 import type { CaseTab } from "../lib/case-tabs";
@@ -16,6 +16,7 @@ import type { Workspace } from "./caseWorkspace";
 import { TG } from "../i18n/strings-game";
 import { TP } from "../i18n/strings-play";
 import { TW } from "../i18n/strings-case";
+import { getLang } from "../i18n/i18n";
 
 /** What the Question tab shows: the setup, or one of the six stages. The debrief is a tab of its own. */
 export type StageKey = "setup" | QuestionId;
@@ -227,7 +228,9 @@ export function scoringRules(player: ProgressView): HTMLElement {
 
 /* ================= scoring widgets ================= */
 
-export const mmss = (seconds: number): string => formatElapsed(seconds * 1000);
+/** A running clock from seconds (the live score meter). */
+export const mmss = (seconds: number): string => formatClock(seconds * 1000);
+const spent = (seconds: number): string => formatDuration(seconds, getLang());
 
 export function breakdownTable(b: ScoreBreakdown): HTMLElement {
   const row = (label: Child, value: number, detail?: string, extra = ""): HTMLElement =>
@@ -248,7 +251,7 @@ export function breakdownTable(b: ScoreBreakdown): HTMLElement {
       row(TG().bdHints, b.hints),
       row(TG().bdCommands, b.commands),
       row(TG().bdWrong, b.wrong),
-      row(TG().bdTime, b.time, TG().bdTimeDetail(mmss(b.solveSeconds), mmss(b.targetSeconds))),
+      row(TG().bdTime, b.time, TG().bdTimeDetail(spent(b.solveSeconds), spent(b.targetSeconds))),
       // A bonus that scored 0 says why, so the table explains itself.
       row(TG().bdClean, b.clean, b.clean === 0 && (b.hints < 0 || b.commands < 0 || b.wrong < 0) ? TP().cleanLost(b.hints < 0, b.commands < 0, b.wrong < 0) : undefined),
       row(h("span", { class: "with-icon" }, inlineIcon("drop"), TG().bdFirstBlood), b.firstBlood, b.firstBlood === 0 ? TP().firstTaken : undefined),

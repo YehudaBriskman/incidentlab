@@ -9,6 +9,7 @@ import type { AdminProgress, UserStats } from "../../../shared/contract";
 import type { AdminProgressResult, AdminStatsResult } from "../../lib/admin-api";
 import { caseSummaryPanel } from "./caseSummary";
 import { fmtInt, formatPct } from "./format";
+import { rankCell } from "./rankCell";
 
 export type StatsApi = {
   /** Every player's progress on one case. */
@@ -33,10 +34,10 @@ export type StatsPanel = {
   loadProgress(stats: AdminStatsResult): Promise<void>;
 };
 
-/** Overall leaderboard: approved accounts that have played, by server rank. */
+/** Overall leaderboard: approved accounts with a solved stage, by server rank. */
 function topPlayers(accounts: readonly UserStats[], n: number): UserStats[] {
   return accounts
-    .filter((a) => a.status === "approved" && a.rank !== null && a.casesStarted > 0)
+    .filter((a) => a.status === "approved" && a.rank !== null)
     .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0) || b.totalScore - a.totalScore || a.username.localeCompare(b.username))
     .slice(0, n);
 }
@@ -63,16 +64,16 @@ export function createStatsPanel(opts: StatsOptions): StatsPanel {
   const statsBoardTable = dataTable<UserStats>({
     urlKey: "top",
     columns: [
-      { id: "rank", header: T().admColRank, numeric: true, cell: (a) => (a.rank === null ? "—" : fmtInt(a.rank)) },
+      { id: "rank", header: T().admColRank, numeric: true, cell: (a) => rankCell(a.rank) },
       { id: "user", header: T().admColUser, rowHeader: true, className: "col-name", cell: (a) => h("span", { class: "player-name", dir: "auto" }, a.username) },
       { id: "score", header: T().admColScore, numeric: true, className: "col-score", cell: (a) => fmtInt(a.totalScore) },
-      { id: "completed", header: T().admColCompleted, numeric: true, cell: (a) => fmtInt(a.casesCompleted) },
+      { id: "completed", header: T().admColCasesRatio, numeric: true, cell: (a) => h("bdi", { dir: "ltr" }, `${fmtInt(a.casesCompleted)} / ${fmtInt(a.casesStarted)}`) },
       { id: "accuracy", header: T().admColAccuracy, numeric: true, cell: (a) => formatPct(a.accuracy) },
       { id: "hints", header: T().admColHints, numeric: true, optional: true, cell: (a) => fmtInt(a.hintsUsed) },
     ],
     rows: [],
     rowKey: (a) => a.accountId,
-    rowSig: (a) => JSON.stringify([getLang(), a.rank, a.username, a.totalScore, a.casesCompleted, a.accuracy, a.hintsUsed]),
+    rowSig: (a) => JSON.stringify([getLang(), a.rank, a.username, a.totalScore, a.casesCompleted, a.casesStarted, a.accuracy, a.hintsUsed]),
     rowAttrs: (a) => ({ class: a.rank === 1 ? "is-first" : "" }),
     className: "admin-table",
     wrapClass: "admin-dt",

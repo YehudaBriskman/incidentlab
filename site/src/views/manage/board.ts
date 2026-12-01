@@ -5,11 +5,13 @@
 import { T } from "../../i18n/strings-tools";
 import { h, setChildren } from "../../lib/dom";
 import { showDialog, type DialogHandle } from "../../lib/overlay";
-import { eventPhase, formatCountdown } from "../../lib/event";
+import { eventPhase } from "../../lib/event";
+import { formatCountdown } from "../../lib/time";
 import type { LeaderboardResponse, LiveEvent } from "../../../shared/contract";
 import { caseTitle } from "./caseInfo";
 import { errMessage, fmtInt, formatDateTime, ms } from "./format";
 import type { ManageHost } from "./host";
+import { getLang } from "../../i18n/i18n";
 
 /** Rows on the projector board; the rest are summed up as "+N more". */
 const BOARD_ROWS = 10;
@@ -89,11 +91,11 @@ export function createBoardPanel(opts: BoardOptions): BoardPanel {
     const phase = eventPhase(event, now);
     const when =
       phase.kind === "before"
-        ? T().admBoardStartsIn(formatCountdown(phase.msLeft))
+        ? T().admBoardStartsIn(formatCountdown(phase.msLeft, getLang()))
         : phase.kind === "running"
           ? phase.msLeft === null
             ? ""
-            : T().admBoardEndsIn(formatCountdown(phase.msLeft))
+            : T().admBoardEndsIn(formatCountdown(phase.msLeft, getLang()))
           : phase.kind === "over"
             ? T().admBoardEventOver
             : "";
@@ -112,7 +114,7 @@ export function createBoardPanel(opts: BoardOptions): BoardPanel {
         ? T().admBoardFrozenAt(formatDateTime(data.frozenAt))
         : ""
       : freezeAt !== null && freezeAt > now
-        ? T().admBoardFreezesIn(formatCountdown(freezeAt - now))
+        ? T().admBoardFreezesIn(formatCountdown(freezeAt - now, getLang()))
         : "";
     boardStateEl.classList.toggle("is-frozen", data.frozen);
     setChildren(

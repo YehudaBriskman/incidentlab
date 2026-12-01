@@ -1,4 +1,7 @@
 import { defineStrings } from "./i18n";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 // Strings for the opt-in global leaderboard (#175): the switch on #/me, the rank tile, the account menu line
 // and the note on the leaderboard page. Usernames are never concatenated in here.
@@ -29,7 +32,7 @@ const en = {
   lbPeriodAll: "All time",
   lbPeriodSince: (when: string): string => `Points scored since ${when}.`,
   lbSearchLabel: "Find a player",
-  lbSearchCount: (n: number, total: number): string => (n === 1 ? `1 of ${total} players matches.` : `${n} of ${total} players match.`),
+  lbSearchCount: (n: number, total: number): string => pl(n, { one: `# of ${total} players matches.`, other: `# of ${total} players match.` }),
   lbSearchNone: "No player on this board matches that name.",
   lbSearchCapped: (shown: number): string => `Showing the first ${shown}. Type more of the name to narrow it down.`,
   lbJumpToMe: "Jump to me",

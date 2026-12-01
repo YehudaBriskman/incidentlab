@@ -5,6 +5,9 @@ import type { OwnerStrings } from "../strings-owner";
 // Usernames, case ids and class names are parameters; views wrap them in <bdi>.
 import { formatNumber as num } from "../i18n";
 import { plural } from "../../lib/plural";
+import type { PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 /** A signed difference with a true minus sign (U+2212): "+3", "−2", "0". */
 const signed = (n: number): string => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : num(0));
@@ -18,7 +21,7 @@ export const he: OwnerStrings = {
   ovUpdating: "מעדכן…",
   tileSignups: "חשבונות חדשים, 7 הימים האחרונים",
   signupsDelta: (diff: number, prev: number) => `⁨${signed(diff)}⁩ לעומת 7 הימים שלפני כן (${num(prev)})`,
-  signupsSplit: (users: number, guests: number) => `${num(users)} משתמשים · ${num(guests)} אורחים`,
+  signupsSplit: (users: number, guests: number) => `${pl(users, { one: `משתמש אחד`, two: `שני משתמשים`, other: `# משתמשים` })} · ${pl(guests, { one: `אורח אחד`, two: `שני אורחים`, other: `# אורחים` })}`,
   tileActive: "שחקנים פעילים, 7 הימים האחרונים",
   activeSub: (d1: number, d30: number) => `${num(d1)} ב־24 השעות האחרונות · ${num(d30)} ב־30 יום`,
   activeBasis: "לפי הביקור האחרון; משתמשים ואורחים",
@@ -44,11 +47,11 @@ export const he: OwnerStrings = {
   budgetWarnMark: "קו האזהרה של 70%",
   chartTitle: (total: number) => `הרשמות ליום, 30 הימים האחרונים: ${num(total)} בסך הכול`,
   chartSummary: (peakDay: string, peak: number, users: number, guests: number) =>
-    peak === 0 ? "לא היו הרשמות ב־30 הימים האחרונים." : `היום העמוס ביותר: ${peakDay}, עם ${num(peak)}. בסך הכול ${num(users)} משתמשים ו־${num(guests)} אורחים.`,
+    peak === 0 ? "לא היו הרשמות ב־30 הימים האחרונים." : `היום העמוס ביותר: ${peakDay}, עם ${num(peak)}. בסך הכול ${pl(users, { one: `משתמש אחד`, two: `שני משתמשים`, other: `# משתמשים` })}, ${pl(guests, { one: `אורח אחד`, two: `שני אורחים`, other: `# אורחים` })}.`,
   chartTz: (tz: string) => `ימים לפי אזור הזמן ${tz}.`,
   legendUsers: "משתמשים",
   legendGuests: "אורחים",
-  chartTip: (day: string, users: number, guests: number) => `${day}: ${num(users)} משתמשים, ${num(guests)} אורחים`,
+  chartTip: (day: string, users: number, guests: number) => `${day}: ${pl(users, { one: `משתמש אחד`, two: `שני משתמשים`, other: `# משתמשים` })}, ${pl(guests, { one: `אורח אחד`, two: `שני אורחים`, other: `# אורחים` })}`,
   chartLegend: "מקרא",
   showTable: "הצגה כטבלה",
   colDay: "יום",
@@ -63,7 +66,7 @@ export const he: OwnerStrings = {
   qNone: "שום דבר לא מחכה לכם.",
   accountsTitle: "חשבונות",
   accountsLine: (users: number, guests: number, authors: number, banned: number, hidden: number) =>
-    `${num(users)} משתמשים, ${num(guests)} אורחים, ${num(authors)} כותבים, ${num(banned)} חסומים, ${num(hidden)} מוסתרים מהלוחות`,
+    `${pl(users, { one: `משתמש אחד`, two: `שני משתמשים`, other: `# משתמשים` })}, ${pl(guests, { one: `אורח אחד`, two: `שני אורחים`, other: `# אורחים` })}, ${pl(authors, { one: `כותב אחד`, two: `שני כותבים`, other: `# כותבים` })}, ${num(banned)} חסומים, ${num(hidden)} מוסתרים מהלוחות`,
 
   needsLabel: "מחכה לכם",
   needsResets: (n: number) => plural("he", n, { one: "איפוס סיסמה אחד לאישור", two: "שני איפוסי סיסמה לאישור", other: "# איפוסי סיסמה לאישור" }),
@@ -107,11 +110,11 @@ export const he: OwnerStrings = {
   previewLoading: "טוען את התוכן…",
   previewFailed: (err: string) => `לא הצלחנו לטעון את התוכן: ${err}`,
   previewFallback: "אין לגרסה הזו תוכן בעברית; מוצגת האנגלית.",
-  previewMeta: (difficulty: string, minutes: number, questions: number) => `${difficulty} · כ־${num(minutes)} דקות · ${num(questions)} שאלות`,
+  previewMeta: (difficulty: string, minutes: number, questions: number) => `${difficulty} · כ־${pl(minutes, { one: `דקה אחת`, two: `שתי דקות`, other: `# דקות` })} · ${pl(questions, { one: `שאלה אחת`, two: `שתי שאלות`, other: `# שאלות` })}`,
   previewBriefing: "תדריך",
   previewQuestions: "שאלות",
   previewFormat: (format: string) => `פורמט התשובה: ${format}`,
-  previewHints: (n: number) => `${num(n)} רמזים (הטקסטים בתשלום ואינם מוצגים)`,
+  previewHints: (n: number) => `${pl(n, { one: `רמז אחד`, two: `שני רמזים`, other: `# רמזים` })} (הטקסטים בתשלום ואינם מוצגים)`,
   previewToolbox: "ארגז הכלים (התחביר החינמי)",
   previewEvidence: "קובצי ראיות",
   previewRules: "כללים",

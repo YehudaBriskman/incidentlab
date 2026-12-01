@@ -1,10 +1,11 @@
 // Hebrew for strings-notices.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
-import { formatNumber } from "../i18n";
 import type { NoticesStrings } from "../strings-notices";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 /** First-strong isolate: an admin-typed name keeps its own direction inside a sentence of the other script. */
 const iso = (s: string): string => `\u2068${s}\u2069`;
-const num = (n: number): string => formatNumber(n);
 
 export const he: NoticesStrings = {
   more: "עוד",
@@ -15,8 +16,8 @@ export const he: NoticesStrings = {
   guestChip: "אורח: ההתקדמות נשמרת רק בדפדפן הזה",
   guestNoteTitle: "משחק כאורח",
   notices: "התראות",
-  noticesCount: (n: number) => (n === 1 ? "התראות, אחת חדשה" : n === 2 ? "התראות, שתיים חדשות" : `התראות, ${num(n)} חדשות`),
-  badgeLabel: (n: number) => (n === 1 ? "התראה אחת שלא נקראה" : n === 2 ? "שתי התראות שלא נקראו" : `${num(n)} התראות שלא נקראו`),
+  noticesCount: (n: number) => pl(n, { one: `התראות, אחת חדשה`, two: `התראות, שתיים חדשות`, other: `התראות, # חדשות` }),
+  badgeLabel: (n: number) => pl(n, { one: `התראה אחת שלא נקראה`, two: `שתי התראות שלא נקראו`, other: `# התראות שלא נקראו` }),
   noticesEmpty: "אין חדש. כשמורה, בודק או בעל האתר מחליטים משהו בשבילכם, זה יופיע כאן.",
   markAllRead: "סימון הכול כנקרא",
   marking: "מסמנים…",

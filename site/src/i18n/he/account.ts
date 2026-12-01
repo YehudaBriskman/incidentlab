@@ -1,5 +1,8 @@
 // Hebrew for strings-account.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { AccountStrings } from "../strings-account";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 
 // Strings for accounts (sign in / sign up / approval), the home page's "today" + catalog, and the stats page.
@@ -30,7 +33,7 @@ export const he: AccountStrings = {
   tempPasswordExpired: "תוקף הסיסמה הזמנית פג (היא תקפה ל־48 שעות). בקשו מהמורה איפוס חדש.",
   rejectedLogin: "החשבון הזה לא אושר, ולכן אי אפשר להיכנס איתו.",
   signupRefused: "לא הצלחנו לפתוח את החשבון. חכו רגע ונסו שוב.",
-  rateLimited: (seconds: number): string => `יותר מדי ניסיונות. נסו שוב בעוד ${seconds} שניות.`,
+  rateLimited: (seconds: number): string => pl(seconds, { one: `יותר מדי ניסיונות. נסו שוב בעוד שנייה.`, two: `יותר מדי ניסיונות. נסו שוב בעוד שתי שניות.`, other: `יותר מדי ניסיונות. נסו שוב בעוד # שניות.` }),
   usernameInvalid: "השתמשו ב-3–24 אותיות, ספרות, . _ או - (בלי רווחים).",
   passwordInvalid: "הסיסמה צריכה להיות לפחות 8 תווים.",
 

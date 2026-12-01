@@ -9,7 +9,6 @@ import { EventSchema, type LiveEvent } from "../../shared/contract";
 import { fetchEvent, onServerClock } from "./api";
 import { eventPollDelay, responseServerMs, skewFrom, type ClockSample } from "./clock";
 import { readSnapshot, writeSnapshot } from "./snapshot";
-import { TO } from "../i18n/strings-onboard";
 
 type Listener = (event: LiveEvent | null) => void;
 
@@ -115,16 +114,4 @@ export function eventPhase(event: LiveEvent | null, now: number = serverNow()): 
 /** An event worth showing: it has a name or a window. */
 export function isEventActive(event: LiveEvent | null): event is LiveEvent {
   return event !== null && (event.name.length > 0 || event.startsAt !== null || event.endsAt !== null);
-}
-
-/** "1:02:03" / "12:05" / localized "2d 4h 5m" countdown text. */
-export function formatCountdown(ms: number): string {
-  const total = Math.max(0, Math.ceil(ms / 1000));
-  const days = Math.floor(total / 86_400);
-  const hours = Math.floor((total % 86_400) / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  if (days > 0) return TO().countdownLong(days, hours, minutes);
-  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
 }

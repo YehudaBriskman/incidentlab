@@ -5,6 +5,9 @@ import type { ClassesStrings } from "../strings-classes";
 // views/manage/classMembers.ts) and the class board (views/leaderboard.ts with a board token).
 
 import { plural } from "../../lib/plural";
+import type { PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 export const he: ClassesStrings = {
   navClasses: "כיתות",
@@ -221,7 +224,7 @@ export const he: ClassesStrings = {
   rotateBoardBody: "קישורים ישנים לטבלה ולמקרן מפסיקים לעבוד מיד. החברים מקבלים את החדש בעמוד הכיתה.",
   rotateBoardConfirm: "יצירת קישור חדש",
   boardRotated: "קישור טבלה חדש מוכן.",
-  limitNote: (n: number) => `עד ${n} חברים, כולל בקשות.`,
+  limitNote: (n: number) => pl(n, { one: `עד חבר אחד, כולל בקשות.`, two: `עד שני חברים, כולל בקשות.`, other: `עד # חברים, כולל בקשות.` }),
   archiveTitle: "ארכיון",
   archiveHelp: "העברה לארכיון סוגרת את הטבלה ועוצרת הצטרפות ועריכה. שום דבר לא נמחק, ואפשר לשחזר.",
   archive: "העברה לארכיון",

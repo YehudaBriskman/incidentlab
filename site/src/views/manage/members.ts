@@ -19,6 +19,7 @@ import { NARROW_QUERY, setTilesSummary, syncSortSelect, type ManageHost, type Sl
 import { acctExtras, caseStatsList, caseStatsTable, kindPill, rolePill, statusPill } from "./memberDetails";
 import { createMemberActions, type MemberActionsApi } from "./memberActions";
 import { createPendingPanel, type PendingApi } from "./pending";
+import { rankCell } from "./rankCell";
 import { headWithHint, tile, tipped } from "./ui";
 import { parseSort, pickParam, readHashParam, replaceHashParams, sameSort, textParam } from "../../lib/hashState";
 
@@ -253,12 +254,12 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
       numeric: true,
       hideable: true,
       className: "col-score",
-      cell: (a) => fmtInt(a.totalScore),
+      cell: (a) => (a.casesStarted === 0 ? "—" : fmtInt(a.totalScore)),
       sortValue: (a) => a.totalScore,
       sortFirst: "desc",
       csv: (a) => a.totalScore,
     },
-    { id: "rank", header: T().admColRank, numeric: true, hideable: true, cell: (a) => (a.rank === null ? "—" : fmtInt(a.rank)), sortValue: (a) => a.rank, csv: (a) => a.rank },
+    { id: "rank", header: T().admColRank, numeric: true, hideable: true, cell: (a) => rankCell(a.rank), sortValue: (a) => a.rank, csv: (a) => a.rank },
     {
       id: "completed",
       header: T().admColCompleted,
@@ -500,7 +501,7 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
     const facts = [
       T().admPointsShort(fmtInt(a.totalScore)),
       a.rank === null ? null : T().admRankShort(fmtInt(a.rank)),
-      T().admCasesShort(fmtInt(a.casesCompleted), fmtInt(a.casesStarted)),
+      T().admCasesShort(fmtInt(a.casesCompleted), a.casesStarted),
       a.accuracy === null ? null : T().admAccuracyShort(formatPct(a.accuracy)),
     ].filter((x): x is string => x !== null);
     return h(

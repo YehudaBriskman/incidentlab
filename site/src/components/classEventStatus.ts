@@ -5,9 +5,11 @@ import { cachedMyClasses } from "../lib/class-api";
 import { assignedCases, classEventPhase, glancedClasses, isClassBoardFrozen, pickClassEvent, type CaseClassEvent, type GlancedClass } from "../lib/challenges";
 import { loadAccount } from "../lib/session";
 import { h } from "../lib/dom";
-import { formatCountdown, serverNow } from "../lib/event";
+import { serverNow } from "../lib/event";
 import { TC } from "../i18n/strings-challenges";
 import { TG } from "../i18n/strings-game";
+import { formatCountdown } from "../lib/time";
+import { getLang } from "../i18n/i18n";
 
 /* ================= one shared 1 s tick ================= */
 
@@ -60,10 +62,10 @@ export function eventStatus(event: ClassDetail["event"]): HTMLElement {
       when.textContent = "";
     } else if (phase.kind === "before") {
       name.textContent = named ?? TC().eventUpcoming;
-      when.textContent = TG().eventStartsIn(formatCountdown(phase.msLeft));
+      when.textContent = TG().eventStartsIn(formatCountdown(phase.msLeft, getLang()));
     } else if (phase.kind === "live") {
       name.textContent = named ?? TC().eventLive;
-      when.textContent = phase.msLeft === null ? TG().eventLive : TG().eventEndsIn(formatCountdown(phase.msLeft));
+      when.textContent = phase.msLeft === null ? TG().eventLive : TG().eventEndsIn(formatCountdown(phase.msLeft, getLang()));
     } else {
       name.textContent = named ?? TC().eventEnded;
       when.textContent = named === null ? "" : TG().eventOver;

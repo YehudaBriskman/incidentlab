@@ -3,6 +3,9 @@
 // Usernames, case ids and class names are parameters; views wrap them in <bdi>.
 import { defineStrings, formatNumber as num } from "./i18n";
 import { plural } from "../lib/plural";
+import type { PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 /** A signed difference with a true minus sign (U+2212): "+3", "−2", "0". */
 const signed = (n: number): string => (n > 0 ? `+${num(n)}` : n < 0 ? `−${num(-n)}` : num(0));
@@ -17,7 +20,7 @@ const en = {
   ovUpdating: "Updating…",
   tileSignups: "New accounts, last 7 days",
   signupsDelta: (diff: number, prev: number) => `${signed(diff)} vs the 7 days before (${num(prev)})`,
-  signupsSplit: (users: number, guests: number) => `${num(users)} users · ${num(guests)} guests`,
+  signupsSplit: (users: number, guests: number) => `${pl(users, { one: `# user`, other: `# users` })} · ${pl(guests, { one: `# guest`, other: `# guests` })}`,
   tileActive: "Active players, last 7 days",
   activeSub: (d1: number, d30: number) => `${num(d1)} in the last 24 hours · ${num(d30)} in 30 days`,
   activeBasis: "By last visit; users and guests",
@@ -43,11 +46,11 @@ const en = {
   budgetWarnMark: "70% warning line",
   chartTitle: (total: number) => `Sign-ups per day, last 30 days: ${num(total)} in all`,
   chartSummary: (peakDay: string, peak: number, users: number, guests: number) =>
-    peak === 0 ? "No sign-ups in the last 30 days." : `Busiest day ${peakDay} with ${num(peak)}. ${num(users)} users and ${num(guests)} guests in all.`,
+    peak === 0 ? "No sign-ups in the last 30 days." : `Busiest day ${peakDay} with ${num(peak)}. ${pl(users, { one: `# user`, other: `# users` })} and ${pl(guests, { one: `# guest`, other: `# guests` })} in all.`,
   chartTz: (tz: string) => `Calendar days in ${tz}.`,
   legendUsers: "Users",
   legendGuests: "Guests",
-  chartTip: (day: string, users: number, guests: number) => `${day}: ${num(users)} users, ${num(guests)} guests`,
+  chartTip: (day: string, users: number, guests: number) => `${day}: ${pl(users, { one: `# user`, other: `# users` })}, ${pl(guests, { one: `# guest`, other: `# guests` })}`,
   chartLegend: "Legend",
   showTable: "Show as a table",
   colDay: "Day",
@@ -62,7 +65,7 @@ const en = {
   qNone: "Nothing is waiting on you.",
   accountsTitle: "Accounts",
   accountsLine: (users: number, guests: number, authors: number, banned: number, hidden: number) =>
-    `${num(users)} users, ${num(guests)} guests, ${num(authors)} authors, ${num(banned)} banned, ${num(hidden)} hidden from boards`,
+    `${pl(users, { one: `# user`, other: `# users` })}, ${pl(guests, { one: `# guest`, other: `# guests` })}, ${pl(authors, { one: `# author`, other: `# authors` })}, ${num(banned)} banned, ${num(hidden)} hidden from boards`,
 
   // ---- "Needs you" strip (#285) ----
   needsLabel: "Needs you",
@@ -113,7 +116,7 @@ const en = {
   previewBriefing: "Briefing",
   previewQuestions: "Questions",
   previewFormat: (format: string) => `Answer format: ${format}`,
-  previewHints: (n: number) => `${num(n)} hints (texts are paid and not shown)`,
+  previewHints: (n: number) => `${pl(n, { one: `# hint`, other: `# hints` })} (texts are paid and not shown)`,
   previewToolbox: "Toolbox (free syntax)",
   previewEvidence: "Evidence files",
   previewRules: "Rules",

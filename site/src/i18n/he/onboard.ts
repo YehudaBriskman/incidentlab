@@ -1,6 +1,10 @@
 // Hebrew for strings-onboard.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { OnboardStrings } from "../strings-onboard";
+import { formatClock, formatDuration } from "../../lib/time";
 import { formatNumber, locale } from "../i18n";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 // Strings for onboarding and the public pages (wave 3): auth form errors, the pending / rejected / forced
 // password screens, 404, the home landing, the stats KPIs and the leaderboard states.
@@ -14,10 +18,6 @@ const signed = (n: number): string =>
     .map((p) => (p.type === "minusSign" ? "−" : p.value))
     .join("");
 
-/** "0:47" style clock for short countdowns. */
-const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-
-
 export const he: OnboardStrings = {
   errorSummaryTitle: "יש בעיה",
   errorTitlePrefix: "שגיאה: ",
@@ -28,14 +28,12 @@ export const he: OnboardStrings = {
   // starts with the visible word "הצגה" (Label in Name, WCAG 2.5.3)
   showField: (label: string): string => `הצגה: ${label}`,
   hideField: (label: string): string => `הסתרת ${label}`,
-  rateLimited: (seconds: number): string => `יותר מדי ניסיונות לשם המשתמש הזה. נסו שוב בעוד ${clock(seconds)}.`,
+  rateLimited: (seconds: number): string => `יותר מדי ניסיונות לשם המשתמש הזה. נסו שוב בעוד ${formatClock(seconds * 1000)}.`,
   rateLimitOver: "אפשר לנסות שוב עכשיו.",
   offline: "אין חיבור לשרת. בדקו את החיבור ונסו שוב.",
   signInForStats: "היכנסו כדי לראות את הסטטיסטיקות",
   skipToContent: "דילוג לתוכן",
   footerTagline: "IncidentLab · חברות בדיוניות, תקלות אמיתיות · נבנה למהנדסים שאוהבים תקלה טובה",
-  countdownLong: (days: number, hours: number, minutes: number): string =>
-    `${days === 1 ? "יום 1" : `${formatNumber(days)} ימים`} ${formatNumber(hours)} שע' ${formatNumber(minutes)} דק'`,
 
   pendingHi: "היי ",
   pendingBody: "החשבון הזה ממתין לאישור. הדף מתעדכן לבד, אפשר להשאיר אותו פתוח.",
@@ -62,9 +60,9 @@ export const he: OnboardStrings = {
   signInLink: "כניסה",
   ctaNote: "בחינם · בלי אימייל · בלי להתקין כלום",
   proofLabel: "IncidentLab במספרים",
-  proofCases: (cases: number): string => (cases === 1 ? "תיק אחד" : `${formatNumber(cases)} תיקים`),
+  proofCases: (cases: number): string => pl(cases, { one: `תיק אחד`, two: `שני תיקים`, other: `# תיקים` }),
   proofLine: (players: number, stages: number): string =>
-    `${formatNumber(players)} בטבלת המובילים · ${stages === 1 ? "שלב אחד נפתר" : `${formatNumber(stages)} שלבים נפתרו`}`,
+    `${formatNumber(players)} בטבלת המובילים · ${pl(stages, { one: `שלב אחד נפתר`, two: `שני שלבים נפתרו`, other: `# שלבים נפתרו` })}`,
   startHereTitle: "מתחילים כאן",
   startHereTutorial: "תיק הדרכה קצר שמראה איך עובד תיק.",
   startHereNote: "תיק ראשון טוב. הראיות נפתחות בדפדפן, אז אין מה להתקין.",
@@ -87,8 +85,8 @@ export const he: OnboardStrings = {
   todayTag: "היום",
 
   difficulty: (d: "easy" | "medium" | "hard"): string => (d === "easy" ? "קל" : d === "medium" ? "בינוני" : "קשה"),
-  minutes: (n: number): string => `~${n} דק'`,
-  stages: (n: number): string => (n === 1 ? "שלב אחד" : `${n} שלבים`),
+  minutes: (n: number): string => `~${formatDuration(n * 60, "he")}`,
+  stages: (n: number): string => pl(n, { one: `שלב אחד`, two: `שני שלבים`, other: `# שלבים` }),
 
   statsSub: "איך אתם מתקדמים בכל התיקים שפורסמו.",
   kpiScore: "ניקוד כולל",
@@ -105,7 +103,7 @@ export const he: OnboardStrings = {
   ptsUnit: "נק'",
   casesOf: (done: number, total: number): string => `${formatNumber(done)} מתוך ${formatNumber(total)}`,
   inProgress: (n: number): string => `${formatNumber(n)} בתהליך`,
-  streakDays: (n: number): string => (n === 1 ? "יום אחד" : n === 2 ? "יומיים" : `${formatNumber(n)} ימים`),
+  streakDays: (n: number): string => pl(n, { one: `יום אחד`, two: `יומיים`, other: `# ימים` }),
   streakBest: (n: number): string => `שיא ${formatNumber(n)} · התקלה של היום, באותו יום`,
   detailTitle: "פירוט",
   stagesSolved: "שלבים שנפתרו",

@@ -34,7 +34,7 @@ import {
   type CaseStatus,
   type Difficulty,
 } from "../lib/caseFilters";
-import { getLang } from "../i18n/i18n";
+import { getLang, locale } from "../i18n/i18n";
 import { listNode, listText, nameNode } from "../lib/bidi";
 import { assignedCases, classTodays, glancedClasses, type GlancedClass } from "../lib/challenges";
 import { TCT } from "../i18n/strings-class-tools";
@@ -49,6 +49,7 @@ import { TS } from "../i18n/strings-shell";
 import type { ViewResult } from "../shell/types";
 import { eventDisplayPhase, eventWhen } from "./leaderboard";
 import { classesCard, everySecond, loadHomeClasses, streakCard, type ClassesState, type StreakState } from "./homeChallenges";
+import { timeEl } from "../lib/time-el";
 
 type HomeState = {
   /** true until /api/today and the player's stats have both answered */
@@ -82,23 +83,10 @@ const keepPrefix = (text: string): string => text.replace(/([֐-׿])-(?=[A-Za-z0
 /** A case title as one element of bidi-isolated parts (#248): a flex parent then wraps it as one item, in order. */
 const titleNode = (title: string): Child[] => [nameNode(title)];
 
-const locale = (): string => (getLang() === "he" ? "he-IL" : "en-GB");
-
 function formatDay(isoDate: string): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   if (y === undefined || m === undefined || d === undefined) return isoDate;
   return new Intl.DateTimeFormat(locale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
-}
-
-function timeAgo(at: number, now = Date.now()): string {
-  const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto", style: "short" });
-  const s = Math.round((at - now) / 1000);
-  if (Math.abs(s) < 60) return rtf.format(0, "minute");
-  const m = Math.round(s / 60);
-  if (Math.abs(m) < 60) return rtf.format(m, "minute");
-  const hr = Math.round(m / 60);
-  if (Math.abs(hr) < 24) return rtf.format(hr, "hour");
-  return rtf.format(Math.round(hr / 24), "day");
 }
 
 const exactTime = (at: number): string => new Intl.DateTimeFormat(locale(), { dateStyle: "medium", timeStyle: "short" }).format(new Date(at));
@@ -162,7 +150,7 @@ function visitPlace(v: Visit): Place | null {
   if (c === undefined) return null;
   const kind = v.kind === "toolbox" ? TH().placeToolbox : v.kind === "explorer" ? TH().placeExplorer : TH().placeCase;
   const name: Child = v.kind === "explorer" && v.file !== null ? h("bdi", { class: "mono home-row-file", dir: "ltr" }, v.file) : titleNode(c.title);
-  return { key: `v:${v.kind}:${v.caseId}`, href: visitHref(v), kind, name, meta: timeAgo(v.at), title: `${kind} · ${c.title}${v.file ? ` · ${v.file}` : ""} · ${exactTime(v.at)}`, at: v.at };
+  return { key: `v:${v.kind}:${v.caseId}`, href: visitHref(v), kind, name, meta: timeEl(v.at, exactTime(v.at)), title: `${kind} · ${c.title}${v.file ? ` · ${v.file}` : ""} · ${exactTime(v.at)}`, at: v.at };
 }
 
 /** `el` with `text` as its tooltip (hover and keyboard focus; lib/overlay.ts). */

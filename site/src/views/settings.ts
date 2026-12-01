@@ -136,7 +136,7 @@ function signOutCard(account: AccountView): HTMLElement {
 }
 
 function accountSection(account: AccountView): Child[] {
-  const since = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" }).format(new Date(account.createdAt));
+  const since = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "short", year: "numeric" }).format(new Date(account.createdAt));
   const name = isGuest(account) ? TGu().guestName : account.username;
   const pair = (label: string, value: Child): HTMLElement => h("div", { class: "settings-pair" }, h("dt", {}, label), h("dd", {}, value));
   const admin = isAdmin(account);
