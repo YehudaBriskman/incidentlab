@@ -2,7 +2,7 @@
 // "Loading…" card), keeps the signed-in frame from the last visit, and fills in without shifting the page; the
 // remembered announcement holds its place from the first paint; a case link the pointer rests on is fetched ahead,
 // so the click opens the case without asking for its content again. Every test makes its own data (CI is unseeded).
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { adminHeaders, randomUsername } from "./support";
 
 const PASSWORD = "e2e-password-123";
@@ -207,4 +207,108 @@ test("a resting pointer on a case link fetches it ahead: the click opens the cas
   expect(contentRequests.length).toBe(before); // the click asked for nothing the hover hadn't
   // never paid content or personal data ahead of a click
   expect(contentRequests.every((u) => !u.includes("/progress") && !u.includes("/hint"))).toBe(true);
+});
+
+/** A site event with an announcement for the length of `run`; the previous event comes back afterwards. */
+async function withEvent(request: APIRequestContext, name: string, text: string, run: () => Promise<void>): Promise<void> {
+  const before = await request.get("/api/admin/event", { headers: adminHeaders });
+  expect(before.status()).toBe(200);
+  const original = ((await before.json()) as { event: unknown }).event;
+  const now = Date.now();
+  const put = await request.put("/api/admin/event", {
+    headers: adminHeaders,
+    data: {
+      name,
+      startsAt: new Date(now - 60_000).toISOString(),
+      endsAt: new Date(now + 3_600_000).toISOString(),
+      freezeAt: null,
+      enforceWindow: false,
+      announcement: text === "" ? null : { text, level: "info" }, // an empty text means no announcement
+    },
+  });
+  expect(put.status(), await put.text()).toBe(200);
+  try {
+    await run();
+  } finally {
+    await request.put("/api/admin/event", { headers: adminHeaders, data: original });
+  }
+}
+
+/** Only the event poll is late: the page is on screen before the event and its announcement are known. */
+async function lateEvent(page: Page): Promise<void> {
+  await page.route("**/api/event", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, SLOW_MS));
+    await route.continue();
+  });
+}
+
+test("a late announcement floats over the page without pushing it, and moves to the top on the next page", async ({ page, request }) => {
+  const text = `e2e late announcement ${Date.now()}, long enough to be cut to one line on a phone screen`;
+  await withEvent(request, "", text, async () => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await watchShifts(page);
+    await lateEvent(page);
+    await page.goto("/#/about");
+    await expect(page.locator("#app h1")).toBeVisible();
+    const top = (await page.locator("#app h1").boundingBox())?.y;
+    const docked = page.locator(".announce-dock .announce");
+    await expect(docked.locator(".banner-text-body")).toHaveText(text);
+    await expect(docked).toHaveClass(/is-compact/);
+    expect((await page.locator("#app h1").boundingBox())?.y).toBe(top);
+    const box = await docked.boundingBox();
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(800);
+    expect(box?.y ?? 0).toBeGreaterThan(600);
+    await page.waitForTimeout(500);
+    expect(await cls(page)).toBeLessThan(0.05);
+    // the next page has it where announcements live, and one dismissal is enough for good (#228)
+    await page.evaluate(() => (window.location.hash = "#/leaderboard"));
+    await expect(page.locator(".announce-stack .announce .banner-text-body")).toHaveText(text);
+    await expect(page.locator(".announce-dock .announce")).toHaveCount(0);
+    await page.locator(".announce .banner-close").click();
+    await page.reload();
+    await expect(page.locator("#app h1")).toBeVisible();
+    await expect(page.locator(".announce:not([hidden])")).toHaveCount(0);
+  });
+});
+
+for (const lang of ["en", "he"] as const) {
+  test(`on a phone the event chip arrives without making the top bar taller (${lang})`, async ({ page, request }) => {
+    await withEvent(request, "E2E incident night", "", async () => {
+      await page.addInitScript((l) => localStorage.setItem("il.lang", l), lang);
+      for (const width of [360, 412]) {
+        await page.setViewportSize({ width, height: 800 });
+        await lateEvent(page);
+        await page.goto("/#/about");
+        await page.reload();
+        await expect(page.locator("#app h1")).toBeVisible();
+        const height = async (): Promise<number> => (await page.locator("header.topbar").boundingBox())?.height ?? 0;
+        const before = await height();
+        await expect(page.locator(".status-chip.is-event")).toBeVisible();
+        await expect(page.locator(".status-chip .status-title")).toBeVisible();
+        await expect(page.locator(".status-chip .status-time")).toBeVisible();
+        expect(await height()).toBe(before);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await page.evaluate(() => localStorage.removeItem("il.snap.event"));
+        await page.unroute("**/api/event");
+      }
+    });
+  });
+}
+
+test("a returning player's home keeps its card sizes while the answers load", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await returningPlayer(page);
+  const streak = page.locator(".home-streak");
+  await expect(streak).not.toHaveAttribute("aria-busy", "true");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("il.snap.home-shape"))).toContain("home-streak");
+  await watchShifts(page);
+  await slowApi(page);
+  await page.reload();
+  await expect(streak).toHaveAttribute("aria-busy", "true");
+  const held = (await streak.boundingBox())?.height ?? 0;
+  await expect(page.locator(".home-case-row").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".home-card[aria-busy=true]")).toHaveCount(0, { timeout: 20_000 });
+  await page.waitForTimeout(500);
+  expect(Math.abs(((await streak.boundingBox())?.height ?? 0) - held)).toBeLessThanOrEqual(2);
+  expect(await cls(page)).toBeLessThan(0.05);
 });
