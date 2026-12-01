@@ -200,7 +200,7 @@ export const UserStatsSchema = z.object({
   accuracy: z.number().min(0).max(1).nullable(),
   /**
    * /api/me/stats: the place on the live overall public board (#175), null when not on it (not opted in, or
-   * nothing solved yet). /api/admin/accounts: among every approved account. Ties share a rank.
+   * nothing solved yet). /api/admin/accounts and /users: among approved accounts that solved a stage (#238). Ties share a rank.
    */
   rank: z.number().int().min(1).nullable(),
   /** additive (#175): the account opted in to the public global leaderboard (and may be listed there) */

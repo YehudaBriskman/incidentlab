@@ -58,6 +58,8 @@ export type AccountDirectory = {
   readonly accounts: readonly AccountRecord[];
   /** score totals by account id (0 when the account has no summary yet) */
   readonly totals: ReadonlyMap<string, number>;
+  /** accounts with at least one solved stage: only they hold a rank (#238) */
+  readonly solvers: ReadonlySet<string>;
 };
 
 /** Ranked on the console: approved full accounts. Guests and banned or pending accounts get no rank. */
@@ -220,24 +222,32 @@ export class StatsService {
     };
   }
 
-  /** Every account with stats and a rank among approved accounts (ties share a rank). Admin only: a full scan. */
+  /** Every account with stats; approved accounts that solved a stage get a rank (ties share it). Admin only: a full scan. */
   async allUsers(): Promise<UserStats[]> {
     const [accounts, progress, schedule] = await Promise.all([this.repos.accounts.list(), this.repos.progress.list(), this.repos.schedule.get()]);
     const byAccount = new Map<string, ProgressRecord[]>();
     for (const record of progress) byAccount.set(record.accountId, [...(byAccount.get(record.accountId) ?? []), record]);
     // Guests (#176) are listed for the instructor but never ranked: only approved user accounts compete.
-    const rows = accounts.map((a) => ({ ...this.userStats(a, byAccount.get(a.id) ?? [], schedule), onGlobalBoard: isBoardEligible(a), ranked: a.status === "approved" && a.kind === "user" }));
-    const scores = rows.filter((r) => r.ranked).map((r) => r.totalScore).sort((a, b) => b - a);
+    const rows = accounts.map((a) => ({ ...this.userStats(a, byAccount.get(a.id) ?? [], schedule), onGlobalBoard: isBoardEligible(a), ranked: isRanked(a) }));
+    const holdsRank = (r: (typeof rows)[number]): boolean => r.ranked && r.stagesSolved > 0;
+    const scores = rows.filter(holdsRank).map((r) => r.totalScore).sort((a, b) => b - a);
     return rows
-      .map(({ ranked, ...r }): UserStats => ({ ...r, rank: ranked ? rankOf(r.totalScore, scores) : null }))
+      .map((row): UserStats => {
+        const { ranked: _ranked, ...r } = row;
+        return { ...r, rank: holdsRank(row) ? rankOf(r.totalScore, scores) : null };
+      })
       .sort((a, b) => b.totalScore - a.totalScore || a.createdAt.localeCompare(b.createdAt));
   }
 
   /** The console's account directory (#185): every account and its summary total, no progress. */
   async directory(): Promise<AccountDirectory> {
     const accounts = await this.repos.accounts.list();
-    const scores = await mapWithConcurrency(accounts, async (a) => [a.id, (await this.repos.scores.get(a.id))?.data.total ?? 0] as const);
-    return { accounts, totals: new Map(scores) };
+    const scores = await mapWithConcurrency(accounts, async (a) => [a.id, (await this.repos.scores.get(a.id))?.data] as const);
+    return {
+      accounts,
+      totals: new Map(scores.map(([id, score]) => [id, score?.total ?? 0])),
+      solvers: new Set(scores.filter(([, score]) => (score?.stagesSolved ?? 0) > 0).map(([id]) => id)),
+    };
   }
 
   /**
@@ -245,10 +255,11 @@ export class StatsService {
    * the page and the pending sign-ups only (their progress through one key listing, never every record).
    */
   async userPage(directory: AccountDirectory, query: AdminUsersQuery): Promise<AdminUsersResponse> {
-    const { accounts, totals } = directory;
+    const { accounts, totals, solvers } = directory;
     const total = (a: AccountRecord): number => totals.get(a.id) ?? 0;
-    const rankedScores = accounts.filter(isRanked).map(total).sort((a, b) => b - a);
-    const rankOfAccount = (a: AccountRecord): number | null => (isRanked(a) ? rankOf(total(a), rankedScores) : null);
+    const holdsRank = (a: AccountRecord): boolean => isRanked(a) && solvers.has(a.id);
+    const rankedScores = accounts.filter(holdsRank).map(total).sort((a, b) => b - a);
+    const rankOfAccount = (a: AccountRecord): number | null => (holdsRank(a) ? rankOf(total(a), rankedScores) : null);
     const nowMs = this.now().getTime();
     const seenMs = (a: AccountRecord): number => (a.lastSeenAt === null ? 0 : Date.parse(a.lastSeenAt));
 

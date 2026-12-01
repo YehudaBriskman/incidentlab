@@ -450,6 +450,7 @@ export const he: ToolsStrings = {
   admColCreated: "נוצר",
   admColRank: "דירוג",
   admColCompleted: "הושלמו",
+  admColCasesRatio: "תיקים שהושלמו / נפתחו",
   admColAccuracy: "דיוק",
   admColHints: "רמזים",
   admColWrong: "שגויים",

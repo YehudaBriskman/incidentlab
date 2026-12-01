@@ -449,6 +449,7 @@ const en = {
   admColCreated: "Created",
   admColRank: "Rank",
   admColCompleted: "Completed",
+  admColCasesRatio: "Cases done / started",
   admColAccuracy: "Accuracy",
   admColHints: "Hints",
   admColWrong: "Wrong",

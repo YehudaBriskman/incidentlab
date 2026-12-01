@@ -83,7 +83,7 @@ test("users: one page reads only that page's progress, and the rank comes from t
   for (let i = 0; i < 30; i++) ids.push(await seedAccount(kv, `p${String(i).padStart(2, "0")}`));
   for (const [i, id] of ids.entries()) {
     await kv.set(`progress:alpha:${id}`, progressFixture(id));
-    await kv.set(`score:${id}`, { accountId: id, total: i * 10, stagesSolved: 0, casesCompleted: 0, firstBloods: 0, lastSolveAt: null, cases: {} });
+    await kv.set(`score:${id}`, { accountId: id, total: i * 10, stagesSolved: 1, casesCompleted: 0, firstBloods: 0, lastSolveAt: null, cases: {} });
   }
   kv.reads.clear();
   const page = await users(h, "?sort=rank&limit=10");
@@ -92,6 +92,17 @@ test("users: one page reads only that page's progress, and the rank comes from t
   assert.equal(kv.reads.get("progress:"), 10, "only the page's progress records");
   assert.equal(kv.reads.get("account:"), 30);
   assert.equal(kv.reads.get("score:"), 30);
+});
+
+test("an account that never solved a stage has no rank and sorts last (#238)", async () => {
+  const kv = new InMemoryKvStore();
+  const h = createHarness({ store: kv });
+  const idle = await seedAccount(kv, "idle");
+  const solver = await seedAccount(kv, "solver");
+  await kv.set(`score:${solver}`, { accountId: solver, total: 0, stagesSolved: 1, casesCompleted: 0, firstBloods: 0, lastSolveAt: null, cases: {} });
+  await kv.set(`score:${idle}`, { accountId: idle, total: 0, stagesSolved: 0, casesCompleted: 0, firstBloods: 0, lastSolveAt: null, cases: {} });
+  const page = await users(h, "?sort=rank");
+  assert.deepEqual(page.accounts.map((a) => [a.username, a.rank]), [["solver", 1], ["idle", null]]);
 });
 
 test("classes: the owner's console lists owner names and events; live progress reads only the case's accounts", async () => {
