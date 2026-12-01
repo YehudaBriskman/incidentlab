@@ -35,7 +35,8 @@ let asideDrawer: { handle: DialogHandle<string>; content: HTMLElement } | null =
 /** Wires the frame's content area. Call once. */
 export function initFrame(p: Parts): void {
   parts = p;
-  p.notice.append(createAnnouncements(), createGuestBanner());
+  const dock = h("div", { class: "announce-dock" });
+  p.notice.append(createAnnouncements(dock), createGuestBanner(), dock);
   window.matchMedia(NARROW).addEventListener("change", (ev) => {
     if (!ev.matches) closeAsideDrawer();
   });
@@ -247,8 +248,13 @@ function classItems(): AnnouncementItem[] {
  * The announcements: compact dismissible banners (lib/overlay.ts), one line each on case routes with a More/Less
  * toggle. A dismissed version stays dismissed. Class notes come from the class lookup the case page already makes
  * (GET /api/classes, shared and cached 10 minutes): no request of their own.
+ *
+ * #237: one that is known when the frame mounts, or that a navigation brings, sits at the top of the content area.
+ * One that arrives later (the event poll, the session, a class lookup) would push the page already on screen down,
+ * so it floats over the bottom edge in `dock`, folded to one line, and takes its place at the top on the next
+ * navigation.
  */
-function createAnnouncements(): HTMLElement {
+function createAnnouncements(dock: HTMLElement): HTMLElement {
   const stack = h("div", { class: "announce-stack" });
   let dismissed = readDismissed();
   const legacy = readLegacyDismissed();
@@ -256,13 +262,19 @@ function createAnnouncements(): HTMLElement {
 
   const isDismissed = (i: AnnouncementItem): boolean => dismissed.includes(i.version) || (legacy !== null && i.legacyText === legacy);
 
-  const draw = (): void => {
+  /** The docked ones, by key, and the address they arrived on. */
+  const docked = new Set<string>();
+  let dockedOn = "";
+
+  /** `late`: what is new in this draw arrived on a page already on screen. */
+  const draw = (late: boolean): void => {
     const visible = [siteItem(), ...classItems()].filter((i): i is AnnouncementItem => i !== null && !isDismissed(i));
     const compact = routeCaseId() !== null;
     for (const [key, entry] of shown) {
       if (visible.some((i) => i.key === key)) continue;
       entry.handle.el.remove();
       shown.delete(key);
+      docked.delete(key);
     }
     for (const item of visible) {
       let entry = shown.get(item.key);
@@ -280,19 +292,24 @@ function createAnnouncements(): HTMLElement {
             if (version === undefined) return;
             dismissed = [...dismissed.filter((v) => v !== version), version];
             writeDismissed(dismissed);
-            draw();
+            draw(false);
           },
         });
         handle.el.dataset.announce = key;
         entry = { handle, version: item.version };
         shown.set(key, entry);
+        if (late) {
+          docked.add(key);
+          dockedOn = window.location.hash;
+        }
       }
       entry.version = item.version;
       entry.handle.el.setAttribute("aria-label", item.label);
       entry.handle.update({ tone: item.level === "warning" ? "warning" : "info", text: item.text });
-      stack.append(entry.handle.el); // keeps the order: the site announcement first, then the classes'
+      const isDocked = docked.has(item.key);
+      (isDocked ? dock : stack).append(entry.handle.el); // keeps the order: the site announcement first, then the classes'
       entry.handle.show();
-      entry.handle.setCompact(compact);
+      entry.handle.setCompact(compact || isDocked);
     }
   };
 
@@ -310,22 +327,23 @@ function createAnnouncements(): HTMLElement {
           return a !== null && a.caseId === caseId ? [{ id: c.id, name: c.name, a }] : [];
         });
         classNotes = { caseId, list };
-        draw();
+        draw(true);
       })
       .catch(() => undefined);
   };
 
-  draw(); // a remembered event draws at first paint (no layout shift); polling then updates it
-  onEventChange(draw);
-  onSessionExtrasChange(draw);
+  draw(false); // a remembered event draws at first paint (no layout shift); polling then updates it
+  onEventChange(() => draw(true));
+  onSessionExtrasChange(() => draw(true));
   onAccountChange(() => {
     classNotes = null;
     loadClassNotes();
-    draw();
+    draw(true);
   });
   window.addEventListener("hashchange", () => {
+    if (window.location.hash !== dockedOn) docked.clear(); // a new page: the docked ones take their place at the top
     loadClassNotes();
-    draw(); // a route change re-scopes and re-folds; a language switch re-labels
+    draw(false); // a route change re-scopes and re-folds; a language switch re-labels
   });
   loadClassNotes();
   return stack;
