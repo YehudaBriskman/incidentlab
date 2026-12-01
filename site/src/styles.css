@@ -1160,9 +1160,11 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
 
 /* ============ inputs and selects: 40px (44 on touch), 8px corners, the 3:1 control edge, 12px inline padding;
    16px text on phones (no iOS zoom on focus), 14px from 768px ============ */
+.input { width: 100%; color: var(--text-1); font: inherit; }
+/* select.input also outranks the single-class size rules, as the recipe always has; width stays on .input */
 .input, select.input {
-  width: 100%; min-height: var(--control-base); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control);
-  border: 1px solid var(--edge-control); background: var(--level-1); color: var(--text-1); font: inherit; font-size: 1rem; line-height: 1.4;
+  min-height: var(--control-base); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control);
+  border: 1px solid var(--edge-control); background: var(--level-1); font-size: 1rem; line-height: 1.4;
   transition: border-color var(--motion-settle) var(--ease-standard);
 }
 @media (min-width: 768px) { .input, select.input { font-size: var(--type-small-size); } }
