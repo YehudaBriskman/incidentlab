@@ -3,7 +3,7 @@
 // guest banner asks, #227); beside it "Your streak" with the closest locked achievement. Cost: one GET /api/classes,
 // whose glance (#231) carries each class's event, cases and case of the day, shared for a minute with the catalog
 // and the case page. Nothing polls: the countdowns redraw on one shared 1 s tick.
-import { ACHIEVEMENT_IDS, type ClassGlance, type ClassSummary, type TodayResponse, type UserStats } from "../../shared/contract";
+import { ACHIEVEMENT_IDS, announcementText, type ClassGlance, type ClassSummary, type TodayResponse, type UserStats } from "../../shared/contract";
 import { caseSummary } from "../content/load";
 import { cachedMyClasses } from "../lib/class-api";
 import { homeClasses, nextAchievement } from "../lib/challenges";
@@ -75,8 +75,11 @@ function classRow(item: ClassItem): HTMLElement {
       ),
     ];
   })();
-  // The class's announcement (#231), where students are: under the row, text only (admin-authored).
-  const note = glance?.event.announcement ?? null;
+  // The class's announcement (#231), where students are: under the row, text only (admin-authored). #228: in the
+  // reader's language (falling back to the other); one scoped to a case shows on that case's pages instead.
+  const any = glance?.event.announcement ?? null;
+  const note = any !== null && any.caseId === null ? any : null;
+  const noteText = note === null ? "" : announcementText(note, getLang()).trim();
   return h(
     "li",
     { class: "home-class-item" },
@@ -87,13 +90,13 @@ function classRow(item: ClassItem): HTMLElement {
       body,
       h("span", { class: "home-row-go", "aria-hidden": "true" }, "›"),
     ),
-    note === null || note.text.trim() === ""
+    note === null || noteText === ""
       ? null
       : h(
           "p",
           { class: `home-class-announcement is-${note.level}`, "data-testid": "home-class-announcement" },
           h("span", { class: "visually-hidden" }, `${TCT().announcement}: `),
-          h("span", { dir: "auto" }, note.text),
+          h("span", { dir: "auto" }, noteText),
         ),
   );
 }

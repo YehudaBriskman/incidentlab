@@ -17,6 +17,9 @@ import { passwordChangeRequired } from "../services/AuthService.ts";
 import type { AuthService } from "../services/AuthService.ts";
 import type { AuditService } from "../services/AuditService.ts";
 import type { GuestService } from "../services/GuestService.ts";
+import type { ClassService } from "../services/ClassService.ts";
+import type { NoticeService } from "../services/NoticeService.ts";
+import { EMPTY_NOTICES } from "../../shared/contract.ts";
 import type { PasswordResetService } from "../services/PasswordResetService.ts";
 import type { CaseAccessService, CaseViewer } from "../services/CaseAccessService.ts";
 import type { EventService } from "../services/EventService.ts";
@@ -75,6 +78,8 @@ export class AuthController {
   private readonly resets: PasswordResetService | null;
   private readonly audit: AuditService | null;
   private readonly guests: GuestService | null;
+  private readonly notices: NoticeService | null;
+  private readonly classes: Pick<ClassService, "isActiveMember"> | null;
 
   constructor(deps: {
     auth: AuthService;
@@ -88,7 +93,13 @@ export class AuthController {
     audit?: AuditService;
     /** sign-in that keeps a guest's progress (#227); without it `mergeGuest` is ignored */
     guests?: GuestService;
+    /** the in-app inbox (#233), read with the session call */
+    notices?: NoticeService;
+    /** class membership, for a site announcement meant for one class (#228) */
+    classes?: Pick<ClassService, "isActiveMember">;
   }) {
+    this.notices = deps.notices ?? null;
+    this.classes = deps.classes ?? null;
     this.guests = deps.guests ?? null;
     this.access = deps.access ?? null;
     this.resets = deps.resets ?? null;
@@ -162,13 +173,30 @@ export class AuthController {
     try {
       const { principal, view, renewed } = await this.auth.authenticate(sessionToken(req));
       const viewer: CaseViewer = principal.kind === "admin" ? { kind: "admin" } : { kind: "account", accountId: principal.account.id };
-      const privateCases = this.access !== null && (await this.access.hasPrivateCases(viewer));
-      const res = json(200, { account: view, privateCases });
+      const account = principal.kind === "admin" ? null : principal.account;
+      const [privateCases, announcement, notices] = await Promise.all([
+        this.access !== null ? this.access.hasPrivateCases(viewer) : Promise.resolve(false),
+        // #228: the site announcement when it is for signed-in players or a class (never on the public /api/event)
+        this.events.announcementFor(account === null ? "admin" : account.kind === "guest" ? "guest" : "user", (classId) =>
+          account === null || this.classes === null ? Promise.resolve(false) : this.classes.isActiveMember(account.id, classId),
+        ),
+        // #233: the inbox; no storage operation for an account without a recent notice
+        account === null || this.notices === null ? Promise.resolve(EMPTY_NOTICES) : this.notices.forAccount(account),
+      ]);
+      const res = json(200, { account: view, privateCases, announcement, notices });
       return renewed ? withCookie(res, sessionCookie(req, renewed)) : res;
     } catch (error: unknown) {
       if (error instanceof AppError && error.status === 401) return json(200, { account: null });
       throw error;
     }
+  }
+
+  /** POST /api/me/notices/read {}: marks the whole inbox read (#233). Personalised, no-store. */
+  async markNoticesRead(req: Request): Promise<Response> {
+    await parseBody(req, EmptyBodySchema);
+    const { principal } = await this.auth.authenticate(sessionToken(req));
+    if (principal.kind === "admin" || this.notices === null) return json(200, { notices: EMPTY_NOTICES });
+    return json(200, { notices: await this.notices.markAllRead(principal.account.id) });
   }
 
   async changePassword(req: Request): Promise<Response> {
@@ -202,7 +230,7 @@ export class AuthController {
   }
 
   async event(): Promise<Response> {
-    const body = await this.events.get();
+    const body = await this.events.getPublic();
     return publicJson(body, { ...eventCacheWindow(body.event, Date.parse(body.serverTime)), tags: ["event"] });
   }
 

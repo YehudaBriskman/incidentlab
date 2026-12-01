@@ -544,6 +544,10 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 .adm-ev-ann { display: grid; gap: var(--space-2); }
 .ev-ann { width: 100%; resize: vertical; min-height: 4.5em; }
 .adm-ev-ann-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* #228: each announcement field (a text per language, audience, class, case) is a label over its control */
+.adm-ev-ann-field { display: grid; gap: var(--space-1); }
+.adm-ev-ann-field[hidden] { display: none; }
+.adm-ev-ann-field > select { inline-size: min(100%, 28rem); }
 
 .case-status.is-solved { color: var(--success-fg); font-weight: 600; }
 .case-status.is-revealed { color: var(--warning-fg); }

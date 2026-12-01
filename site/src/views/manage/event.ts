@@ -7,11 +7,15 @@ import { TCT } from "../../i18n/strings-class-tools";
 import { h, setChildren } from "../../lib/dom";
 import { toast } from "../../lib/overlay";
 import { formField } from "../../components/formLayout";
-import type { LiveEvent } from "../../../shared/contract";
+import { ANNOUNCEMENT_AUDIENCES } from "../../../shared/contract";
+import type { AnnouncementAudience, LiveEvent } from "../../../shared/contract";
+import { fetchAdminClasses } from "../../lib/admin-api";
 import type { AdminEventResult } from "../../lib/admin-api";
+import { caseSummaries } from "../../content/load";
+import { TN } from "../../i18n/strings-notices";
 import { errMessage, dateTimeZoneEl, formatDateTime, formatDuration, locale, ms } from "./format";
 import type { ManageHost } from "./host";
-import { browserTimeZone, cloneEvent, eventSig, isoToLocalInput, localInputToIso, normalizeEvent } from "./eventModel";
+import { blankAnnouncement, browserTimeZone, cloneEvent, eventSig, isoToLocalInput, localInputToIso, normalizeEvent } from "./eventModel";
 import { headWithHint } from "./ui";
 
 /** "Start now" opens the window for this long. */
@@ -127,8 +131,25 @@ export function createEventPanel(opts: EventOptions): EventPanel {
   const evStartPreview = timePreview("ev-start");
   const evEndPreview = timePreview("ev-end");
   const evFreezePreview = timePreview("ev-freeze");
-  const evAnnText = h("textarea", { id: "ev-ann", class: "admin-input ev-ann", maxlength: 280, rows: 3, dir: "auto", "aria-describedby": "ev-ann-help ev-ann-count" });
+  // #228: the text in each language (either may be empty), who sees it (site only) and the case it is shown on.
+  const evAnnText = h("textarea", { id: "ev-ann", class: "admin-input ev-ann", maxlength: 280, rows: 3, dir: "auto", lang: "en", "aria-describedby": "ev-ann-help ev-ann-langs ev-ann-count" });
   const evAnnCount = h("span", { class: "muted small", id: "ev-ann-count" });
+  const evAnnTextHe = h("textarea", { id: "ev-ann-he", class: "admin-input ev-ann", maxlength: 280, rows: 3, dir: "rtl", lang: "he", "aria-describedby": "ev-ann-langs ev-ann-he-count" });
+  const evAnnHeCount = h("span", { class: "muted small", id: "ev-ann-he-count" });
+  const evAnnAudience = h(
+    "select",
+    { id: "ev-ann-aud", class: "admin-input", "aria-describedby": "ev-ann-aud-help" },
+    h("option", { value: "everyone" }, TN().audEveryone),
+    h("option", { value: "signed-in" }, TN().audSignedIn),
+    h("option", { value: "guests" }, TN().audGuests),
+    h("option", { value: "class" }, TN().audClass),
+  );
+  const evAnnClass = h("select", { id: "ev-ann-class", class: "admin-input", "aria-describedby": "ev-ann-class-error" });
+  const evAnnClassError = h("p", { class: "field-error", id: "ev-ann-class-error", hidden: true });
+  const evAnnClassRow = h("div", { class: "adm-ev-ann-field", hidden: true }, h("label", { class: "admin-label", for: "ev-ann-class" }, TN().annClass), evAnnClass, evAnnClassError);
+  const evAnnCase = h("select", { id: "ev-ann-case", class: "admin-input", "aria-describedby": "ev-ann-case-help" });
+  /** The site's classes for the "one class" audience, loaded once when that audience is first picked. */
+  let classOptions: { state: "idle" | "loading" | "ready" | "failed"; list: { id: string; name: string }[] } = { state: "idle", list: [] };
   const evAnnLevel = h(
     "select",
     { id: "ev-ann-level", class: "admin-input" },
@@ -200,18 +221,77 @@ export function createEventPanel(opts: EventOptions): EventPanel {
   evEnd.addEventListener("change", () => editEvent((d) => (d.endsAt = localInputToIso(evEnd.value))));
   evFreeze.addEventListener("change", () => editEvent((d) => (d.freezeAt = localInputToIso(evFreeze.value))));
   const levelOf = (v: string): "info" | "warning" => (v === "warning" ? "warning" : "info");
-  evAnnText.addEventListener("input", () => editEvent((d) => (d.announcement = { text: evAnnText.value, level: levelOf(evAnnLevel.value) })));
-  evAnnLevel.addEventListener("change", () => editEvent((d) => (d.announcement = { text: evAnnText.value, level: levelOf(evAnnLevel.value) })));
+  const audienceOf = (v: string): AnnouncementAudience => ANNOUNCEMENT_AUDIENCES.find((a) => a === v) ?? "everyone";
+  /** Every announcement control writes the whole announcement from the form (a class's audience is always its own). */
+  const readAnnouncement = (d: LiveEvent): void => {
+    const audience = isClass ? "everyone" : audienceOf(evAnnAudience.value);
+    d.announcement = {
+      ...(d.announcement ?? blankAnnouncement()),
+      text: evAnnText.value,
+      textHe: evAnnTextHe.value,
+      level: levelOf(evAnnLevel.value),
+      audience,
+      classId: audience === "class" && evAnnClass.value !== "" ? evAnnClass.value : null,
+      caseId: evAnnCase.value === "" ? null : evAnnCase.value,
+    };
+  };
+  for (const el of [evAnnText, evAnnTextHe]) el.addEventListener("input", () => editEvent(readAnnouncement));
+  for (const el of [evAnnLevel, evAnnClass, evAnnCase]) el.addEventListener("change", () => editEvent(readAnnouncement));
+  evAnnAudience.addEventListener("change", () => {
+    editEvent(readAnnouncement);
+    if (evAnnAudience.value === "class") loadClassOptions();
+  });
   evAnnClear.addEventListener("click", () => {
     evAnnText.value = "";
+    evAnnTextHe.value = "";
     editEvent((d) => (d.announcement = null));
     evAnnText.focus();
   });
+
+  /** The class picker's options: the classes on the site (the owner's list), with the saved one kept even if gone. */
+  function loadClassOptions(): void {
+    if (isClass || classOptions.state === "loading" || classOptions.state === "ready") return;
+    classOptions = { state: "loading", list: [] };
+    syncClassSelect();
+    fetchAdminClasses()
+      .then((list) => {
+        classOptions = { state: "ready", list: list.filter((c) => c.status === "active").map((c) => ({ id: c.id, name: c.name })) };
+      })
+      .catch(() => {
+        classOptions = { state: "failed", list: [] };
+      })
+      .finally(() => {
+        if (!host.disposed()) syncClassSelect();
+      });
+  }
+
+  function syncClassSelect(): void {
+    const saved = ev.draft?.announcement?.classId ?? null;
+    const opts: { id: string; name: string }[] = [...classOptions.list];
+    if (saved !== null && !opts.some((c) => c.id === saved)) opts.unshift({ id: saved, name: saved });
+    const placeholder =
+      classOptions.state === "loading" ? T().admLoading : classOptions.state === "failed" ? TN().annClassesFailed : TN().annClassPick;
+    setChildren(evAnnClass, h("option", { value: "" }, placeholder), opts.map((c) => h("option", { value: c.id }, c.name)));
+    evAnnClass.value = saved ?? "";
+  }
+
+  function syncCaseSelect(): void {
+    const saved = ev.draft?.announcement?.caseId ?? null;
+    const cases = caseSummaries().map((c) => ({ id: c.id, title: c.title }));
+    if (saved !== null && !cases.some((c) => c.id === saved)) cases.unshift({ id: saved, title: saved });
+    setChildren(evAnnCase, h("option", { value: "" }, TN().annCaseEvery), cases.map((c) => h("option", { value: c.id }, TN().annCaseOnly(c.title))));
+    evAnnCase.value = saved ?? "";
+  }
   evSave.addEventListener("click", () => {
     const d = ev.draft;
     if (!d) return;
     const errs = eventFieldErrors(d);
-    const first = errs.end ? evEnd : errs.freeze ? evFreeze : null;
+    const needsClass = !isClass && d.announcement !== null && d.announcement.audience === "class" && d.announcement.classId === null && normalizeEvent(d).announcement !== null;
+    evAnnClassError.textContent = needsClass ? TN().annClassNeeded : "";
+    evAnnClassError.hidden = !needsClass;
+    if (needsClass) evAnnClass.setAttribute("aria-invalid", "true");
+    else evAnnClass.removeAttribute("aria-invalid");
+    const first = errs.end ? evEnd : errs.freeze ? evFreeze : needsClass ? evAnnClass : null;
     if (first) {
       ev.msg = null;
       renderControls();
@@ -403,7 +483,12 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     evEnd.value = isoToLocalInput(d.endsAt);
     evFreeze.value = isoToLocalInput(d.freezeAt);
     evAnnText.value = d.announcement?.text ?? "";
+    evAnnTextHe.value = d.announcement?.textHe ?? "";
     evAnnLevel.value = d.announcement?.level ?? "info";
+    evAnnAudience.value = d.announcement?.audience ?? "everyone";
+    syncCaseSelect();
+    syncClassSelect();
+    if (evAnnAudience.value === "class") loadClassOptions();
     renderControls();
   }
 
@@ -414,8 +499,10 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     evSave.textContent = ev.saving ? T().admSaving : T().admSaveEvent;
     evDiscard.disabled = busy || !isDirty;
     for (const b of [evStartNow, evEndNow, evFreezeBtn]) b.disabled = busy;
-    evAnnClear.disabled = busy || evAnnText.value === "";
+    evAnnClear.disabled = busy || (evAnnText.value === "" && evAnnTextHe.value === "");
     evAnnCount.textContent = T().admCharsLeft(280 - evAnnText.value.length);
+    evAnnHeCount.textContent = T().admCharsLeft(280 - evAnnTextHe.value.length);
+    evAnnClassRow.hidden = isClass || evAnnAudience.value !== "class";
     evStateEl.textContent = isDirty ? T().admUnsaved : ev.msg ?? "";
     evStateEl.className = `small ${isDirty ? "sched-dirty" : "muted"}`;
     evErrorEl.textContent = ev.error ? T().admSaveFailed(ev.error) : "";
@@ -516,15 +603,32 @@ export function createEventPanel(opts: EventOptions): EventPanel {
         h(
           "div",
           { class: "adm-ev-ann" },
-          h("label", { class: "visually-hidden", for: "ev-ann" }, T().admAnnouncement),
-          evAnnText,
+          h("div", { class: "adm-ev-ann-field" }, h("label", { class: "admin-label", for: "ev-ann" }, TN().annTextEn), evAnnText, evAnnCount),
+          h("div", { class: "adm-ev-ann-field" }, h("label", { class: "admin-label", for: "ev-ann-he" }, TN().annTextHe), evAnnTextHe, evAnnHeCount),
+          h("p", { class: "muted small admin-hint", id: "ev-ann-langs" }, TN().annTextsHelp),
+          isClass
+            ? null
+            : h(
+                "div",
+                { class: "adm-ev-ann-field" },
+                h("label", { class: "admin-label", for: "ev-ann-aud" }, TN().annAudience),
+                evAnnAudience,
+                h("p", { class: "muted small admin-hint", id: "ev-ann-aud-help" }, TN().audienceHelp),
+              ),
+          evAnnClassRow,
+          h(
+            "div",
+            { class: "adm-ev-ann-field" },
+            h("label", { class: "admin-label", for: "ev-ann-case" }, TN().annCase),
+            evAnnCase,
+            h("p", { class: "muted small admin-hint", id: "ev-ann-case-help" }, TN().annCaseHelp),
+          ),
           h(
             "div",
             { class: "adm-ev-ann-row" },
             h("label", { class: "admin-label", for: "ev-ann-level" }, T().admAnnLevel),
             evAnnLevel,
             evAnnClear,
-            evAnnCount,
           ),
         ),
       ),
