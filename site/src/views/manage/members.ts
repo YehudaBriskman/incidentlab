@@ -405,7 +405,7 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
   });
 
   // ---- CSV export ----
-  const exportBtn = h("button", { type: "button", class: "btn btn-ghost btn-sm", title: T().admExportHint }, T().admExportCsv);
+  const exportBtn = h("button", { type: "button", class: "btn btn-sm", title: T().admExportHint }, T().admExportCsv);
   exportBtn.addEventListener("click", () => void exportCsv());
 
   async function exportCsv(): Promise<void> {

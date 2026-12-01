@@ -209,7 +209,7 @@ export function dataTable<R>(options: DataTableOptions<R>): DataTable<R> {
   if (options.columnPicker && hideable.length > 0) {
     const picker = options.columnPicker;
     const count = h("span", { class: "muted dt-picker-count" });
-    const button = h("button", { type: "button", class: "btn btn-ghost btn-sm dt-picker-btn" }, picker.label, " ", count);
+    const button = h("button", { type: "button", class: "btn btn-sm dt-picker-btn" }, picker.label, " ", count);
     const boxes = new Map<string, HTMLInputElement>();
     const syncPicker = (): void => {
       const shown = new Set(visibleColumns().map((c) => c.id));

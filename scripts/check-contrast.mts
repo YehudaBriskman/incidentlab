@@ -172,6 +172,10 @@ const add = (fgs: string[], bgs: string[], kind: Kind, note?: string): void => {
 add(["--text-1", "--text-2"], READ_BGS, "text");
 add(["--text-1"], ["--accent-soft", "--selection-bg", "--hover-fill"], "text");
 add(["--text-3"], ["--level-0", "--level-1", "--level-2", "--fill-inset"], "large", "16px/600+ or non-essential only");
+add(["--text-1", "--text-2"], ["--info-bg"], "text", "your row, unread and just-changed");
+add(["--success-fg"], ["--fill-track"], "ui", "progress and achievement bars");
+add(["--text-1"], ["--fill-track"], "bold", "neutral counts");
+add(["--level-0"], ["--text-1"], "bold", "unread count on the avatar");
 add(["--accent-text"], ["--level-0", "--level-1", "--level-3", "--fill-inset", "--accent-soft"], "text");
 add(["--on-accent"], ["--accent", "--accent-hover"], "bold", "button labels 14px/600+");
 add(["--on-danger"], ["--danger-fg"], "bold", ".btn-danger label");

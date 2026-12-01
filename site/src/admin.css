@@ -44,7 +44,7 @@
    control edge; 16px text on phones (no iOS zoom), 14px from 768px. */
 .admin-input {
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--type-body-size);
   line-height: 1.4;
   color: var(--text-1);
   background: var(--level-1);
@@ -116,7 +116,6 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
   background: var(--level-1); border: 0; border-radius: var(--radius-card); box-shadow: var(--surface-lift);
 }
 .admin-tiles .stat-label { font-size: var(--type-label-size); font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-2); }
-.admin-tiles .stat-value-row .stat-value { font-family: var(--font-sans); font-size: 20px; font-weight: 600; letter-spacing: 0; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .admin-tiles .stat-sub { margin: 0; font-size: var(--type-label-size); color: var(--text-2); }
 
 
@@ -169,14 +168,14 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 
 /* ---- badges (pill tones; the base lives in styles.css) & cells ---- */
 .stuck-badge { font-variant-numeric: tabular-nums; }
-.stuck-badge.is-warn { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); --pill-line: var(--warning-fg); }
-.stuck-badge.is-alert { --pill-fg: var(--danger-fg); --pill-bg: var(--danger-bg); --pill-line: var(--danger-fg); }
+.stuck-badge.is-warn { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); }
+.stuck-badge.is-alert { --pill-fg: var(--danger-fg); --pill-bg: var(--danger-bg); }
 /* Help reasons share the pill base (styles.css) through .stuck-badge's tones. */
 .help-chip { display: inline-flex; align-items: center; padding: 2px var(--space-2); border-radius: var(--radius-pill); border: 0; color: var(--pill-fg, var(--text-2)); background: var(--pill-bg, var(--fill-inset)); font-size: var(--type-label-size); font-weight: 600; white-space: nowrap; }
-.help-chip.is-warn { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); --pill-line: var(--warning-fg); }
-.help-chip.is-alert { --pill-fg: var(--danger-fg); --pill-bg: var(--danger-bg); --pill-line: var(--danger-fg); }
-.help-chip.is-idle { --pill-fg: var(--text-2); --pill-bg: var(--fill-track); --pill-line: transparent; font-weight: 500; }
-.count-badge.is-warn { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); --pill-line: var(--warning-fg); }
+.help-chip.is-warn { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); }
+.help-chip.is-alert { --pill-fg: var(--danger-fg); --pill-bg: var(--danger-bg); }
+.help-chip.is-idle { --pill-fg: var(--text-2); --pill-bg: var(--fill-track); font-weight: 500; }
+.count-badge.is-warn { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); }
 
 /* Per-stage cells (Soft UI status shapes): solved a filled dot, revealed a warning ring, active an info dot with
    a halo, locked a faint dot. Shape and colour both carry the state. */
@@ -235,11 +234,11 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 .live-table-wrap.is-compact .cell { width: 10px; height: 10px; }
 .live-table-wrap.is-compact .acct-toggle { min-height: var(--control-xs); }
 .live-table-wrap.is-compact .row-menu-btn { min-height: var(--control-xs); }
-@keyframes admin-flash { from { background: var(--accent-soft); } }
+@keyframes admin-flash { from { background: var(--info-bg); } }
 .is-flash > :is(td, th), .is-flash.player-card { animation: admin-flash var(--motion-data) var(--ease-standard); }
 .is-flash.player-card { outline: 2px solid var(--edge-selected); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) {
-  .is-flash > :is(td, th), .is-flash.player-card { animation: none; background: var(--accent-soft); }
+  .is-flash > :is(td, th), .is-flash.player-card { animation: none; background: var(--info-bg); }
 }
 
 /* Segmented control (density) and checkbox labels: one tab stop each, 44px on touch. */
@@ -307,9 +306,9 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
   background: var(--level-1);
   box-shadow: var(--surface-lift);
 }
-.admin-board-row.rank-1 { background: var(--accent-soft); box-shadow: var(--surface-lift), inset 0 0 0 2px var(--edge-selected); }
+.admin-board-row.rank-1 { box-shadow: var(--surface-lift), inset 0 0 0 2px var(--edge-control); font-weight: 700; }
 .board-rank { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-2); }
-.rank-1 .board-rank { color: var(--accent-text); }
+.rank-1 .board-rank { color: var(--text-1); }
 .board-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-time { font-size: 0.7em; font-variant-numeric: tabular-nums; }
 .board-score { font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
@@ -319,16 +318,16 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 .admin-tabpanel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-width: 0; }
 .admin-tabpanel[hidden] { display: none; }
 .tab-badge, .count-badge {
-  --pill-fg: var(--on-accent);
-  --pill-bg: var(--accent);
-  --pill-line: var(--accent);
+  --pill-fg: var(--text-1);
+  --pill-bg: var(--fill-track);
   min-width: 1.6em;
   padding: 1px var(--space-2);
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
+.nav-sub-badge.tab-badge { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); } /* waiting for a decision */
 .tab-badge[hidden] { display: none; }
-.count-badge.is-zero { --pill-fg: var(--text-2); --pill-bg: var(--fill-inset); --pill-line: var(--edge-control); }
+.count-badge.is-zero { --pill-fg: var(--text-2); --pill-bg: var(--fill-inset); }
 .admin-hint { margin: -6px 0 var(--space-3); max-inline-size: var(--measure); }
 
 /* ---- accounts ---- */
@@ -355,18 +354,18 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 .pending-actions { grid-column: 3; grid-row: 1 / span 2; display: inline-flex; gap: var(--space-2); }
 .pending-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
 .pending-bulk:empty { display: none; }
-.status-pill.is-pending { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); --pill-line: var(--warning-fg); }
-.status-pill.is-approved { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); --pill-line: var(--success-fg); }
-.status-pill.is-author { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); --pill-line: var(--info-fg); }
-.status-pill.is-rejected { --pill-fg: var(--danger-fg); --pill-bg: var(--danger-bg); --pill-line: var(--danger-fg); }
+.status-pill.is-pending { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); }
+.status-pill.is-approved { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); }
+.status-pill.is-author { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); }
+.status-pill.is-rejected { --pill-fg: var(--danger-fg); --pill-bg: var(--danger-bg); }
 .acct-row.is-rejected .player-name { color: var(--text-2); text-decoration: line-through; }
 /* The owner console (#185): guests, classes and their events, the users pager, the limit dialog. */
-.status-pill.is-guest { --pill-fg: var(--text-2); --pill-bg: transparent; --pill-line: var(--edge-control); }
-.status-pill.is-class-active { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); --pill-line: var(--success-fg); }
-.status-pill.is-class-archived { --pill-fg: var(--text-2); --pill-bg: transparent; --pill-line: var(--edge-control); }
-.status-pill.is-event-live { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); --pill-line: var(--success-fg); }
-.status-pill.is-event-upcoming { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); --pill-line: var(--info-fg); }
-.status-pill.is-event-none, .status-pill.is-event-open, .status-pill.is-event-ended { --pill-fg: var(--text-2); --pill-bg: transparent; --pill-line: var(--edge-control); }
+.status-pill.is-guest { --pill-fg: var(--text-2); --pill-bg: transparent; }
+.status-pill.is-class-active { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); }
+.status-pill.is-class-archived { --pill-fg: var(--text-2); --pill-bg: transparent; }
+.status-pill.is-event-live { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); }
+.status-pill.is-event-upcoming { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); }
+.status-pill.is-event-none, .status-pill.is-event-open, .status-pill.is-event-ended { --pill-fg: var(--text-2); --pill-bg: transparent; }
 .owner-class-row.is-archived .owner-class-link { color: var(--text-2); }
 .owner-class-link { font-weight: 600; overflow-wrap: anywhere; }
 .owner-class-table .is-full { color: var(--warning-fg); font-weight: 600; }
@@ -417,13 +416,13 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 .today-tag {
   --pill-fg: var(--info-fg);
   --pill-bg: var(--info-bg);
-  --pill-line: var(--info-fg);
+ 
   margin-inline-start: var(--space-2);
 }
 .today-tag[hidden] { display: none; }
 
 /* ---- schedule ---- */
-.sched-today { margin: 0; font-size: 1rem; }
+.sched-today { margin: 0; font-size: var(--type-body-size); }
 .sched-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); align-items: start; }
 .sched-field { display: grid; gap: var(--space-2); min-width: 0; }
 .sched-field p { margin: 0; }
@@ -476,12 +475,11 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 /* Headline per case: completion leads, then median time, then the hardest stage with its numbers. */
 .stats-headline { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.6fr); gap: var(--space-3); }
 .stats-headline { gap: var(--space-2); }
-.stats-kpi { min-height: 72px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-card); background: var(--fill-inset); min-width: 0; display: grid; align-content: center; gap: 2px; }
-.stats-kpi > :first-child { font-size: var(--type-label-size); color: var(--text-2); }
-.stats-kpi.is-lead { background: var(--accent-soft); }
-.stats-kpi-value { font-family: var(--font-sans); font-size: 20px; font-weight: 600; line-height: 1.3; font-variant-numeric: tabular-nums; }
-.stats-kpi.is-lead .stats-kpi-value { color: var(--accent-text); }
-.stats-kpi-text { font-family: var(--font-sans); font-size: var(--type-body-size); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the case headline: three stat tiles, inset because they sit inside a panel */
+.stats-headline .stat-tile { min-height: 72px; padding: var(--space-2) var(--space-3); gap: 2px; justify-content: flex-start; background: var(--fill-inset); border: 0; box-shadow: none; min-width: 0; }
+.stats-headline .stat-sub { margin: 0; font-size: var(--type-label-size); }
+.stats-headline .is-text .stat-value { display: block; min-width: 0; max-width: 100%; font-size: var(--type-body-size); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stats-headline .is-text .stat-value-row { flex-wrap: nowrap; min-width: 0; }
 .stats-secondary { margin: 0; }
 .stats-q-title { margin: var(--space-2) 0 0; }
 .q-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
@@ -497,7 +495,7 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 .key-revealed, .key-open { display: inline-block; width: 12px; height: 10px; border-radius: var(--radius-mark); }
 .key-revealed { background: repeating-linear-gradient(135deg, var(--warning-fg) 0 2px, var(--warning-bg) 2px 4px); border: 1px solid var(--warning-fg); }
 .key-open { background: var(--info-bg); border: 1px solid var(--info-fg); }
-.stats-table-view summary { cursor: pointer; font-size: var(--type-small-size); color: var(--accent-text); min-height: var(--target-min); display: inline-flex; align-items: center; }
+.stats-table-view summary { cursor: pointer; font-size: var(--type-small-size); color: var(--text-1); text-decoration: underline; text-decoration-color: var(--link-underline); text-underline-offset: 3px; min-height: var(--target-min); display: inline-flex; align-items: center; }
 .stats-table-view[open] summary { margin-bottom: var(--space-2); }
 .q-id { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
 /* Hardest question: a neutral flag, not an error state. */
@@ -507,7 +505,7 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
   margin-inline-start: var(--space-2);
   --pill-bg: var(--fill-inset);
 }
-.admin-table tr.is-first > :is(td, th) { background: var(--accent-soft); }
+.admin-table tr.is-first > :is(td, th) { font-weight: 700; }
 
 /* ---- admin session, temp password, event, audit ---- */
 .admin-login-alt { margin: var(--space-4) 0 0; }
@@ -554,7 +552,7 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 .case-status.is-active { color: var(--info-fg); }
 .case-status.is-locked { color: var(--text-2); }
 .via-pill { font-weight: 400; --pill-bg: transparent; }
-.via-pill.is-session { --pill-fg: var(--info-fg); --pill-line: var(--info-fg); }
+.via-pill.is-session { --pill-fg: var(--info-fg); }
 .via-pill.is-owner { font-weight: 600; }
 /* The audit log in words (#241): a sentence per row, names in <bdi>, the extra on its own line; the code and ids
    open in a detail row (a definition list), and older pages load under the table. */
@@ -687,7 +685,7 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
   /* Cards ignore row density and table columns: those controls only exist for the grids. */
   .seg, .dt-picker-wrap { display: none; }
   .stats-headline { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .stats-kpi.is-hardest { grid-column: 1 / -1; }
+  .stats-headline .is-hardest { grid-column: 1 / -1; }
   .q-bar-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .q-bar-nums { grid-column: 1 / -1; }
 }
@@ -743,7 +741,6 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
   .pending-item { grid-template-columns: auto minmax(0, 1fr); }
   .pending-actions { grid-column: 1 / -1; grid-row: auto; }
   .pending-bulk > .btn { flex: 1 1 auto; }
-  .stats-kpi-value { font-size: var(--type-headline-size); }
 }
 
 /* ---- RTL (Hebrew) ----------------------------------------------------------
@@ -766,7 +763,7 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 /* #240: the funnel count is a Hebrew sentence with numbers ("2 סיימו · 2 הגיעו · מתוך 6"), read right to left */
 /* Values that carry a localized unit ("33 דק׳ 38 שנ׳", "לפני 6 דק׳") read in their own script's direction. */
 [dir=rtl] .admin-tiles .stat-value,
-[dir=rtl] .stats-kpi-value,
+[dir=rtl] .stats-headline .stat-value,
 [dir=rtl] .admin-table .num.col-onstage,
 [dir=rtl] .admin-table .num.col-seen { direction: rtl; unicode-bidi: plaintext; }
 
@@ -816,12 +813,12 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 .board-live-chip {
   --pill-fg: var(--text-1);
   --pill-bg: var(--info-bg);
-  --pill-line: var(--info-fg);
+ 
   font-size: inherit;
   font-weight: 700;
   padding: var(--space-1) var(--space-3);
 }
-.board-live-chip { --pill-bg: var(--success-bg); --pill-line: var(--success-fg); }
+.board-live-chip { --pill-bg: var(--success-bg); }
 .board-frozen-at { color: var(--text-2); }
 
 /* ---- forced colours: progress, funnel, legend and the selected tab stay readable ---- */

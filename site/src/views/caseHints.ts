@@ -72,7 +72,7 @@ export function drawHints(ctx: CaseCtx, p: ProgressView): void {
 
   const revealError = h("p", { class: "form-error", role: "alert" });
   // The confirm states the full cost; the stage re-renders once the server has charged it.
-  const reveal = h("button", { type: "button", class: "btn btn-ghost btn-sm reveal-trigger" }, TP().revealAnswer(SCORING.COMPLETION_BONUS, completionOpen));
+  const reveal = h("button", { type: "button", class: "btn btn-sm reveal-trigger" }, TP().revealAnswer(SCORING.COMPLETION_BONUS, completionOpen));
   reveal.addEventListener("click", () => {
     revealError.textContent = "";
     const charged: { progress: ProgressView | null } = { progress: null };

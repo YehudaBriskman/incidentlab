@@ -1,0 +1,7 @@
+[local] published 3am-outage-v1.case.zip
+[local] published first-shift-v1.case.zip
+[local] published ghost-in-the-network-v1.case.zip
+[local] published kubernetes-crime-scene-v1.case.zip
+[local] published the-insider-commit-v1.case.zip
+[local] published who-deleted-prod-v1.case.zip
+IncidentLab local: http://localhost:8942  (admin key: local-admin-key-0123456789)

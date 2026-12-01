@@ -82,10 +82,10 @@ typography:
     lineHeight: 1.35
   kpi:
     fontFamily: "system-ui, -apple-system, Segoe UI, Noto Sans Hebrew, Noto Sans, Arial, sans-serif"
-    fontSize: 2rem
+    fontSize: 1.25rem
     fontWeight: 600
-    lineHeight: 1.1
-    letterSpacing: -0.02em
+    lineHeight: 1.3
+    letterSpacing: -0.01em
   code:
     fontFamily: IBM Plex Mono
     fontSize: 0.875rem
@@ -128,7 +128,7 @@ components:
   Open work goes in GitHub issues, never in this file.
 -->
 
-# IncidentLab design system v3.4.0 (Soft UI on Night Shift colours)
+# IncidentLab design system v3.5.0 (Soft UI on Night Shift colours)
 
 ## Overview
 
@@ -140,7 +140,7 @@ IncidentLab is a learning game for engineers: each case is a fictional outage wi
   - Consumer/game: students on phones (390px is a real case), Hebrew users, achievements, streaks, time bonus and a leaderboard. So: a 17px prose role for reading, 44px touch targets, expressive motion only at key moments (solve pop, wrong-answer shake).
   - Real-time: event clock, live admin funnel, leaderboard refresh. Numbers use tabular figures and status is never colour-only.
   - Projector: `body.projector` and the admin board need large type and the high-contrast theme.
-- **Token set version:** 3.4.0 (retired the pre-2.0 aliases). Soft UI geometry, depth, motion and type (#104); the colour roles are unchanged from 2.0.0 (Night Shift, #101).
+- **Token set version:** 3.5.0 (accent budget, one KPI role). Soft UI geometry, depth, motion and type (#104); the colour roles are unchanged from 2.0.0 (Night Shift, #101).
 
 ### Design brief
 
@@ -182,7 +182,7 @@ IncidentLab is a learning game for engineers: each case is a fictional outage wi
 
 ### Rules
 
-- **Accent budget.** One solid primary per region. The accent never encodes state ("in progress", "you", event time), data (chart bars, scores) or headings. `--accent-soft` means *selected*, never a state.
+- **Accent budget.** One solid primary per region. The accent never encodes state ("in progress", "you", event time), data (chart bars, scores) or headings. `--accent-soft` means *selected*, never a state. "You", in progress, unread and just changed are info; earned and progress bars are success; counts are neutral (warning when they wait for a decision); rank 1 is bold, not amber.
 - **Status map:** live and today = info; in progress = neutral; pending, stuck, unsaved, stale = warning; solved, approved = success; wrong, rejected, delete = danger. Status always also has text, an icon or a shape.
 - **Edges.** A text button or a tag needs no 3:1 outline (WCAG 1.4.11 Understanding): secondary buttons are fill plus `--surface-lift`, ghost buttons and tags are borderless. `--edge-control` stays on inputs and selects only.
 - **High contrast** strengthens hierarchy: darker `--text-2`/`--text-3`, a 5:1+ `--edge-control`, white or near-black surfaces. `--edge-subtle` rises only to about 2:1, so the page does not become a wireframe.
@@ -316,13 +316,13 @@ Each role is four tokens: `--type-<role>-size`, `-lh`, `-weight`, `-track`. Noth
 | display | clamp(2rem, 1.6rem + 1.6vw, 2.5rem) | 1.1 | 600 | -0.02em | the landing hero's h1 only (#279) |
 | page-title | clamp(1.75rem, 1.5rem + 1vw, 2rem) | 1.2 | 600 | -0.015em | every page `h1` |
 | page-title-compact | 1.5rem (24) | 1.25 | 700 (set in `player.css`) | -0.02em | player page `h1` (case, stats, toolbox, author, leaderboard, sign-in) |
-| headline | 1.375rem (22) | 1.3 | 600 | -0.01em | `h2`, stage question, section titles (sentence case) |
-| title | 1.125rem (18) | 1.35 | 600 | -0.005em | `h3`, card, command and panel titles |
+| headline | 1.375rem (22) | 1.3 | 600 | -0.01em | `h2`, section titles (sentence case) |
+| title | 1.125rem (18) | 1.35 | 600 | -0.005em | `h3`, the stage question, card, command, panel and dialog titles |
 | prose | 1.0625rem (17) | 1.65 | 400 | 0 | case prompt, debrief, hints (max `--measure`) |
 | body | 1rem (16) | 1.5 | 400 | 0 | `body`, UI copy, card blurbs, forms |
 | small | 0.875rem (14) | 1.45 | 400 | 0 | meta, table cells, buttons, nav |
 | label | 0.75rem (12) | 1.35 | 500 | 0 | labels and table headers, **sentence case** (`--label-case: none`), `--text-2` |
-| kpi | 2rem (32) | 1.1 | 600 | -0.02em | player and admin stat values, `tabular-nums`, sans not mono |
+| kpi | 1.25rem (20) | 1.3 | 600 | -0.01em | every stat value (`.stat-value`, streak days), `tabular-nums`, sans not mono |
 | code | 0.875rem; inline 0.9em | 1.55 | 400 | 0 | code blocks and inline code |
 
 - **Hebrew (`:root:lang(he)`):** tracking 0 on every role, no `text-transform` and no letter-spacing from any component (a global rule; the text-spacing setting keeps its 0.12em), looser leading (body 1.6, prose 1.75, small 1.55, headings 1.25-1.45) and a 13px label. Emphasis comes from weight, never italics or case.
@@ -424,16 +424,16 @@ Four durations and three curves, with no springs and no page transitions (after 
 
 | Component | Classes | Tokens |
 |---|---|---|
-| Button | `.btn` + `-primary`, `-ghost`, `-danger`, `-sm`, `-lg`, `-copy`, `.link-btn` | heights from tokens only: `.btn` `--control-base` 40, `-sm` `--control-sm` 36, `-lg` `--control-md` 44, `-copy` and the "⋯" row menu `--control-xs` 28; on `pointer: coarse` xs, sm and base become 44 and every `.btn` is at least 44 wide; icon buttons and `.info-dot` get a 44px `::after` hit area; `--radius-control`; variants: filled amber primary (one per view), tinted secondary, ghost, danger; `.link-btn` min 24px |
+| Button | `.btn` + `-primary`, `-ghost`, `-danger`, `-sm`, `-lg`, `-copy`, `.link-btn` | heights from tokens only: `.btn` `--control-base` 40, `-sm` `--control-sm` 36, `-lg` `--control-md` 44, `-copy` and the "⋯" row menu `--control-xs` 28; on `pointer: coarse` xs, sm and base become 44 and every `.btn` is at least 44 wide; icon buttons and `.info-dot` get a 44px `::after` hit area; `--radius-control`; variants: filled amber primary (one per region), tinted secondary (every action, paid ones included; on the canvas it takes `--level-1` + `--surface-lift`), ghost (cancel and quiet tools only), danger; `.link-btn` min 24px |
 | Input | `.input`, `.admin-input`, `.ex-input`, `.ex-select` | `--level-1` fill, 1px `--edge-control` edge (3:1), `--radius-control`; `.input` `--control-base` 40 (16px text on phones, 14px from 768px), `.admin-input` `--control-sm` 36 beside `.btn-sm`, the calendar select 32; all 44 on `pointer: coarse`. Checkboxes keep a 16px box with a `--target-min` hit area (24, 44 on touch) |
-| Pill | `.chip`, `.meter-item`, `.event-clock`, `.stuck-badge`, `.status-pill`, `.via-pill`, `.today-tag`, `.hardest-badge`, `.tab-badge`, `.count-badge`, `.ex-chip`, `.board-*-chip` | one base rule; tones set `--pill-fg/-bg/-line`: neutral, accent, success, warning, danger, info (`.pill-*` helpers) |
+| Pill | `.chip`, `.meter-item`, `.event-clock`, `.stuck-badge`, `.status-pill`, `.via-pill`, `.today-tag`, `.hardest-badge`, `.tab-badge`, `.count-badge`, `.ex-chip`, `.board-*-chip` | one base rule (12px semibold, no edge); tones set `--pill-fg/-bg`: neutral, success, warning, danger, info (`.pill-*` helpers) |
 | Table header | `.stats-table thead th`, `.admin-table th`, `.prose thead th`, `.ex-table th` | label role (12px), sentence case (`--label-case: none`), `--text-2` on the muted header band; a 60% `--edge-subtle` underline; sticky headers separate with a shadow edge |
 | Focus ring | global `:focus-visible` | `--focus-width` 2px solid `--focus-ring`, offset `--focus-offset` 2px; inset (-2px) only inside clipped scrollers (shell tabs, explorer rows); `Highlight` in forced colours; `--code-accent` inside the code island |
 | Tabs | `.shell-tab[aria-selected]` | accent tint + 2–3px accent underline; Highlight fill/underline in forced colours |
 | Frame nav | `mountNav()`, `showSubNav()`, `navSubLink()` / `navSubButton()` in `src/shell/nav.ts` → `.app-nav` > `.nav-head` (logo) + `.nav-scroll` > `.nav-list` > `.nav-item` > `.nav-link` (`.nav-icon` + `.nav-label`) + `.nav-sub` (`.nav-sub-title` + the view's `.nav-sub-list` of `.nav-sub-link`, `.nav-sub-badge`) + `.nav-foot` (a11y link, `.nav-collapse`) | rows `--radius-control`, hover `--hover-fill`, current `--fill-inset` + 600; nested rows indented `--space-3`; case stages as `.nav-steps` with the stepper's state glyphs in circles; forced colours: Highlight on the current row |
 | Display settings | `displayGroups()`, `languageGroup()`, `themeGroup()` + `renderSettingGroup(group, namePrefix)` in `src/shell/settingsMenu.ts` → `fieldset.settings-group` > `.settings-options` > `.settings-option`; the account menu draws language and theme (`menu-set-*`, `sheet-set-*`), `#/settings/display` draws them all (`page-set-*`); one stored state (`src/shell/settings.ts`), so both stay in step | segmented track `--segment-track`, checked option `--segment-thumb` + `--surface-lift`; 44px options on coarse pointers and in the sheet. Applies `data-theme`, `data-text-scale`, `data-motion`, `data-contrast`, `data-spacing` on `<html>` (token overrides only) |
 | Data table | `dataTable()` in `src/components/dataTable.ts` → `.dt-wrap.table-wrap` > `table.stats-table.data-table`; `.dt-sort` header buttons with `aria-sort`; `.dt-opt` columns; `.dt-stack` phone cards; `.dt-message`, `.dt-skeleton` | sticky `thead`; numbers `.num` end-aligned with tabular figures; missing values sort last both ways; `.dt-opt` hides below 640px; `.dt-stack` turns each row into a labelled card below 600px (`data-label` per cell); loading = skeleton rows + a `role=status` label; error = `role=alert` + retry. Dashboard options: keyed rows (`rowKey` + `rowSig`, focus survives polling), `detail` rows (`.dt-detail`), `columnPicker` (`.dt-picker` popover, hideable columns, remembered), `selection` (`.dt-select` checkboxes, select-all in the header or above the cards, `.is-selected` accent tint), `csv()`/`downloadCsv()` of the current view (UTF-8 BOM, formula-safe), `virtualize` above 200 rows (`.dt-virtual` scroller, spacer rows, `aria-rowcount`/`aria-rowindex`), `cards` (caller-built `.dt-cards` below a media query), `urlKey` (the sort in the hash query as `<key>.sort=<column>:<dir>`, read on build, replaced on change; the page keeps its filters beside it as `<key>.<name>` through `lib/hashState.ts`, #241). Used by My stats, the leaderboard and every admin table (Accounts, Waiting for approval, Live, Recently deleted, Stats, Audit log) |
-| Stat tile | `statTile()`, `statGrid()`, `statTileSkeleton()` in `src/components/statGrid.ts` → `.kpi-grid` > `.stat-tile.kpi` | label 12px/500 sentence case `--text-2`; value 20px/600 sans with tabular figures (not mono); context lines `.stat-sub` (`.is-up` success, `.is-down` danger); skeleton keeps the tile's footprint; the admin KPI rows (`.admin-tiles`) use it |
+| Stat tile | `statTile()`, `statGrid()`, `statTileSkeleton()` in `src/components/statGrid.ts` → `.kpi-grid` > `.stat-tile.kpi` | label 12px/500 sentence case `--text-2`; value 20px/600 sans with tabular figures (not mono); context lines `.stat-sub` (`.is-up` success, `.is-down` danger); skeleton keeps the tile's footprint; the admin KPI rows (`.admin-tiles`) and the case headline (`.stats-headline`) use it; there is no second tile anatomy |
 | Skeleton (#237) | `routeSkeleton(kind)`, `stageSkeleton()`, `stepperSkeleton()`, `tableSkeleton()`, `delayed()` in `src/shell/skeleton.ts`; index.html's static first paint has the same markup for `case` and `page` | a loading route or panel shows its final layout in `.dt-skeleton` blocks (`--fill-track`), never a page-blocking "Loading…" card. Kinds: `case` (status line with the real title, 8 step marks, 5 tabs, stage card), `stats`, `board`, `classes`, `class`, `admin`, `page`. Invisible for the first 150 ms of the route (`.sk-wait`, `--sk-delay`), so fast switches show nothing; one visually hidden `role=status` label; `#app[aria-busy]` until mounted; blocks are `aria-hidden`. The pulse stops under reduced motion. Home's cards keep last visit's heights while loading (`il.snap.home-shape`, same window width, 7 days). A returning visitor's frame comes from hints (`il.frame`: nav items, avatar placeholder) and the remembered announcement holds its place (`.boot-notice`, set by settings-boot.js) |
 | Reading layout | `readingLayout()` in `src/components/readingLayout.ts` → `.reading` > `details.toc` + content | `--read` measure; "On this page" contents (`.toc-list`, h3 as `.toc-sub`) only with ≥3 h2/h3 headings; links scroll and focus the heading without touching the hash route; used by the debrief |
 | Command row | `commandCard()`, `commandShellSwitch()` in `src/views/toolbox.ts` → `.tool-list` > `details.cmd[data-tool]` > `summary.cmd-sum` (`.cmd-title`, `bdi.cmd-line[dir=ltr]`, `.cmd-cost` or `.chip.cmd-tag`) + `.cmd-body`; `fieldset.cmd-shells` | a list, not cards (#214): `--edge-subtle` hairline between rows, 44px minimum summary, the free syntax on one ellipsised mono line (under the title below 641px); the body holds the full text, the explanation, Reveal (`.btn-reveal`) and Copy (`.btn-copy`). One shell switch per list (segmented radios on the stage, the page panel's radios on the Toolbox) updates every row in place; a row without that variant shows Bash with a note. Open rows stay open across redraws; after a reveal the row is open and its Copy button focused |
@@ -551,6 +551,7 @@ Check: `node --experimental-strip-types scripts/check-contrast.mts [--markdown] 
 
 ## Decision log
 
+- **3.5.0 (2026-12-01): the accent means action or selection, and one KPI role (#250, #238).** States, data and headings left the accent (see "Accent budget"). The `kpi` role is 20px and every stat value uses it; the case stats headline is built from `statTile()` with no lead colour. The stage question is a `title`. The score row shows what the stage is worth, then plain counters, with the underline on the time bonus only. Reveal and other actions that were ghost buttons are secondary buttons. The two pill override blocks became the one base rule and `--pill-line` is gone.
 - **3.4.0 (2026-12-01): one component layer, role names only (#250).** Breaking for stylesheets: the alias layer is gone. `--radius-sm` (6px) was the one radius without a role: blocks and buttons take control (8), inline code takes mark (4); the 2-3px hairline corners take mark. `.btn` and `.input` have one rule per variant with the same computed result, except that a disabled button no longer changes on hover. The outline button, unused but once, is removed. The skip link hides fully in Hebrew. New check: `scripts/check-tokens.mjs`.
 - **3.3.1 (2026-12-01): nothing pushes a painted page (#237).** An announcement that arrives after the page is on screen docks over the bottom edge instead of entering the top of the content area. On phones the event chip puts the name over the clock so the top bar stays one row from 360px (below that it still wraps). Home's cards hold last visit's sizes while they load. No token changes.
 - **3.3.0 (2026-11-28): one case workspace (#281).** The case, its Explorer and its Toolbox became one mounted page at `#/case/<id>?tab=question|evidence|commands|hints|debrief` (`/explorer` and `/toolbox` redirect with their queries; `?pane=` reads as the tab). **Sitemap:** Cases › case › Question (setup or a stage) · Evidence (the Explorer) · Commands (This stage / All sections) · Hints (bought hints, the next hint, the answer reveal) · Debrief. **What persists across tabs:** the Explorer worker, file, filters, scroll, split and Analyze state; the Commands search, scope and open rows; the answer drafts (the Question form and the dock are peers); the content scroll per tab; the last tab per case (sessionStorage). **Why:** the flow review found three case routes with three headers, three back paths and lost state (F1–F3), hints below the fold (F5), the run card on every visit (F6), a debrief stretched across the page (F8) and a setup in the wrong order (F9). New components: the workspace head and tabs, the answer dock, the Hints tab, the run chip popover, the setup action row and path step, the debrief reading column with a sticky contents list (1280px and up). The global nav names just the case under Cases; the breadcrumb is the one way back. Removed: the question strip (`.q-strip`), the workbench (`.case-work`, `.wb-pane`, `.q-col` beside tabs), the Toolbox page and its frame panel, the Explorer's h1 and crumb, the nav's stage list and Investigation/Toolbox/Explorer links. No token changes (`--case-nav-h` is a component value).

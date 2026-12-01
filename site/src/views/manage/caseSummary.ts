@@ -3,6 +3,7 @@
 import { T } from "../../i18n/strings-tools";
 import { h } from "../../lib/dom";
 import { dataTable } from "../../components/dataTable";
+import { statGrid, statTile } from "../../components/statGrid";
 import { cachedCase } from "../../content/load";
 import type { AdminProgress, CaseSummary, QuestionId } from "../../../shared/contract";
 import { caseMaxScore, caseQuestionIds, questionTitle } from "./caseInfo";
@@ -79,38 +80,24 @@ export function caseSummaryPanel(s: CaseSummary, opts: CaseSummaryOptions): HTML
     return h("section", { class: "panel admin-panel stats-case" }, head, h("p", { class: "muted admin-empty-small" }, T().admNobodyPlayed));
   }
   const hardestLabel = hardest ? `${hardest.row.q.toUpperCase()} ${questionTitle(s.caseId, hardest.row.q)}`.trim() : null;
-  const headline = h(
-    "div",
-    { class: "stats-headline" },
-    h(
-      "div",
-      { class: "stats-kpi is-lead" },
-      h("div", { class: "admin-tile-label" }, T().admCompletion),
-      h("div", { class: "stats-kpi-value" }, formatPct(s.completed / s.players)),
-      h("div", { class: "admin-tile-sub" }, T().admCompletionSub(fmtInt(s.completed), s.players, fmtInt(s.players))),
-    ),
-    h(
-      "div",
-      { class: "stats-kpi" },
-      h("div", { class: "admin-tile-label" }, timeLabel),
-      h("div", { class: "stats-kpi-value" }, timeValue),
-      h("div", { class: "admin-tile-sub" }, T().admFinishedSample(timeSample, fmtInt(timeSample))),
-    ),
-    h(
-      "div",
-      { class: "stats-kpi is-hardest", title: T().admHardestTip },
-      h("div", { class: "admin-tile-label" }, T().admHardestStage),
+  const hardestTile = statTile({
+    label: T().admHardestStage,
+    value: hardestLabel === null ? "—" : h("span", { title: hardestLabel }, hardestLabel),
+    subs: [
       hardest && hardestLabel
-        ? [
-            h("div", { class: "stats-kpi-value stats-kpi-text", title: hardestLabel }, hardestLabel),
-            h(
-              "div",
-              { class: "admin-tile-sub" },
-              T().admHardestNumbers(formatPct(hardest.rate), fmtInt(hardest.row.reached), fmtDec1(hardest.row.avgWrong)),
-            ),
-          ]
-        : h("div", { class: "admin-tile-sub" }, T().admHardestNotEnough(HARDEST_MIN_PLAYERS)),
-    ),
+        ? T().admHardestNumbers(formatPct(hardest.rate), fmtInt(hardest.row.reached), fmtDec1(hardest.row.avgWrong))
+        : T().admHardestNotEnough(HARDEST_MIN_PLAYERS),
+    ],
+    className: hardestLabel === null ? "is-hardest" : "is-hardest is-text",
+  });
+  hardestTile.title = T().admHardestTip;
+  const headline = statGrid(
+    [
+      statTile({ label: T().admCompletion, value: formatPct(s.completed / s.players), subs: [T().admCompletionSub(fmtInt(s.completed), s.players, fmtInt(s.players))] }),
+      statTile({ label: timeLabel, value: timeValue, subs: [T().admFinishedSample(timeSample, fmtInt(timeSample))] }),
+      hardestTile,
+    ],
+    "stats-headline",
   );
   const secondary = h(
     "p",
