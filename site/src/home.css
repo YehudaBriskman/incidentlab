@@ -2,7 +2,7 @@
    Two fixed-height cards on top ("Continue" at the start edge, "Today's case" at the end edge; RTL mirrors by
    DOM order), then the cases panel. Cards are surfaces separated by tone and a soft shadow, with no border
    (Soft UI direction). On desktop the script caps .home-dash at the viewport (max-block-size) and only the
-   table scrolls; on phones the page scrolls and the table stacks into cards. Roles and aliases only. */
+   table scrolls; on phones the page scrolls and the table stacks into cards. Role tokens only. */
 
 /* Home only, until the viewport-height frame lands: the main area needn't be a full viewport tall, so the
    footer can sit inside the first screen and the page doesn't scroll at 1440x900. */
@@ -23,13 +23,13 @@
 .home-top.is-single { grid-template-columns: minmax(0, 1fr); }
 .home-card {
   display: flex; flex-direction: column; min-inline-size: 0; block-size: 13.5rem;
-  background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--surface-lift); overflow: hidden;
+  background: var(--level-1); border-radius: var(--radius-card); box-shadow: var(--surface-lift); overflow: hidden;
 }
 .home-card-head {
   display: flex; align-items: baseline; justify-content: space-between; gap: var(--gap-related);
   padding: var(--space-3) var(--space-4) var(--space-2);
 }
-.home-card-title { margin: 0; font-size: var(--type-small-size); line-height: var(--type-small-lh); font-weight: 600; letter-spacing: 0; color: var(--text); }
+.home-card-title { margin: 0; font-size: var(--type-small-size); line-height: var(--type-small-lh); font-weight: 600; letter-spacing: 0; color: var(--text-1); }
 .home-card-aside { color: var(--text-2); font-size: var(--type-label-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-card-body { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--space-2) var(--space-2); }
 .home-card-empty, .home-card-note { margin: 0; padding: var(--space-1) var(--space-2); color: var(--text-2); font-size: var(--type-small-size); line-height: var(--type-small-lh); }
@@ -42,10 +42,10 @@
 .home-rows-h { margin: var(--space-2) var(--space-2) var(--space-1); font-size: var(--type-label-size); line-height: var(--type-label-lh); font-weight: 500; color: var(--text-2); }
 .home-row {
   display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-3);
-  min-block-size: var(--control-sm); padding-inline: var(--space-2); border-radius: var(--radius-md);
-  color: var(--text); text-decoration: none; font-size: var(--type-small-size); line-height: var(--type-small-lh);
+  min-block-size: var(--control-sm); padding-inline: var(--space-2); border-radius: var(--radius-control);
+  color: var(--text-1); text-decoration: none; font-size: var(--type-small-size); line-height: var(--type-small-lh);
 }
-a.home-row:hover { background: var(--hover); }
+a.home-row:hover { background: var(--hover-fill); }
 .home-row-kind { color: var(--text-2); font-size: var(--type-label-size); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-row-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .home-row-file { font-size: var(--type-label-size); font-weight: 400; }
@@ -61,13 +61,13 @@ a.home-row:hover { background: var(--hover); }
 .home-steps li { display: flex; gap: var(--space-3); align-items: baseline; }
 .home-step-n {
   flex: none; display: inline-grid; place-items: center; inline-size: 1.4rem; block-size: 1.4rem;
-  border-radius: var(--radius-full); background: var(--surface-2); color: var(--text-2); font-size: var(--type-label-size); font-variant-numeric: tabular-nums;
+  border-radius: var(--radius-pill); background: var(--fill-inset); color: var(--text-2); font-size: var(--type-label-size); font-variant-numeric: tabular-nums;
 }
 
 /* today's case */
 .home-today .home-card-body { display: flex; flex-direction: column; gap: var(--space-1); padding: 0 var(--space-4) var(--space-3); }
 .home-today-title {
-  font-size: var(--type-title-size); line-height: var(--type-title-lh); font-weight: 600; color: var(--text); text-decoration: none;
+  font-size: var(--type-title-size); line-height: var(--type-title-lh); font-weight: 600; color: var(--text-1); text-decoration: none;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .home-today-title:hover { text-decoration: underline; text-decoration-color: var(--link-underline, currentColor); }
@@ -79,7 +79,7 @@ a.home-row:hover { background: var(--hover); }
 .home-today-foot { margin-block-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related) var(--space-3); }
 .home-today-progress { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--type-small-size); color: var(--text-2); }
 .home-event { margin: 0; margin-inline-start: auto; display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--type-label-size); color: var(--text-2); font-variant-numeric: tabular-nums; }
-.home-event-name { font-weight: 600; color: var(--text); }
+.home-event-name { font-weight: 600; color: var(--text-1); }
 .home-event.is-before .dot, .home-event.is-over .dot { display: none; }
 .home-event.is-live .dot { background: var(--info-fg); }
 .home-skel-title { block-size: 1.25rem; inline-size: 60%; }
@@ -92,20 +92,20 @@ a.home-row:hover { background: var(--hover); }
 .home-chal.is-single { grid-template-columns: minmax(0, 1fr); }
 .home-chal-card { block-size: 11rem; }
 .home-card-link { color: var(--text-2); font-size: var(--type-label-size); white-space: nowrap; }
-.home-card-link:hover { color: var(--text); }
+.home-card-link:hover { color: var(--text-1); }
 .home-card-more { margin: var(--space-1) var(--space-2) 0; font-size: var(--type-label-size); }
 
 .home-class-row { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 1fr) auto; }
 .home-class-name { font-weight: 600; }
 .home-class-event { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; color: var(--text-2); font-size: var(--type-label-size); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 .home-class-event-name { overflow: hidden; text-overflow: ellipsis; }
-.home-class-event.is-live .home-class-event-name { color: var(--text); font-weight: 600; }
+.home-class-event.is-live .home-class-event-name { color: var(--text-1); font-weight: 600; }
 .home-class-event.is-live .dot { flex: none; background: var(--info-fg); }
 .home-class-event [hidden] { display: none; }
 .home-class-frozen { font-size: var(--type-label-size); }
 .home-class-case { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-label-size); }
 .home-class-case-label, .home-class-note { color: var(--text-2); font-size: var(--type-label-size); }
-.home-class-case-title { color: var(--text); }
+.home-class-case-title { color: var(--text-1); }
 
 /* call to action and the guest card: one short line and one action, the action at the card's foot */
 .home-cta-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap-related); padding: 0 var(--space-4) var(--space-3); }
@@ -126,13 +126,13 @@ a.home-row:hover { background: var(--hover); }
 .home-next-name { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); font-size: var(--type-small-size); }
 .home-next-count { color: var(--text-2); font-size: var(--type-label-size); font-variant-numeric: tabular-nums; }
 .home-next-desc, .home-next-none { margin: 0; color: var(--text-2); font-size: var(--type-label-size); }
-.home-next-bar { display: block; block-size: 6px; border-radius: var(--radius-full); background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong); overflow: hidden; }
+.home-next-bar { display: block; block-size: 6px; border-radius: var(--radius-pill); background: var(--fill-track); box-shadow: inset 0 0 0 1px var(--edge-control); overflow: hidden; }
 .home-next-fill { display: block; block-size: 100%; background: var(--accent); border-radius: inherit; }
 
 /* difficulty: three bars filled up to the level, plus the word */
 .home-diff { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .home-diff-bars { display: inline-flex; align-items: flex-end; gap: 2px; block-size: 10px; }
-.home-diff-bars > span { inline-size: 3px; border-radius: var(--radius-xs); background: var(--edge-control); } /* empty bars at the 3:1 control edge, so they still read in dark */
+.home-diff-bars > span { inline-size: 3px; border-radius: var(--radius-mark); background: var(--edge-control); } /* empty bars at the 3:1 control edge, so they still read in dark */
 .home-diff-bars > span:nth-child(1) { block-size: 4px; }
 .home-diff-bars > span:nth-child(2) { block-size: 7px; }
 .home-diff-bars > span:nth-child(3) { block-size: 10px; }
@@ -141,7 +141,7 @@ a.home-row:hover { background: var(--hover); }
 /* the cases panel: header + toolbar, then the table scrolling inside */
 .home-cases {
   display: flex; flex-direction: column; flex: 0 1 auto; min-block-size: 0;
-  background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--surface-lift); overflow: clip;
+  background: var(--level-1); border-radius: var(--radius-card); box-shadow: var(--surface-lift); overflow: clip;
 }
 .home-cases-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related) var(--gap-stack); padding: var(--space-3) var(--space-4); }
 .home-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related); flex: 1 1 auto; justify-content: flex-end; }
@@ -158,9 +158,9 @@ a.home-row:hover { background: var(--hover); }
 .home-cases-table th:first-child, .home-cases-table td:first-child { padding-inline-start: var(--space-4); }
 .home-cases-table th:last-child, .home-cases-table td:last-child { padding-inline-end: var(--space-4); }
 .home-case-row { cursor: pointer; }
-.home-case-row:hover > * { background: var(--hover); }
+.home-case-row:hover > * { background: var(--hover-fill); }
 .home-case { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
-.home-case-link { color: var(--text); font-weight: 600; text-decoration: none; }
+.home-case-link { color: var(--text-1); font-weight: 600; text-decoration: none; }
 .home-case-link:hover { text-decoration: underline; text-decoration-color: var(--link-underline, currentColor); }
 .home-cases-table th[scope="row"] { font-weight: 600; }
 .home-status { font-size: var(--type-small-size); }
@@ -192,7 +192,7 @@ a.home-row:hover { background: var(--hover); }
 @media (max-width: 600px) {
   .home-cases { overflow: visible; background: transparent; box-shadow: none; }
   .home-cases-head { padding-inline: 0; }
-  .home-cases-table.dt-stack tr { background: var(--surface); border-radius: var(--radius-card); box-shadow: var(--surface-lift); margin-block-end: var(--space-2); }
+  .home-cases-table.dt-stack tr { background: var(--level-1); border-radius: var(--radius-card); box-shadow: var(--surface-lift); margin-block-end: var(--space-2); }
   .home-cases-table th:first-child, .home-cases-table td:first-child { padding-inline-start: 0; }
   /* compact card: title on top, then the facts three to a row with no rules; topics stay on the case page */
   .home-cases-table.dt-stack tr { border: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); }
@@ -212,7 +212,7 @@ a.home-row:hover { background: var(--hover); }
    card, and the Assigned mark in the case table */
 .home-class-item { display: flex; flex-direction: column; }
 .home-class-announcement {
-  margin: 0 0 var(--space-1); margin-inline-start: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm);
+  margin: 0 0 var(--space-1); margin-inline-start: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-mark);
   background: var(--info-bg); border-inline-start: var(--space-1) solid var(--info-fg); color: var(--text-1); font-size: var(--type-label-size); overflow-wrap: anywhere;
 }
 .home-class-announcement.is-warning { background: var(--warning-bg); border-inline-start-color: var(--warning-fg); }
