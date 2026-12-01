@@ -3,8 +3,9 @@
 import { T } from "../../i18n/strings-tools";
 import { getLang } from "../../i18n/i18n";
 import { dateTimeZoneNode } from "../../lib/bidi";
+import { dateLocale, formatDuration as duration, formatRelative, formatUnit } from "../../lib/time";
 
-export const locale = (): string => (getLang() === "he" ? "he-IL" : "en-GB");
+export const locale = (): string => dateLocale(getLang());
 
 export function ms(iso: string | null): number | null {
   if (!iso) return null;
@@ -12,39 +13,16 @@ export function ms(iso: string | null): number | null {
   return Number.isNaN(t) ? null : t;
 }
 
-type DurationUnit = "hour" | "minute" | "second";
-const unitFormats = new Map<string, Intl.NumberFormat>();
-/** "33 min" / "33 דק׳": one Intl unit formatter per locale and unit (cached; the poll formats hundreds a minute). */
-export function formatUnit(n: number, unit: DurationUnit | "day"): string {
-  const key = `${locale()}|${unit}`;
-  let f = unitFormats.get(key);
-  if (!f) {
-    f = new Intl.NumberFormat(locale(), { style: "unit", unit, unitDisplay: "short" });
-    unitFormats.set(key, f);
-  }
-  return f.format(n);
-}
-
-/** Localized duration with two units at most: "1 hr 05 min", "33 min 38 sec", "33 דק׳ 38 שנ׳". */
-export function formatDuration(totalMs: number): string {
-  const totalSec = Math.max(0, Math.round(totalMs / 1000));
-  const hrs = Math.floor(totalSec / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  if (hrs > 0) return mins > 0 ? `${formatUnit(hrs, "hour")} ${formatUnit(mins, "minute")}` : formatUnit(hrs, "hour");
-  if (mins > 0) return secs > 0 ? `${formatUnit(mins, "minute")} ${formatUnit(secs, "second")}` : formatUnit(mins, "minute");
-  return formatUnit(secs, "second");
-}
+/** A duration from milliseconds, in the app language (lib/time). */
+export const formatDuration = (totalMs: number): string => duration(totalMs / 1000, getLang());
 
 /** A finish time: under a minute reads "< 1 min", not a broken-looking "0 sec". */
-export const formatFinish = (totalMs: number): string => (totalMs < 60000 ? T().admUnderMinute : formatDuration(totalMs));
+export const formatFinish = (totalMs: number): string => duration(totalMs / 1000, getLang(), T().admUnderMinute);
 
-/** Whole minutes ("12 min" / "12 דק׳"), for stuck and idle times. */
-export const formatMinutes = (min: number): string => formatUnit(Math.max(0, Math.floor(min)), "minute");
+/** Whole minutes ("12 mins" / "12 דק׳"), for stuck and idle times. */
+export const formatMinutes = (min: number): string => formatUnit(Math.max(0, Math.floor(min)), "minute", getLang());
 
-export function formatSeconds(sec: number | null): string {
-  return sec === null ? "—" : formatDuration(sec * 1000);
-}
+export const formatSeconds = (sec: number | null): string => duration(sec, getLang());
 
 // ---- dates: one format everywhere in the console and class management (#251) ----
 // "30 Nov 2026" and "30 Nov 2026, 09:37" (he-IL: "30 בנוב׳ 2026, 09:37"): day, short month, year, 24-hour time. The
@@ -117,31 +95,13 @@ export function formatPct(ratio: number | null): string {
   return ratio === null ? "—" : numFormat("pct", { style: "percent", maximumFractionDigits: 0 }).format(ratio);
 }
 
-/** "6 min ago" / "לפני 6 דק׳": the unit comes from Intl, the sentence from the catalogue. */
-export function relativeAgo(iso: string | null, now: number): string {
-  const t = ms(iso);
-  if (t === null) return "—";
-  const sec = Math.max(0, Math.round((now - t) / 1000));
-  if (sec < 10) return T().admJustNow;
-  if (sec < 60) return T().admAgo(formatUnit(sec, "second"));
-  const min = Math.floor(sec / 60);
-  if (min < 60) return T().admAgo(formatUnit(min, "minute"));
-  const hrs = Math.floor(min / 60);
-  if (hrs < 24) return T().admAgo(formatUnit(hrs, "hour"));
-  return T().admAgo(formatUnit(Math.floor(hrs / 24), "day"));
-}
+/** "6 min ago" for a past instant. */
+export const relativeAgo = (iso: string | null, now: number): string => formatRelative(iso, now, getLang());
 
-/** "in 6 days" / "בעוד 6 ימים" for a future instant (localized by Intl). */
+/** "in 6 days" for a future instant; a past one reads "now". */
 export function relativeIn(iso: string | null, now: number): string {
   const t = ms(iso);
-  if (t === null) return "—";
-  const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: "auto" });
-  const diffMin = Math.max(0, Math.round((t - now) / 60000));
-  // ICU's Hebrew dual adds the number in parentheses ("בעוד שעתיים (2)"): the dual already says it (#251).
-  const fmt = (n: number, unit: "day" | "hour" | "minute"): string => rtf.format(n, unit).replace(/\s*\(\d+\)$/, "");
-  if (diffMin >= 24 * 60) return fmt(Math.round(diffMin / (24 * 60)), "day");
-  if (diffMin >= 60) return fmt(Math.round(diffMin / 60), "hour");
-  return fmt(diffMin, "minute");
+  return formatRelative(t === null ? null : Math.max(t, now), now, getLang());
 }
 
 export function median(values: readonly number[]): number | null {

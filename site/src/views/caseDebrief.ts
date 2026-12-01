@@ -10,13 +10,14 @@ import { copyButton, h, html, setChildren } from "../lib/dom";
 import { HEBREW, bidiProse, contentText } from "../lib/bidi";
 import { md } from "../lib/markdown";
 import { readingLayout } from "../components/readingLayout";
-import { formatElapsed } from "../lib/time";
+import { NO_VALUE, formatDuration } from "../lib/time";
 import { formatNumber } from "../i18n/i18n";
 import { T } from "../i18n/strings-player";
 import { TP } from "../i18n/strings-play";
 import { TG } from "../i18n/strings-game";
 import { TW } from "../i18n/strings-case";
 import { errorMessage, nextCaseId, stageLabel, type CaseCtx } from "./caseParts";
+import { getLang } from "../i18n/i18n";
 
 export type Debrief = {
   /** Draws (or redraws) the score card; the story is fetched the first time. */
@@ -97,9 +98,9 @@ export function createDebrief(ctx: CaseCtx): Debrief {
 /* ================= Debrief ================= */
 
 function caseElapsed(player: ProgressView): string {
-  if (player.setupDoneAt === null) return formatElapsed(0);
+  if (player.setupDoneAt === null) return NO_VALUE;
   const end = player.completedAt !== null ? Date.parse(player.completedAt) : Date.now();
-  return formatElapsed(end - Date.parse(player.setupDoneAt));
+  return formatDuration((end - Date.parse(player.setupDoneAt)) / 1000, getLang());
 }
 
 function totalHints(player: ProgressView): number {
@@ -130,7 +131,7 @@ function shareLine(c: Case, player: ProgressView): HTMLElement {
     sep,
     TP().shareHints(totalHints(player)),
     sep,
-    h("bdi", { dir: "ltr", class: "tnum" }, caseElapsed(player)),
+    h("bdi", { class: "tnum" }, caseElapsed(player)),
   );
 }
 

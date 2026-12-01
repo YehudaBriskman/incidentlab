@@ -1,4 +1,5 @@
 import { defineStrings } from "./i18n";
+import { formatDuration } from "../lib/time";
 
 
 const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
@@ -26,7 +27,7 @@ const en = {
   step2Body: "Six short questions, each with the commands you need.",
   step3Title: "Read the debrief",
   step3Body: "See the full root cause and your score.",
-  featuredMeta: (difficulty: string, minutes: number, stages: number): string => `${difficulty} · ~${minutes} min · ${stages} stages`,
+  featuredMeta: (difficulty: string, minutes: number, stages: number): string => `${difficulty} · ~${formatDuration(minutes * 60, "en")} · ${stages} stages`,
   resumeInvestigation: "Resume investigation →",
   startInvestigation: "Start investigation →",
   heroA: "Real incidents. Real evidence. ",

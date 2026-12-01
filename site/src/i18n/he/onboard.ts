@@ -1,5 +1,6 @@
 // Hebrew for strings-onboard.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { OnboardStrings } from "../strings-onboard";
+import { formatClock, formatDuration } from "../../lib/time";
 import { formatNumber, locale } from "../i18n";
 
 // Strings for onboarding and the public pages (wave 3): auth form errors, the pending / rejected / forced
@@ -14,10 +15,6 @@ const signed = (n: number): string =>
     .map((p) => (p.type === "minusSign" ? "−" : p.value))
     .join("");
 
-/** "0:47" style clock for short countdowns. */
-const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-
-
 export const he: OnboardStrings = {
   errorSummaryTitle: "יש בעיה",
   errorTitlePrefix: "שגיאה: ",
@@ -28,14 +25,12 @@ export const he: OnboardStrings = {
   // starts with the visible word "הצגה" (Label in Name, WCAG 2.5.3)
   showField: (label: string): string => `הצגה: ${label}`,
   hideField: (label: string): string => `הסתרת ${label}`,
-  rateLimited: (seconds: number): string => `יותר מדי ניסיונות לשם המשתמש הזה. נסו שוב בעוד ${clock(seconds)}.`,
+  rateLimited: (seconds: number): string => `יותר מדי ניסיונות לשם המשתמש הזה. נסו שוב בעוד ${formatClock(seconds * 1000)}.`,
   rateLimitOver: "אפשר לנסות שוב עכשיו.",
   offline: "אין חיבור לשרת. בדקו את החיבור ונסו שוב.",
   signInForStats: "היכנסו כדי לראות את הסטטיסטיקות",
   skipToContent: "דילוג לתוכן",
   footerTagline: "IncidentLab · חברות בדיוניות, תקלות אמיתיות · נבנה למהנדסים שאוהבים תקלה טובה",
-  countdownLong: (days: number, hours: number, minutes: number): string =>
-    `${days === 1 ? "יום 1" : `${formatNumber(days)} ימים`} ${formatNumber(hours)} שע' ${formatNumber(minutes)} דק'`,
 
   pendingHi: "היי ",
   pendingBody: "החשבון הזה ממתין לאישור. הדף מתעדכן לבד, אפשר להשאיר אותו פתוח.",
@@ -87,7 +82,7 @@ export const he: OnboardStrings = {
   todayTag: "היום",
 
   difficulty: (d: "easy" | "medium" | "hard"): string => (d === "easy" ? "קל" : d === "medium" ? "בינוני" : "קשה"),
-  minutes: (n: number): string => `~${n} דק'`,
+  minutes: (n: number): string => `~${formatDuration(n * 60, "he")}`,
   stages: (n: number): string => (n === 1 ? "שלב אחד" : `${n} שלבים`),
 
   statsSub: "איך אתם מתקדמים בכל התיקים שפורסמו.",

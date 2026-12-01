@@ -269,8 +269,6 @@ const en = {
   hlEpoch: "epoch column",
   admSetup: "Setup",
   admFinished: "Finished",
-  admJustNow: "just now",
-  admAgo: (v: string) => `${v} ago`,
   admSetupTip: (done: boolean, spent: string) => `Setup: ${done ? "done" : "in progress"} · time ${spent}`,
   admStatus: (s: string) => s,
   admWrongAttempts: (n: number) => `wrong attempts: ${n}`,

@@ -271,8 +271,6 @@ export const he: ToolsStrings = {
   hlEpoch: "עמודת epoch",
   admSetup: "הכנה",
   admFinished: "סיימו",
-  admJustNow: "הרגע",
-  admAgo: (v: string) => `לפני ${v}`,
   admSetupTip: (done: boolean, spent: string) => `הכנה: ${done ? "הושלמה" : "בתהליך"} · זמן ${spent}`,
   admStatus: (s: string) => ({ solved: "נפתר", revealed: "נחשף", active: "פעיל", locked: "נעול" } as Record<string, string>)[s] ?? s,
   admWrongAttempts: (n: number) => `ניסיונות שגויים: ${n}`,

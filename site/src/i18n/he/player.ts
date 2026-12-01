@@ -1,5 +1,6 @@
 // Hebrew for strings-player.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { PlayerStrings } from "../strings-player";
+import { formatDuration } from "../../lib/time";
 
 
 /** Signed amounts as an LTR isolate (LRI…PDI), so "+5" keeps its sign before the digits in Hebrew (#248). */
@@ -27,7 +28,7 @@ export const he: PlayerStrings = {
   step2Body: "שש שאלות קצרות, לכל אחת הפקודות שצריך.",
   step3Title: "קוראים את התחקיר",
   step3Body: "רואים את שורש התקלה המלא ואת הניקוד שלכם.",
-  featuredMeta: (difficulty: string, minutes: number, stages: number): string => `${difficulty} · ~${minutes} דק' · ${stages} שלבים`,
+  featuredMeta: (difficulty: string, minutes: number, stages: number): string => `${difficulty} · ~${formatDuration(minutes * 60, "he")} · ${stages} שלבים`,
   resumeInvestigation: "← להמשיך בחקירה",
   startInvestigation: "← להתחיל לחקור",
   heroA: "תקלות אמיתיות. ראיות אמיתיות. ",

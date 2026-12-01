@@ -23,14 +23,15 @@ import { TC } from "../i18n/strings-classes";
 import { dataTable, type Column } from "../components/dataTable";
 import { h, setChildren } from "../lib/dom";
 import "../player.css";
-import { cachedEvent, eventPhase, formatCountdown, isEventActive, onEventChange } from "../lib/event";
+import { cachedEvent, eventPhase, isEventActive, onEventChange } from "../lib/event";
 import { cachedAccount, loadAccount } from "../lib/session";
 import type { AccountView } from "../../shared/contract";
-import { formatNumber, getLang } from "../i18n/i18n";
+import { formatNumber, getLang, locale } from "../i18n/i18n";
 import { TB } from "../i18n/strings-board";
 import { TG } from "../i18n/strings-game";
 import { TO } from "../i18n/strings-onboard";
 import { delayed, tableSkeleton } from "../shell/skeleton";
+import { formatCountdown, formatTimeOfDay } from "../lib/time";
 
 type LeaderboardEntry = LeaderboardResponse["entries"][number];
 
@@ -63,8 +64,6 @@ function listen<K extends keyof DocumentEventMap>(type: K, fn: (ev: DocumentEven
   detachers.push(() => document.removeEventListener(type, fn));
 }
 
-const timeFmt = (): Intl.DateTimeFormat => new Intl.DateTimeFormat(getLang() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-
 function hashFor(caseId: string | null, projector: boolean, board: string | null = null, period: LeaderboardPeriod = "all"): string {
   const params = new URLSearchParams();
   if (caseId !== null) params.set("case", caseId);
@@ -80,8 +79,8 @@ export const asLiveEvent = (e: ClassEvent): LiveEvent => ({ ...e, enforceWindow:
 /** "starts in 05:00" / "ends in 1:02:03" / "event over" for the event ("" without a window). */
 export function eventWhen(event: LiveEvent | null = cachedEvent()): string {
   const phase = eventPhase(event);
-  if (phase.kind === "before") return TG().eventStartsIn(formatCountdown(phase.msLeft));
-  if (phase.kind === "running") return phase.msLeft === null ? TG().eventLive : TG().eventEndsIn(formatCountdown(phase.msLeft));
+  if (phase.kind === "before") return TG().eventStartsIn(formatCountdown(phase.msLeft, getLang()));
+  if (phase.kind === "running") return phase.msLeft === null ? TG().eventLive : TG().eventEndsIn(formatCountdown(phase.msLeft, getLang()));
   if (phase.kind === "over") return TG().eventOver;
   return "";
 }
@@ -351,7 +350,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
       h(
         "div",
         {},
-        h("p", { class: "lb-frozen-title" }, data.frozenAt ? TO().lbFrozenTitle(timeFmt().format(new Date(data.frozenAt))) : TO().lbFrozenTitleNoTime),
+        h("p", { class: "lb-frozen-title" }, data.frozenAt ? TO().lbFrozenTitle(formatTimeOfDay(Date.parse(data.frozenAt), getLang())) : TO().lbFrozenTitleNoTime),
         projector ? null : h("p", { class: "lb-frozen-body" }, TO().lbFrozenBody),
       ),
     );
@@ -395,7 +394,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
   };
 
   const sinceFmt = (): Intl.DateTimeFormat =>
-    new Intl.DateTimeFormat(getLang() === "he" ? "he-IL" : "en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
+    new Intl.DateTimeFormat(locale(getLang()), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });
 
   /** The rows on screen: the top of the list, the search matches, or the window around the player. */
   const pickRows = (data: LeaderboardResponse): { rows: LeaderboardEntry[]; status: string } => {
@@ -426,7 +425,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
     sinceEl.hidden = projector || data.periodStart === null;
     sinceEl.textContent = data.periodStart === null ? "" : TB().lbPeriodSince(sinceFmt().format(new Date(data.periodStart)));
     drawState(data);
-    updatedEl.textContent = TG().lbUpdated(timeFmt().format(new Date(data.generatedAt)));
+    updatedEl.textContent = TG().lbUpdated(formatTimeOfDay(Date.parse(data.generatedAt), getLang()));
     body.setAttribute("aria-busy", "false");
     const overall = data.caseId === null;
     const searching = search.trim() !== "";
@@ -443,7 +442,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
     const scope = board !== null && className !== "" ? `${className} · ${scopeTitle()}` : caseId === null ? TO().lbCaptionOverall : TO().lbCaptionCase(scopeTitle());
     const periodPart = data.period === "all" ? "" : ` · ${periodName(data.period)}`;
     const nearPart = view === "near" && !searching ? ` · ${TB().lbNearCaption}` : "";
-    const caption = `${scope}${periodPart}${nearPart}${data.frozen && data.frozenAt ? TO().lbCaptionFrozen(timeFmt().format(new Date(data.frozenAt))) : ""}`;
+    const caption = `${scope}${periodPart}${nearPart}${data.frozen && data.frozenAt ? TO().lbCaptionFrozen(formatTimeOfDay(Date.parse(data.frozenAt), getLang())) : ""}`;
     // Ranked order is the point of this table, so its columns don't sort. lb-opt (not "optional") keeps the
     // projector showing every column while phones drop the extras.
     const cols: Column<LeaderboardEntry>[] = [

@@ -14,9 +14,10 @@ import { statGrid } from "../../components/statGrid";
 import { h, setChildren } from "../../lib/dom";
 import { toast, type MenuItem } from "../../lib/overlay";
 import { memberActions, type ClassCaller } from "../../lib/class-permissions";
-import { fmtInt, formatDateTime, locale, ms, relativeAgo } from "./format";
+import { fmtInt, formatDateTime, ms, relativeAgo } from "./format";
 import { NARROW_QUERY, setTilesSummary, type ManageHost, type Slot } from "./host";
 import { headWithHint, tile, tipped } from "./ui";
+import { formatTimeOfDay } from "../../lib/time";
 
 export type ClassMembersApi = {
   approve(accountId: string): Promise<ClassMember>;
@@ -344,7 +345,7 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
       refreshBtn.textContent = state.loading ? TCT().refreshing : TCT().refresh;
       if (state.loading) refreshBtn.setAttribute("aria-disabled", "true");
       else refreshBtn.removeAttribute("aria-disabled");
-      refreshedEl.textContent = state.at === null ? "" : TCT().updatedAt(new Intl.DateTimeFormat(locale(), { timeStyle: "medium" }).format(state.at));
+      refreshedEl.textContent = state.at === null ? "" : TCT().updatedAt(formatTimeOfDay(+state.at, getLang()));
       autoEl.hidden = !state.auto;
     }
   }

@@ -18,8 +18,7 @@ import { announce, h } from "../lib/dom";
 import { tooltip } from "../lib/overlay";
 import { bidiProse, contentText } from "../lib/bidi";
 import { getLang } from "../i18n/i18n";
-import { formatElapsed } from "../lib/time";
-import { locale } from "../i18n/i18n";
+import { formatClock, formatTimeOfDay } from "../lib/time";
 import { TG } from "../i18n/strings-game";
 import { T } from "../i18n/strings-player";
 import { TP } from "../i18n/strings-play";
@@ -175,13 +174,13 @@ export function answerForm(opts: AnswerFormOptions): AnswerFormHandle {
   const startCooldown = (until: number): void => {
     cooldowns.set(key, until);
     submit.disabled = true;
-    const at = new Intl.DateTimeFormat(locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(until));
+    const at = formatTimeOfDay(until, getLang());
     feedback.className = "feedback is-wrong";
     if (feedback.textContent !== T().tooManyUntil(at)) feedback.textContent = T().tooManyUntil(at);
     const show = (): boolean => {
       const left = Math.ceil((until - Date.now()) / 1000);
       if (left > 0) {
-        submit.textContent = T().waitBtn(formatElapsed(left * 1000));
+        submit.textContent = T().waitBtn(formatClock(left * 1000));
         return true;
       }
       if (cooldown !== null) window.clearInterval(cooldown);

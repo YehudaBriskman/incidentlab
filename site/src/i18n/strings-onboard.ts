@@ -1,4 +1,5 @@
 import { defineStrings, formatNumber, locale } from "./i18n";
+import { formatClock, formatDuration } from "../lib/time";
 
 // Strings for onboarding and the public pages (wave 3): auth form errors, the pending / rejected / forced
 // password screens, 404, the home landing, the stats KPIs and the leaderboard states.
@@ -12,9 +13,6 @@ const signed = (n: number): string =>
     .map((p) => (p.type === "minusSign" ? "−" : p.value))
     .join("");
 
-/** "0:47" style clock for short countdowns. */
-const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-
 const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 
 const en = {
@@ -27,13 +25,12 @@ const en = {
   enterTempPassword: "Enter the temporary password you signed in with.",
   showField: (label: string): string => `Show ${lowerFirst(label)}`,
   hideField: (label: string): string => `Hide ${lowerFirst(label)}`,
-  rateLimited: (seconds: number): string => `Too many attempts for this username. Try again in ${clock(seconds)}.`,
+  rateLimited: (seconds: number): string => `Too many attempts for this username. Try again in ${formatClock(seconds * 1000)}.`,
   rateLimitOver: "You can try again now.",
   offline: "Can't reach the server. Check your connection and try again.",
   signInForStats: "Sign in to see your stats",
   skipToContent: "Skip to content",
   footerTagline: "IncidentLab · fictional companies, real failure modes · built for engineers who like a good outage",
-  countdownLong: (days: number, hours: number, minutes: number): string => `${formatNumber(days)}d ${formatNumber(hours)}h ${formatNumber(minutes)}m`,
 
   // pending / rejected
   pendingHi: "Hi ",
@@ -94,7 +91,7 @@ const en = {
 
   // case cards
   difficulty: (d: "easy" | "medium" | "hard"): string => (d === "easy" ? "Easy" : d === "medium" ? "Medium" : "Hard"),
-  minutes: (n: number): string => `~${n} min`,
+  minutes: (n: number): string => `~${formatDuration(n * 60, "en")}`,
   stages: (n: number): string => (n === 1 ? "1 stage" : `${n} stages`),
 
   // stats
