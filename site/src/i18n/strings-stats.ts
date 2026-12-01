@@ -1,5 +1,8 @@
 import { defineStrings, formatNumber as num } from "./i18n";
 import { TC } from "./strings-challenges";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 // Strings for the slimmed My stats page (#240): its four groups, the zero state, achievement progress and the
 // history list. Case titles and achievement names are never concatenated in here: the view puts them in <bdi>.
@@ -16,8 +19,8 @@ const en = {
   zeroBody: "Solve a stage to see your score, accuracy, daily streak and achievements here.",
   zeroPlay: "Play the start-here case",
   zeroBrowse: "Browse the cases",
-  firstBloods: (n: number): string => (n === 1 ? "1 first blood" : `${num(n)} first bloods`),
-  stagesSolved: (n: number): string => (n === 1 ? "1 stage solved" : `${num(n)} stages solved`),
+  firstBloods: (n: number): string => pl(n, { one: `# first blood`, other: `# first bloods` }),
+  stagesSolved: (n: number): string => pl(n, { one: `# stage solved`, other: `# stages solved` }),
   streakBest: (n: number): string => `best ${num(n)} · a stage solved each day`,
   achStages: (have: number, need: number): string => `${num(have)} of ${num(need)} stages`,
   achProgress: "Progress",

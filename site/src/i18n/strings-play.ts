@@ -1,9 +1,11 @@
 import { defineStrings, formatNumber as num } from "./i18n";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 // Case play loop (wave 3): focus and announcements, upfront costs, the answer form, the stepper,
 // the toolbox filter and the shared confirm/copy controls. Costs use U+2212 (−), which keeps its
 // place before the digits in RTL.
-const plural = (n: number, one: string, many: string): string => (n === 1 ? one : many);
 
 const en = {
   // shared controls (lib/dom.ts)
@@ -42,7 +44,7 @@ const en = {
     `A wrong answer costs ${wrong} pts (at most −${cap} per stage)${cleanOpen ? ` and ends the +${clean} clean bonus` : ""}. An answer in the wrong format is free.`,
   formatMismatch: (format: string): string => `That doesn't match the format (${format}). Nothing was charged; fix it and check again.`,
   wrongValue: (n: number, cost: number): string =>
-    `Right format, wrong value (−${cost} pts). ${n} wrong ${plural(n, "answer", "answers")} on this stage.`,
+    `Right format, wrong value (−${cost} pts). ${pl(n, { one: "# wrong answer", other: "# wrong answers" })} on this stage.`,
   wrongValueCapped: (n: number, cap: number): string =>
     `Right format, wrong value. ${n} wrong answers; the penalty is capped at −${cap}, so more tries cost nothing extra.`,
   phTime: "HH:MM:SS",
@@ -113,15 +115,15 @@ const en = {
   // debrief per-stage detail
   stageCosts: (hints: number, commands: number, wrong: number): string => {
     const parts = [
-      hints > 0 ? `${hints} ${plural(hints, "hint", "hints")}` : null,
-      commands > 0 ? `${commands} ${plural(commands, "command", "commands")}` : null,
+      hints > 0 ? pl(hints, { one: "# hint", other: "# hints" }) : null,
+      commands > 0 ? pl(commands, { one: "# command", other: "# commands" }) : null,
       wrong > 0 ? `${wrong} wrong` : null,
     ].filter((x) => x !== null);
     return parts.length === 0 ? "clean" : parts.join(" · ");
   },
 
   // debrief share line
-  shareHints: (n: number): string => (n === 0 ? "no hints" : `${n} ${plural(n, "hint", "hints")}`),
+  shareHints: (n: number): string => (n === 0 ? "no hints" : pl(n, { one: "# hint", other: "# hints" })),
   sharePts: (score: number): string => `${num(score)} pts`,
   sharePar: (par: number): string => `par ${num(par)}`,
 

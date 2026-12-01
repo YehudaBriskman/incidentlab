@@ -3,6 +3,9 @@
 // views/manage/classMembers.ts) and the class board (views/leaderboard.ts with a board token).
 import { defineStrings } from "./i18n";
 import { plural } from "../lib/plural";
+import type { PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 const en = {
   navClasses: "Classes",
@@ -230,7 +233,7 @@ const en = {
   rotateBoardBody: "Old board and projector links stop working at once. Members get the new one on the class page.",
   rotateBoardConfirm: "Make a new link",
   boardRotated: "New board link ready.",
-  limitNote: (n: number) => `Up to ${n} members, counting requests.`,
+  limitNote: (n: number) => pl(n, { one: `Up to # member, counting requests.`, other: `Up to # members, counting requests.` }),
   archiveTitle: "Archive",
   archiveHelp: "Archiving closes the board and stops joins and edits. Nothing is deleted, and you can restore it.",
   archive: "Archive class",

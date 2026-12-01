@@ -1,6 +1,9 @@
 // Hebrew for strings-case.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { CaseStrings } from "../strings-case";
 import { formatNumber as num } from "../i18n";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 // The case workspace (#213, #216): the question column, the workbench tabs, the "Need help?" row, the one-line
 // case status and its "Costs so far" popover. Costs use U+2212 (−) inside an LTR isolate, so the sign stays
@@ -35,10 +38,10 @@ export const he: CaseStrings = {
   costsShort: "עלויות",
   costsNone: "עוד לא הוצא דבר: אין רמזים, פקודות או תשובות שגויות.",
   costsHints: (used: number, total: number, pts: number): string => `${used} מתוך ${total} רמזים${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק'` : ""}`,
-  costsCommands: (n: number, pts: number): string => `${n === 1 ? "פקודה אחת נחשפה" : `${n} פקודות נחשפו`}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק'` : ""}`,
-  costsWrong: (n: number, pts: number): string => `${n === 1 ? "תשובה שגויה אחת" : `${n} תשובות שגויות`}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק'` : ""}`,
-  costsRevealed: (n: number): string => (n === 1 ? "תשובה אחת נחשפה" : `${n} תשובות נחשפו`),
-  costsStageHints: (left: number, cost: number): string => `בשלב הזה: ${left === 1 ? "נותר רמז אחד" : `נותרו ${left} רמזים`}, הבא עולה ${num(cost)} נק'`,
+  costsCommands: (n: number, pts: number): string => `${pl(n, { one: `פקודה אחת נחשפה`, two: `שתי פקודות נחשפו`, other: `# פקודות נחשפו` })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק'` : ""}`,
+  costsWrong: (n: number, pts: number): string => `${pl(n, { one: `תשובה שגויה אחת`, two: `שתי תשובות שגויות`, other: `# תשובות שגויות` })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק'` : ""}`,
+  costsRevealed: (n: number): string => pl(n, { one: `תשובה אחת נחשפה`, two: `שתי תשובות נחשפו`, other: `# תשובות נחשפו` }),
+  costsStageHints: (left: number, cost: number): string => `בשלב הזה: ${pl(left, { one: `נותר רמז אחד`, two: `נותרו שני רמזים`, other: `נותרו # רמזים` })}, הבא עולה ${num(cost)} נק'`,
   costsStageNoHints: "בשלב הזה לא נותרו רמזים",
   costsTotal: (pts: number): string => `סך הכול ${ltr(`−${num(pts)}`)} נק'`,
   tabsLabel: "תיק",

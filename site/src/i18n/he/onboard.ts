@@ -2,6 +2,9 @@
 import type { OnboardStrings } from "../strings-onboard";
 import { formatClock, formatDuration } from "../../lib/time";
 import { formatNumber, locale } from "../i18n";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 // Strings for onboarding and the public pages (wave 3): auth form errors, the pending / rejected / forced
 // password screens, 404, the home landing, the stats KPIs and the leaderboard states.
@@ -57,9 +60,9 @@ export const he: OnboardStrings = {
   signInLink: "כניסה",
   ctaNote: "בחינם · בלי אימייל · בלי להתקין כלום",
   proofLabel: "IncidentLab במספרים",
-  proofCases: (cases: number): string => (cases === 1 ? "תיק אחד" : `${formatNumber(cases)} תיקים`),
+  proofCases: (cases: number): string => pl(cases, { one: `תיק אחד`, two: `שני תיקים`, other: `# תיקים` }),
   proofLine: (players: number, stages: number): string =>
-    `${formatNumber(players)} בטבלת המובילים · ${stages === 1 ? "שלב אחד נפתר" : `${formatNumber(stages)} שלבים נפתרו`}`,
+    `${formatNumber(players)} בטבלת המובילים · ${pl(stages, { one: `שלב אחד נפתר`, two: `שני שלבים נפתרו`, other: `# שלבים נפתרו` })}`,
   startHereTitle: "מתחילים כאן",
   startHereTutorial: "תיק הדרכה קצר שמראה איך עובד תיק.",
   startHereNote: "תיק ראשון טוב. הראיות נפתחות בדפדפן, אז אין מה להתקין.",
@@ -83,7 +86,7 @@ export const he: OnboardStrings = {
 
   difficulty: (d: "easy" | "medium" | "hard"): string => (d === "easy" ? "קל" : d === "medium" ? "בינוני" : "קשה"),
   minutes: (n: number): string => `~${formatDuration(n * 60, "he")}`,
-  stages: (n: number): string => (n === 1 ? "שלב אחד" : `${n} שלבים`),
+  stages: (n: number): string => pl(n, { one: `שלב אחד`, two: `שני שלבים`, other: `# שלבים` }),
 
   statsSub: "איך אתם מתקדמים בכל התיקים שפורסמו.",
   kpiScore: "ניקוד כולל",
@@ -100,7 +103,7 @@ export const he: OnboardStrings = {
   ptsUnit: "נק'",
   casesOf: (done: number, total: number): string => `${formatNumber(done)} מתוך ${formatNumber(total)}`,
   inProgress: (n: number): string => `${formatNumber(n)} בתהליך`,
-  streakDays: (n: number): string => (n === 1 ? "יום אחד" : n === 2 ? "יומיים" : `${formatNumber(n)} ימים`),
+  streakDays: (n: number): string => pl(n, { one: `יום אחד`, two: `יומיים`, other: `# ימים` }),
   streakBest: (n: number): string => `שיא ${formatNumber(n)} · התקלה של היום, באותו יום`,
   detailTitle: "פירוט",
   stagesSolved: "שלבים שנפתרו",

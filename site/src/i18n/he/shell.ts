@@ -1,6 +1,9 @@
 // Hebrew for strings-shell.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { ShellStrings } from "../strings-shell";
 import { formatNumber as num } from "../i18n";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 /** Signed amounts as an LTR isolate (LRI…PDI), so "−5" keeps its sign before the digits in Hebrew. */
 const ltr = (text: string): string => `\u2066${text}\u2069`;
@@ -62,9 +65,9 @@ export const he: ShellStrings = {
   sideHintsUsed: (used: number, total: number, pts: number): string =>
     `נוצלו ${used} מתוך ${total} רמזים${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק׳` : ""}`,
   sideCommandsUsed: (n: number, pts: number): string =>
-    `${n === 1 ? "נחשפה פקודה אחת" : `נחשפו ${n} פקודות`}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק׳` : ""}`,
+    `${pl(n, { one: `נחשפה פקודה אחת`, two: `נחשפו שתי פקודות`, other: `נחשפו # פקודות` })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק׳` : ""}`,
   sideStageHints: (left: number, cost: number): string =>
-    `בשלב הזה: ${left === 1 ? "נותר רמז אחד" : `נותרו ${left} רמזים`}, הבא עולה ${num(cost)} נק׳`,
+    `בשלב הזה: ${pl(left, { one: `נותר רמז אחד`, two: `נותרו שני רמזים`, other: `נותרו # רמזים` })}, הבא עולה ${num(cost)} נק׳`,
   sideStageNoHints: "בשלב הזה לא נותרו רמזים",
 
   tbSide: "תוכן ארגז הכלים",
@@ -115,9 +118,9 @@ export const he: ShellStrings = {
 
   prefsButton: "שפה ותצוגה",
   menuDisplayOptions: "אפשרויות תצוגה…",
-  classOwnerOf: (n: number): string => (n === 1 ? "בעלות על כיתה אחת" : n === 2 ? "בעלות על שתי כיתות" : `בעלות על ${num(n)} כיתות`),
-  classAdminOf: (n: number): string => (n === 1 ? "ניהול משותף של כיתה אחת" : n === 2 ? "ניהול משותף של שתי כיתות" : `ניהול משותף של ${num(n)} כיתות`),
-  classMemberOf: (n: number): string => (n === 1 ? "חברות בכיתה אחת" : n === 2 ? "חברות בשתי כיתות" : `חברות ב־${num(n)} כיתות`),
+  classOwnerOf: (n: number): string => pl(n, { one: `בעלות על כיתה אחת`, two: `בעלות על שתי כיתות`, other: `בעלות על # כיתות` }),
+  classAdminOf: (n: number): string => pl(n, { one: `ניהול משותף של כיתה אחת`, two: `ניהול משותף של שתי כיתות`, other: `ניהול משותף של # כיתות` }),
+  classMemberOf: (n: number): string => pl(n, { one: `חברות בכיתה אחת`, two: `חברות בשתי כיתות`, other: `חברות ב־# כיתות` }),
 
   navConsole: "קונסולת הפלטפורמה",
   crumbReviews: "סקירות",

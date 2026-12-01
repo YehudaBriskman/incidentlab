@@ -500,7 +500,7 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
     const facts = [
       T().admPointsShort(fmtInt(a.totalScore)),
       a.rank === null ? null : T().admRankShort(fmtInt(a.rank)),
-      T().admCasesShort(fmtInt(a.casesCompleted), fmtInt(a.casesStarted)),
+      T().admCasesShort(fmtInt(a.casesCompleted), a.casesStarted),
       a.accuracy === null ? null : T().admAccuracyShort(formatPct(a.accuracy)),
     ].filter((x): x is string => x !== null);
     return h(

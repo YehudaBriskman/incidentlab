@@ -1,6 +1,9 @@
 // Hebrew for strings-game.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { GameStrings } from "../strings-game";
 import { formatNumber as num } from "../i18n";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 // Round 2 player UI: paid commands, scoring v2, events, leaderboard, achievements, password changes.
 const signed = (n: number): string => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
@@ -69,7 +72,7 @@ export const he: GameStrings = {
   meterTimeFading: "יורד",
   meterTimeGone: "נגמר",
   wrongSoFarCost: (n: number, penalty: number): string =>
-    `${n === 1 ? "ניסיון שגוי אחד" : `${n} ניסיונות שגויים`} עד עכשיו (${ltr(`−${penalty}`)} נק').`,
+    `${pl(n, { one: `ניסיון שגוי אחד`, two: `שני ניסיונות שגויים`, other: `# ניסיונות שגויים` })} עד עכשיו (${ltr(`−${penalty}`)} נק').`,
   perStage: "לפי שלב",
   completionBonus: "בונוס סיום",
   completionNone: "בונוס סיום (דורש לפתור את כל השלבים בלי לחשוף תשובה)",

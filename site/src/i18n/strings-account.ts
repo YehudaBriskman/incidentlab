@@ -1,4 +1,7 @@
 import { defineStrings } from "./i18n";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 // Strings for accounts (sign in / sign up / approval), the home page's "today" + catalog, and the stats page.
 const en = {
@@ -30,7 +33,7 @@ const en = {
   tempPasswordExpired: "This temporary password has expired (they last 48 hours). Ask your teacher for a new reset.",
   rejectedLogin: "This account wasn't approved, so it can't sign in.",
   signupRefused: "We couldn't create the account. Wait a moment and try again.",
-  rateLimited: (seconds: number): string => `Too many attempts. Try again in ${seconds}s.`,
+  rateLimited: (seconds: number): string => pl(seconds, { one: `Too many attempts. Try again in # second.`, other: `Too many attempts. Try again in # seconds.` }),
   usernameInvalid: "Use 3–24 letters, numbers, . _ or - (no spaces).",
   passwordInvalid: "Password must be at least 8 characters.",
 

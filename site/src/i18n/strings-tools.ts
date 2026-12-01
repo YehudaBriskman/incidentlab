@@ -2,6 +2,8 @@
 import { defineStrings } from "./i18n";
 import { plural, type PluralForms } from "../lib/plural";
 
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
+
 // Counted nouns go through one helper on Intl.PluralRules (#251): English one/other, Hebrew one/two/other.
 const pEn = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 const DAYS_EN: PluralForms = { one: "# day", other: "# days" };
@@ -367,7 +369,7 @@ const en = {
   admStageFunnel: "Stage funnel",
   admNeedsHelp: "Needs help",
   admPlayers: "Players",
-  admOfMembers: (n: string): string => `of ${n} members`,
+  admOfMembers: (n: number): string => pl(n, { one: `of # member`, other: `of # members` }),
   admNotStarted: (n: string): string => `Not started (${n})`,
   admNotStartedHint: "Members who haven't opened this case yet.",
   admDangerZone: "Danger zone",
@@ -383,10 +385,10 @@ const en = {
   admFunnelColShare: "Finished, share",
   admKeyFinished: "finished",
   admKeyReached: "reached",
-  admStuckTip: (m: number) => `${m} minutes on the current stage`,
+  admStuckTip: (m: number) => pl(m, { one: `# minute on the current stage`, other: `# minutes on the current stage` }),
   admStuckBadge: (t: string) => `stuck ${t}`,
   admNobodyStuck: "Nobody is stuck right now.",
-  admHelpDetail: (wrong: number, hints: number) => `${wrong} wrong · ${hints} hints`,
+  admHelpDetail: (wrong: number, hints: number) => `${wrong} wrong · ${pl(hints, { one: `# hint`, other: `# hints` })}`,
   admProgressLabel: (n: number, total: number) => `Progress: ${n} of ${total}`,
   admDeleteLabel: (name: string) => `Delete ${name}`,
   admDelete: "Delete",
@@ -740,7 +742,7 @@ const en = {
   admColReached: "Reached",
   admColNotSolved: "Not solved",
   admHardestLine: (q: string, pct: number, n: number) => `Hardest: ${q} (${pct}% of the ${n} players who reached it haven't solved it)`,
-  admHardestNotEnough: (min: number) => `Hardest question: not enough data yet (needs ${min} players on one question).`,
+  admHardestNotEnough: (min: number) => pl(min, { one: `Hardest question: not enough data yet (needs # player on one question).`, other: `Hardest question: not enough data yet (needs # players on one question).` }),
   admBoardScope: "Show",
   admBoardOverall: "Overall",
   admBoardFrozen: "Frozen",
@@ -794,12 +796,14 @@ const en = {
   admRejectSelectedBody: "They can't sign in until you approve them later from the accounts list.",
   admPointsShort: (n: string) => `${n} pts`,
   admRankShort: (n: string) => `rank ${n}`,
-  admCasesShort: (done: string, started: string) => `${done}/${started} cases`,
+  admCasesShort: (done: string, started: number) => pl(started, { one: `${done}/# case`, other: `${done}/# cases` }),
   admAccuracyShort: (pct: string) => `${pct} accuracy`,
   admSeenLine: (ago: string) => `Last seen ${ago}`,
-  admExtraLine: (hints: string, wrong: string, commands: string) => `${hints} hints · ${wrong} wrong · ${commands} commands`,
+  admExtraLine: (hints: number, wrong: number, commands: number) =>
+    `${pl(hints, { one: `# hint`, other: `# hints` })} · ${wrong} wrong · ${pl(commands, { one: `# command`, other: `# commands` })}`,
   admAcctSummary: (total: string, pending: string, active: string) => `${total} accounts · ${pending} pending · ${active} active in 24h`,
-  admLiveSummary: (players: string, finished: string, help: string) => `${players} playing · ${finished} finished · ${help} need help`,
+  admLiveSummary: (players: number, finished: number, help: number) =>
+    `${players} playing · ${finished} finished · ${pl(help, { one: `# needs help`, other: `# need help` })}`,
   admActiveOnly: "Active only",
   admNoActive: "Nobody is active right now (finished and idle players are hidden).",
   admDensityLabel: "Row density",

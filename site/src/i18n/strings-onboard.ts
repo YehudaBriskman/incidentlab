@@ -1,5 +1,8 @@
 import { defineStrings, formatNumber, locale } from "./i18n";
 import { formatClock, formatDuration } from "../lib/time";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 // Strings for onboarding and the public pages (wave 3): auth form errors, the pending / rejected / forced
 // password screens, 404, the home landing, the stats KPIs and the leaderboard states.
@@ -63,9 +66,9 @@ const en = {
   // #225: the risk reversers under the call to action, and checkable proof from the public board and catalog
   ctaNote: "Free · No email · Nothing to install",
   proofLabel: "IncidentLab in numbers",
-  proofCases: (cases: number): string => `${formatNumber(cases)} ${cases === 1 ? "case" : "cases"}`,
+  proofCases: (cases: number): string => pl(cases, { one: `# case`, other: `# cases` }),
   proofLine: (players: number, stages: number): string =>
-    `${formatNumber(players)} ${players === 1 ? "investigator" : "investigators"} on the leaderboard · ${formatNumber(stages)} ${stages === 1 ? "stage" : "stages"} solved`,
+    `${pl(players, { one: `# investigator`, other: `# investigators` })} on the leaderboard · ${pl(stages, { one: `# stage`, other: `# stages` })} solved`,
   // #224: the "Start here" card for first-timers
   startHereTitle: "Start here",
   startHereTutorial: "A short tutorial case that shows you how a case works.",
@@ -92,7 +95,7 @@ const en = {
   // case cards
   difficulty: (d: "easy" | "medium" | "hard"): string => (d === "easy" ? "Easy" : d === "medium" ? "Medium" : "Hard"),
   minutes: (n: number): string => `~${formatDuration(n * 60, "en")}`,
-  stages: (n: number): string => (n === 1 ? "1 stage" : `${n} stages`),
+  stages: (n: number): string => pl(n, { one: `# stage`, other: `# stages` }),
 
   // stats
   statsSub: "How you're doing across every released case.",
@@ -110,7 +113,7 @@ const en = {
   ptsUnit: "pts",
   casesOf: (done: number, total: number): string => `${formatNumber(done)} of ${formatNumber(total)}`,
   inProgress: (n: number): string => `${formatNumber(n)} in progress`,
-  streakDays: (n: number): string => (n === 1 ? "1 day" : `${formatNumber(n)} days`),
+  streakDays: (n: number): string => pl(n, { one: `# day`, other: `# days` }),
   streakBest: (n: number): string => `best ${formatNumber(n)} · today's incident, finished on the day`,
   detailTitle: "Details",
   stagesSolved: "Stages solved",

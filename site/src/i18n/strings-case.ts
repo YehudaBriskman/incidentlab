@@ -1,4 +1,7 @@
 import { defineStrings, formatNumber as num } from "./i18n";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 // The case workspace (#213, #216): the question column, the workbench tabs, the "Need help?" row, the one-line
 // case status and its "Costs so far" popover. Costs use U+2212 (−) inside an LTR isolate, so the sign stays
@@ -37,10 +40,10 @@ const en = {
   costsShort: "Costs",
   costsNone: "Nothing spent yet: no hints, commands or wrong answers.",
   costsHints: (used: number, total: number, pts: number): string => `${used} of ${total} hints${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
-  costsCommands: (n: number, pts: number): string => `${n} ${n === 1 ? "command" : "commands"} revealed${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
-  costsWrong: (n: number, pts: number): string => `${n} wrong ${n === 1 ? "answer" : "answers"}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
-  costsRevealed: (n: number): string => `${n} ${n === 1 ? "answer" : "answers"} revealed`,
-  costsStageHints: (left: number, cost: number): string => `This stage: ${left} ${left === 1 ? "hint" : "hints"} left, the next costs ${num(cost)} pts`,
+  costsCommands: (n: number, pts: number): string => `${pl(n, { one: `# command revealed`, other: `# commands revealed` })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
+  costsWrong: (n: number, pts: number): string => `${pl(n, { one: `# wrong answer`, other: `# wrong answers` })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
+  costsRevealed: (n: number): string => pl(n, { one: `# answer revealed`, other: `# answers revealed` }),
+  costsStageHints: (left: number, cost: number): string => `This stage: ${pl(left, { one: `# hint left`, other: `# hints left` })}, the next costs ${num(cost)} pts`,
   costsStageNoHints: "This stage: no hints left",
   costsTotal: (pts: number): string => `Total ${ltr(`−${num(pts)}`)} pts`,
   // the case workspace (#281): one tab row on every tab, the answer dock, the Hints and Commands tabs

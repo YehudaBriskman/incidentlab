@@ -1,4 +1,7 @@
 import { defineStrings, formatNumber as num } from "./i18n";
+import { plural, type PluralForms } from "../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
 // Strings for the home dashboard (views/home.ts): the "Continue" and "Today's case" cards and the cases table.
 // Case titles, file paths and user names are never concatenated in here: the view puts them in their own <bdi>.
@@ -39,7 +42,7 @@ const en = {
   filter: "Filter",
   filterTitle: "Filter cases",
   filterCount: (n: number): string => `(${num(n)})`,
-  filterActive: (n: number): string => (n === 1 ? "1 filter on" : `${num(n)} filters on`),
+  filterActive: (n: number): string => pl(n, { one: `# filter on`, other: `# filters on` }),
   sort: "Sort",
   sortDefault: "Recommended",
   sortTitle: "Title, A to Z",

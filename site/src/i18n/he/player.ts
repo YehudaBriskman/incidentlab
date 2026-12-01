@@ -1,6 +1,9 @@
 // Hebrew for strings-player.ts (#244): loaded only when the interface is in Hebrew (i18n.ts loadHebrew).
 import type { PlayerStrings } from "../strings-player";
 import { formatDuration } from "../../lib/time";
+import { plural, type PluralForms } from "../../lib/plural";
+
+const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
 
 /** Signed amounts as an LTR isolate (LRI…PDI), so "+5" keeps its sign before the digits in Hebrew (#248). */
@@ -79,7 +82,7 @@ export const he: PlayerStrings = {
   openExplorerBtn: "פתיחת ה-Evidence Explorer",
   orDownload: "מעדיפים טרמינל? הורדת הראיות (.zip)",
   downloadBtn: "⬇ הורדת ראיות (.zip)",
-  whatsInside: (n: number): string => `מה בפנים (${n} קבצים)`,
+  whatsInside: (n: number): string => pl(n, { one: `מה בפנים (קובץ אחד)`, two: `מה בפנים (שני קבצים)`, other: `מה בפנים (# קבצים)` }),
   checklistHead: "2. צ'קליסט",
   choosePath: (n: number): string => `${n}. בחרו דרך`,
   pathTerminal: "עובדים מהטרמינל ←",
@@ -98,7 +101,7 @@ export const he: PlayerStrings = {
   yourAnswerLabel: "התשובה שלכם: ",
   finishPrevious: "סיימו את השלב הקודם כדי לפתוח את זה.",
   submit: "שליחה",
-  wrongSoFar: (n: number): string => (n === 1 ? "ניסיון שגוי אחד עד עכשיו." : `${n} ניסיונות שגויים עד עכשיו.`),
+  wrongSoFar: (n: number): string => pl(n, { one: `ניסיון שגוי אחד עד עכשיו.`, two: `שני ניסיונות שגויים עד עכשיו.`, other: `# ניסיונות שגויים עד עכשיו.` }),
   tooMany: (s: number): string => `יותר מדי ניסיונות. נסו שוב בעוד ${s} שנ'.`,
   tooManyUntil: (time: string): string => `יותר מדי ניסיונות. אפשר לנסות שוב ב-${time}.`,
   waitBtn: (t: string): string => `המתינו ${t}`,
@@ -106,7 +109,7 @@ export const he: PlayerStrings = {
   yourAnswer: "התשובה שלכם",
   format: "פורמט: ",
   typeFirst: "קודם תקלידו תשובה.",
-  notQuite: (n: number): string => `לא בדיוק. ${n === 1 ? "ניסיון שגוי אחד" : `${n} ניסיונות שגויים`}. בדקו את הפורמט ונסו שוב.`,
+  notQuite: (n: number): string => `לא בדיוק. ${pl(n, { one: `ניסיון שגוי אחד`, two: `שני ניסיונות שגויים`, other: `# ניסיונות שגויים` })}. בדקו את הפורמט ונסו שוב.`,
   revealConfirm: "כן, לחשוף",
   usefulCommands: "פקודות שימושיות",
   needCommands: "צריכים פקודות? ",
@@ -116,7 +119,7 @@ export const he: PlayerStrings = {
   hints: "רמזים",
   noMoreHints: "אין עוד רמזים לשלב הזה.",
   shareText: (title: string, scorePar: string, hints: number, elapsed: string): string =>
-    `IncidentLab · ${title} · ${scorePar} · ${hints} רמזים · ${elapsed}`,
+    `IncidentLab · ${title} · ${scorePar} · ${pl(hints, { one: "רמז אחד", two: "שני רמזים", other: "# רמזים" })} · ${elapsed}`,
   loadingDebrief: "טוען את התחקיר…",
   finishAll: "סיימו את כל השלבים כדי לפתוח את התחקיר.",
   caseClosed: "התיק נסגר. הנה הסיפור המלא.",
