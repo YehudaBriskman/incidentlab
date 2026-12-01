@@ -12,7 +12,7 @@ import {
   UPLOAD_LIMITS,
 } from "../../shared/author-contract.ts";
 import type { CreateUploadResponse } from "../../shared/author-contract.ts";
-import { AccountResponseSchema, AnswerResponseSchema, AuditResponseSchema, CasesResponseSchema, TrashResponseSchema } from "../../shared/contract.ts";
+import { AccountResponseSchema, AnswerResponseSchema, AuditResponseSchema, CasesResponseSchema, ProgressResponseSchema, SCORING, TrashResponseSchema } from "../../shared/contract.ts";
 import { CaseContentResponseSchema, EVIDENCE_CHUNK_BYTES } from "../../shared/case-records.ts";
 import { uploadCasePackage, UploadError } from "../../shared/upload-client.ts";
 import { openZip } from "../../shared/zip.ts";
@@ -28,7 +28,7 @@ import { EvidenceService } from "../services/evidenceStream.ts";
 import { createApp } from "../router.ts";
 import { patternBytes } from "./case-fixtures.ts";
 import { ADMIN_KEY, SECRETS, expectStatus } from "./helpers.ts";
-import { ID, build, fixture, sha256 } from "./package-fixture.ts";
+import { ANSWERS, ID, build, fixture, sha256 } from "./package-fixture.ts";
 import type { Fixture } from "./package-fixture.ts";
 
 const BIG = 2 * EVIDENCE_CHUNK_BYTES + 777; // three chunks, the last one partial
@@ -418,4 +418,30 @@ test("CLI: scripts/data.ts upload runs against an in-process server and prints t
   }
   assert.equal(resolveAdminKey(new URL("http://localhost:8888"), {}), LOCAL_ADMIN_KEY);
   assert.equal(resolveAdminKey(new URL("https://example.org"), { ADMIN_KEY: " from-env " }), "from-env");
+});
+
+test("the Explorer tip is paid content: not served with the case, bought for points on the active stage", async () => {
+  const s = setup();
+  const f = fixture();
+  const tip = "Open `logs/app.log` and add a **contains** filter `fixture`.";
+  f.content.questions[0] = { ...f.content.questions[0], stage: { name: "n", goal: "g", lookFor: [], tools: [], explorerTip: tip } };
+  await uploadCasePackage(await build(f), { send: s.admin, sleep: noSleep, publish: true });
+  const paul = await s.account("Paul", "player");
+
+  const served = await (await s.call(paul.send, `/api/cases/${ID}/content`)).text();
+  assert.ok(!served.includes("add a **contains** filter"), "the tip must not be in the served content");
+  const stage = CaseContentResponseSchema.parse(JSON.parse(served)).content.questions[0]?.stage;
+  assert.deepEqual([stage?.explorerTip, stage?.hasExplorerTip], ["", true]);
+
+  const buy = (questionId: string): Promise<Response> => s.call(paul.send, `/api/cases/${ID}/reveal-tip`, "POST", { questionId });
+  await expectStatus(buy("q1"), 403, "locked");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/setup-done`, "POST", {}), 200);
+  await expectStatus(buy("q2"), 404, "not-found"); // that stage has no tip
+  const first = ProgressResponseSchema.parse(await (await buy("q1")).json()).progress;
+  assert.equal(first.unlocked.tips.q1, tip);
+  assert.equal(first.stages.q1.tipRevealed, true);
+  await expectStatus(buy("q1"), 200); // a retry charges nothing more
+  const solved = AnswerResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] })).json());
+  assert.equal(solved.progress.stages.q1.breakdown?.hints, -SCORING.EXPLORER_TIP_COST);
+  assert.equal(solved.progress.stages.q1.breakdown?.clean, 0);
 });

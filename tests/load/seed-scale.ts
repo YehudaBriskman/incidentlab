@@ -77,11 +77,11 @@ const progressRecord = (accountId: string, caseId: string, solved: number, start
       const points = (qid === "q6" ? 150 : 100) - hints * 10;
       const started = t;
       t += 60_000 + Math.floor(rand() * 900_000);
-      stages[qid] = { status: "solved", startedAt: iso(started), finishedAt: iso(t), hintsRevealed: hints, wrongAttempts: Math.floor(rand() * 3), points, revealedAnswer: null, commandsRevealed: 0, breakdown: null, solvedAnswer: null };
+      stages[qid] = { status: "solved", startedAt: iso(started), finishedAt: iso(t), hintsRevealed: hints, wrongAttempts: Math.floor(rand() * 3), points, revealedAnswer: null, commandsRevealed: 0, tipRevealed: false, breakdown: null, solvedAnswer: null };
     } else if (i === solved) {
-      stages[qid] = { status: "active", startedAt: iso(t), finishedAt: null, hintsRevealed: 0, wrongAttempts: 0, points: 0, revealedAnswer: null, commandsRevealed: 0, breakdown: null, solvedAnswer: null };
+      stages[qid] = { status: "active", startedAt: iso(t), finishedAt: null, hintsRevealed: 0, wrongAttempts: 0, points: 0, revealedAnswer: null, commandsRevealed: 0, tipRevealed: false, breakdown: null, solvedAnswer: null };
     } else {
-      stages[qid] = { status: "locked", startedAt: null, finishedAt: null, hintsRevealed: 0, wrongAttempts: 0, points: 0, revealedAnswer: null, commandsRevealed: 0, breakdown: null, solvedAnswer: null };
+      stages[qid] = { status: "locked", startedAt: null, finishedAt: null, hintsRevealed: 0, wrongAttempts: 0, points: 0, revealedAnswer: null, commandsRevealed: 0, tipRevealed: false, breakdown: null, solvedAnswer: null };
     }
   }
   const completed = solved === QUESTION_ORDER.length;

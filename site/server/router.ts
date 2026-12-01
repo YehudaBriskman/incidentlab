@@ -225,6 +225,7 @@ export const createApp = (deps: AppDeps): App => {
         answer: { POST: () => gameController.answer(req, caseId) },
         hint: { POST: () => gameController.hint(req, caseId) },
         "reveal-command": { POST: () => gameController.revealCommand(req, caseId) },
+        "reveal-tip": { POST: () => gameController.revealTip(req, caseId) },
         reveal: { POST: () => gameController.reveal(req, caseId) },
         debrief: { GET: () => gameController.debrief(req, caseId) },
       };

@@ -82,6 +82,13 @@ export class GameController {
     return json(200, { progress: await this.game.revealCommand(ctx, body) });
   }
 
+  async revealTip(req: Request, caseId: string): Promise<Response> {
+    const base = await this.context(req, caseId);
+    const body = await parseBody(req, QuestionRequestSchema);
+    const ctx = await this.withRun(base, body.run);
+    return json(200, { progress: await this.game.revealTip(ctx, body.questionId) });
+  }
+
   async reveal(req: Request, caseId: string): Promise<Response> {
     const base = await this.context(req, caseId);
     const body = await parseBody(req, QuestionRequestSchema);

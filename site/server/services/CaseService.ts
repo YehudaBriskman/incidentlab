@@ -6,6 +6,7 @@
 import { summarize } from "../../shared/catalog.ts";
 import type { CatalogEntry } from "../../shared/catalog.ts";
 import type { CaseContent, CaseLang, CaseMeta, CaseSealed, EvidenceEntry } from "../../shared/case-records.ts";
+import { QuestionIdSchema } from "../../shared/contract.ts";
 import { AppError } from "../domain/types.ts";
 import type { CaseRepository } from "../repositories/case-repository.ts";
 import { mapWithConcurrency } from "../repositories/KvStore.ts";
@@ -35,6 +36,25 @@ const live = (meta: CaseMeta): Live | null =>
 const isPublic = (l: Live): boolean => isPublicVersion(l.meta, l.version);
 
 const notFound = (): AppError => new AppError(404, "case not found", { code: "not-found" });
+
+/** The public form of a case's content: the Explorer tips are paid, so only whether each stage has one. */
+const withoutTips = (content: CaseContent): CaseContent => ({
+  ...content,
+  questions: content.questions.map((q) =>
+    q.stage ? { ...q, stage: { ...q.stage, explorerTip: "", hasExplorerTip: q.stage.explorerTip !== "" } } : q),
+});
+
+/** The tips by question, for the sealed part. */
+const tipsOf = (en: CaseContent, he: CaseContent | null): NonNullable<CaseSealed["tips"]> => {
+  const tips: NonNullable<CaseSealed["tips"]> = {};
+  for (const q of en.questions) {
+    const id = QuestionIdSchema.safeParse(q.id);
+    const text = q.stage?.explorerTip ?? "";
+    if (!id.success || text === "") continue;
+    tips[id.data] = { en: text, he: he?.questions.find((o) => o.id === q.id)?.stage?.explorerTip || null };
+  }
+  return tips;
+};
 
 export class CaseService {
   private readonly cases: CaseRepository;
@@ -99,17 +119,24 @@ export class CaseService {
     const { meta, version } = found;
     if (lang !== "en" && meta.langs.includes(lang)) {
       const localized = await this.cases.getContent(id, version, lang);
-      if (localized) return { meta, version, lang, content: localized };
+      if (localized) return { meta, version, lang, content: withoutTips(localized) };
     }
     const en = await this.cases.getContent(id, version, "en");
     if (!en) throw notFound();
-    return { meta, version, lang: "en", content: en };
+    return { meta, version, lang: "en", content: withoutTips(en) };
   }
 
   /** Server-only: answers, hint texts, commands and debriefs of the live version, public or private (null when not published). */
   async getSealed(id: string): Promise<CaseSealed | null> {
     const found = await this.liveVersion(id);
-    return found ? this.cases.getSealed(id, found.version) : null;
+    if (!found) return null;
+    const { meta, version } = found;
+    const [sealed, en, he] = await Promise.all([
+      this.cases.getSealed(id, version),
+      this.cases.getContent(id, version, "en"),
+      meta.langs.includes("he") ? this.cases.getContent(id, version, "he") : null,
+    ]);
+    return sealed && en ? { ...sealed, tips: tipsOf(en, he) } : sealed;
   }
 
   /** The evidence file list of a published public version; 404 otherwise. */

@@ -75,9 +75,9 @@ export function activeStageNumber(progress: ProgressView | null): number | null 
   return i === -1 ? null : i + 1;
 }
 
-/** True while a stage still qualifies for the clean bonus: no hint, command or wrong answer yet. */
+/** True while a stage still qualifies for the clean bonus: no hint, tip, command or wrong answer yet. */
 export function isCleanSoFar(s: StageProgress): boolean {
-  return s.hintsRevealed === 0 && s.commandsRevealed === 0 && s.wrongAttempts === 0;
+  return s.hintsRevealed === 0 && !s.tipRevealed && s.commandsRevealed === 0 && s.wrongAttempts === 0;
 }
 
 const PLACEHOLDER = /(<[\p{L}\p{N}_][\p{L}\p{N}_ .,:/|=+-]*>)/u;

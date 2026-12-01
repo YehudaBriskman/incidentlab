@@ -88,6 +88,8 @@ export const CaseSealedSchema = z.object({
   hints: z.record(QuestionIdSchema, z.array(LocalizedTextSchema)),
   /** full runnable commands by toolbox item id; `lab` (#149) is the lab image variant, absent in older records */
   tools: z.record(z.string(), z.object({ command: z.string(), powershell: z.string().nullable(), lab: z.string().nullable().default(null) })),
+  /** the stages' Explorer tips; not stored, CaseService fills them from the version's content when it loads this */
+  tips: z.partialRecord(QuestionIdSchema, LocalizedTextSchema).optional(),
   estMinutes: z.number().int().positive(),
 });
 export type CaseSealed = z.infer<typeof CaseSealedSchema>;

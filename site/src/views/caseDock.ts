@@ -7,6 +7,7 @@ import { h, setChildren } from "../lib/dom";
 import { contentText } from "../lib/bidi";
 import { answerForm } from "./answerForm";
 import { isCleanSoFar } from "./toolbox";
+import { boughtTip, tipOffer } from "./explorerTip";
 import { T } from "../i18n/strings-player";
 import { TW } from "../i18n/strings-case";
 import { activeStage, inlineMd, prose, questionFor, readPref, stageProgress, writePref, type CaseCtx } from "./caseParts";
@@ -58,12 +59,16 @@ export function drawDock(ctx: CaseCtx, p: ProgressView): void {
   if (af.bar !== null) setChildren(ws.bar, af.bar.el);
   // The stage line is a disclosure (APG): one line until opened, then the prompt, what to look for and the tip.
   const promptId = "dock-prompt";
+  const text = boughtTip(p, id);
+  const tip = text !== null
+    ? prose("prose", text)
+    : tipOffer({ caseId: c.id, id, q, progress: p, onProgress: (next) => update(next, undefined, { kind: "dock" }) });
   const more = h(
     "div",
     { class: "dock-prompt", id: promptId, hidden: !dockOpen },
     prose("prose", q.prompt),
     q.stage && q.stage.lookFor.length > 0 ? h("ul", { class: "dock-look" }, q.stage.lookFor.map((l) => inlineMd("li", l))) : null,
-    q.stage?.explorerTip ? h("div", { class: "tip" }, h("h3", {}, T().inExplorer), prose("prose", q.stage.explorerTip)) : null,
+    tip !== null ? h("div", { class: "tip" }, h("h3", {}, T().inExplorer), tip) : null,
   );
   const toggle = h(
     "button",
