@@ -929,8 +929,8 @@ main.app-content {
 .announce[data-tone="warning"] .banner-text { font-weight: 600; }
 /* #228: on case routes every banner is one line; More/Less (a disclosure, only when the text is cut) shows the rest */
 .announce-stack { display: contents; }
-.banner.is-compact { flex-wrap: nowrap; align-items: center; }
-.banner.is-compact .banner-text { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner.is-compact, :root[data-boot-compact] .boot-notice { flex-wrap: nowrap; align-items: center; }
+.banner.is-compact .banner-text, :root[data-boot-compact] .boot-notice .banner-text { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .banner.is-compact .banner-actions { flex-wrap: nowrap; }
 .banner-more { flex: none; margin-block: var(--space-1); }
 .banner-more[hidden] { display: none; }

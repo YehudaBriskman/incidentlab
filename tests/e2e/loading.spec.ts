@@ -125,9 +125,11 @@ test("the remembered announcement holds its place in the first paint", async ({ 
   });
   expect(put.status(), await put.text()).toBe(200);
   try {
-    for (const width of [1280, 390]) {
+    const caseId = await someCaseId(page);
+    // a case route folds the banner to one line (#228), and the held place folds with it
+    for (const [width, hash] of [[1280, "#/leaderboard"], [390, "#/leaderboard"], [1280, `#/case/${caseId}`], [390, `#/case/${caseId}`]] as const) {
       await page.setViewportSize({ width, height: 800 });
-      await page.goto("/#/leaderboard");
+      await page.goto(`/${hash}`);
       await page.reload(); // the app itself (the last pass left only the static first paint)
       await expect(page.locator(".announce .banner-text-body")).toHaveText(text); // fetched once, then remembered
       const live = await page.locator(".app-notice").boundingBox();
@@ -140,6 +142,44 @@ test("the remembered announcement holds its place in the first paint", async ({ 
       expect(Math.abs((still?.height ?? 0) - (live?.height ?? 0))).toBeLessThanOrEqual(2);
       await page.unroute("**/assets/index-*.js");
     }
+    // A dismissed announcement holds no place: the first paint reads the app's own record of it (#228).
+    await page.reload();
+    await page.locator(".announce .banner-close").click();
+    await expect(page.locator(".announce:not([hidden])")).toHaveCount(0);
+    await page.route("**/assets/index-*.js", (route) => route.abort());
+    await page.reload();
+    await expect(page.locator(".boot-sk-case").first()).toBeAttached();
+    await expect(page.locator(".boot-notice")).toBeHidden();
+    await page.unroute("**/assets/index-*.js");
+  } finally {
+    await request.put("/api/admin/event", { headers: adminHeaders, data: original });
+  }
+});
+
+test("an announcement the first paint can't show to this route holds no place", async ({ page, request }) => {
+  const before = await request.get("/api/admin/event", { headers: adminHeaders });
+  expect(before.status()).toBe(200);
+  const original = ((await before.json()) as { event: unknown }).event;
+  const caseId = await someCaseId(page);
+  const base = { name: "", startsAt: null, endsAt: null, freezeAt: null, enforceWindow: false };
+  const en = `e2e scoped announcement ${Date.now()}`;
+  const he = "הודעה לבדיקת הציור הראשון";
+  try {
+    // scoped to one case: held on that case only, in the reader's language
+    const put = await request.put("/api/admin/event", { headers: adminHeaders, data: { ...base, announcement: { text: en, textHe: he, level: "info", caseId } } });
+    expect(put.status(), await put.text()).toBe(200);
+    await page.goto(`/#/case/${caseId}`);
+    await expect(page.locator(".announce .banner-text-body")).toHaveText(en); // fetched once, then remembered
+    await page.route("**/assets/index-*.js", (route) => route.abort());
+    await page.reload();
+    await expect(page.locator(".boot-notice")).toBeVisible();
+    await page.evaluate(() => localStorage.setItem("il.lang", "he"));
+    await page.reload();
+    await expect.poll(() => page.locator(".boot-notice .banner-text-body").evaluate((el) => getComputedStyle(el, "::before").content)).toContain(he);
+    await page.goto("/#/leaderboard");
+    await page.reload();
+    await expect(page.locator(".boot-sk-page").first()).toBeAttached();
+    await expect(page.locator(".boot-notice")).toBeHidden();
   } finally {
     await request.put("/api/admin/event", { headers: adminHeaders, data: original });
   }

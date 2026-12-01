@@ -6,6 +6,21 @@
 (function () {
   "use strict";
   var root = document.documentElement;
+  // Has this browser dismissed this version of the site announcement? The same keys and version hash (FNV-1a) as
+  // versionOf() and isDismissed() in src/shell/frame.ts; keep them in step (tests/e2e/loading.spec.ts checks it).
+  function dismissed(note, en, he) {
+    var parts = JSON.stringify(["site", en, he, note.level, note.audience || "everyone", note.classId || null, note.caseId || null]);
+    var hash = 0x811c9dc5;
+    for (var ch of parts) {
+      hash ^= ch.codePointAt(0) || 0;
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+    var list = JSON.parse(window.localStorage.getItem("il.announce.dismissed.v2") || "[]");
+    if (Array.isArray(list) && list.indexOf(hash.toString(36)) !== -1) return true;
+    // before #228 the key held the dismissed text itself
+    var plain = he === "" && (note.audience || "everyone") === "everyone" && !note.caseId;
+    return plain && window.localStorage.getItem("il.announce.dismissed") === en;
+  }
   // Same route test as asideRoute() in site/src/main.ts: the settings
   // sections (#219, lib/settings-route.ts) have a page panel. The case workspace (#281) has none.
   var path = window.location.hash.replace(/^#\/?/, "").split("?")[0] || "";
@@ -39,17 +54,27 @@
   // which skeleton the first paint shows (#237): the case workspace, or a generic page (src/shell/skeleton.ts)
   if (path !== "") root.setAttribute("data-boot-route", /^case\/[^/]+\/?$/.test(path) ? "case" : "page");
   if (signedIn) root.setAttribute("data-signed", "");
-  // The announcement's place (#237): the remembered event (src/lib/event.ts, 10 minutes at most) has one this
-  // browser hasn't dismissed (src/shell/frame.ts), so index.html's static copy shows its text until the app's own
-  // banner replaces it. The text goes in as a CSS string, quotes and backslashes escaped: it is never markup.
+  // The announcement's place (#237): the remembered event (src/lib/event.ts, 10 minutes at most) has one that
+  // src/shell/frame.ts will show to anyone on this route (everyone's, not scoped to another case, not dismissed), so
+  // index.html's static copy shows its text until the app's own banner replaces it, folded to one line on case routes
+  // as the app folds it (#228). One for guests, signed-in players or a class waits for the session: nothing is held.
+  // The text goes in as a CSS string, quotes and backslashes escaped: it is never markup.
   try {
     var snap = JSON.parse(window.localStorage.getItem("il.snap.event") || "null");
     var event = snap && snap.value && snap.value.event;
     var note = event && event.announcement;
     var age = snap && typeof snap.at === "number" ? Date.now() - snap.at : Infinity;
-    if (note && typeof note.text === "string" && note.text !== "" && age <= 600000 && age >= -60000 && note.text !== window.localStorage.getItem("il.announce.dismissed")) {
-      root.style.setProperty("--boot-notice", '"' + note.text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r\n|[\r\n\f]/g, "\\A ") + '"');
-      root.setAttribute("data-boot-notice", note.level === "warning" ? "warning" : "info");
+    var caseRoute = /^case\/([^/]+)/.exec(path);
+    var routeCase = caseRoute === null ? null : decodeURIComponent(caseRoute[1]);
+    if (note && age <= 600000 && age >= -60000 && (note.audience || "everyone") === "everyone" && (!note.caseId || note.caseId === routeCase)) {
+      var en = typeof note.text === "string" ? note.text : "";
+      var he = typeof note.textHe === "string" ? note.textHe : "";
+      var shown = lang === "he" ? he || en : en || he;
+      if (shown !== "" && !dismissed(note, en, he)) {
+        root.style.setProperty("--boot-notice", '"' + shown.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r\n|[\r\n\f]/g, "\\A ") + '"');
+        root.setAttribute("data-boot-notice", note.level === "warning" ? "warning" : "info");
+        if (routeCase !== null) root.setAttribute("data-boot-compact", "");
+      }
     }
   } catch (e) {
     /* storage blocked or a bad snapshot: no reserved place */
