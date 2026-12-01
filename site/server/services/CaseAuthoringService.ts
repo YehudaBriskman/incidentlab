@@ -23,6 +23,7 @@ import { caseChangeTags, noopCachePurger } from "./CachePurger.ts";
 import type { CachePurger } from "./CachePurger.ts";
 import type { Actor } from "./AuthorAuthService.ts";
 import type { ClassActor, ClassService } from "./ClassService.ts";
+import type { Notifier } from "./NoticeService.ts";
 import type { TrashService } from "./TrashService.ts";
 
 const notFound = (): AppError => new AppError(404, "case not found", { code: "not-found" });
@@ -69,6 +70,8 @@ export class CaseAuthoringService {
   private readonly now: () => Date;
   private readonly purger: CachePurger;
 
+  private readonly notices: Notifier | null;
+
   constructor(deps: {
     cases: CaseRepository;
     progress: ProgressRepository;
@@ -82,7 +85,10 @@ export class CaseAuthoringService {
     now: () => Date;
     /** purges the CDN copies of the catalog and the case's content after a change to its live version (#243) */
     purger?: CachePurger | undefined;
+    /** #233: tells the author how the review went (with the note) */
+    notices?: Notifier;
   }) {
+    this.notices = deps.notices ?? null;
     this.cases = deps.cases;
     this.progress = deps.progress;
     this.accounts = deps.accounts ?? null;
@@ -309,9 +315,11 @@ export class CaseAuthoringService {
     if (version === null) throw new AppError(409, "this case is not waiting for review", { code: "not-submitted" });
     const nowIso = this.now().toISOString();
     if (input.decision === "reject") {
-      return toAuthorCase(await this.save(composeCaseMeta({
+      const rejected = await this.save(composeCaseMeta({
         ...meta, review: "rejected", reviewNote: input.note, reviewAt: nowIso, pendingVersion: null, updatedAt: nowIso,
-      }), etag));
+      }), etag);
+      await this.notifyAuthor(meta, "case-review-rejected", input.note);
+      return toAuthorCase(rejected);
     }
     if (version !== meta.publishedVersion) {
       if (!(await this.isComplete(meta, version))) throw new AppError(409, `version ${version} is incomplete`, { code: "incomplete-version" });
@@ -329,7 +337,14 @@ export class CaseAuthoringService {
       updatedAt: nowIso,
     }), etag);
     await this.purgeCase(caseId);
+    await this.notifyAuthor(approved, "case-review-approved", input.note);
     return toAuthorCase(approved);
+  }
+
+  /** The author hears the decision in-app (#233); cases the site owner uploaded have no account to tell. */
+  private async notifyAuthor(meta: CaseMeta, kind: "case-review-approved" | "case-review-rejected", note: string | null): Promise<void> {
+    if (meta.createdBy === "admin") return;
+    await this.notices?.notify(meta.createdBy, { kind, caseId: meta.id, caseTitle: meta.title, note });
   }
 
   /** Soft delete: the case disappears from every public route; restorable for TRASH_RETENTION_DAYS. */

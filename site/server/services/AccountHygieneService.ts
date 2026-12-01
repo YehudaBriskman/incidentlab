@@ -8,9 +8,12 @@
 // - old audit: `audit:` entries older than AUDIT_RETENTION_DAYS (the key starts with the timestamp);
 // - expired trash: entries past the 7-day restore window (TrashService.list also drops them, but only when
 //   someone opens Recently deleted);
-// - expired password reset requests (#254): `resetrequest:` records past `expiresAt`, whatever their status.
+// - expired password reset requests (#254): `resetrequest:` records past `expiresAt`, whatever their status;
+// - expired notices (#233): `notice:` records older than NOTICE_TTL_DAYS (the key carries the time: no reads).
 // Dry run (apply false) only reads: it reports what a real run would remove.
+import { NOTICE_TTL_DAYS } from "../../shared/contract.ts";
 import type { AccountRecord } from "../domain/types.ts";
+import { noticeKeyTime } from "../repositories/notice-repository.ts";
 import { AuditRepository } from "../repositories/config-repositories.ts";
 import { mapWithConcurrency } from "../repositories/KvStore.ts";
 import type { KvStore } from "../repositories/KvStore.ts";
@@ -38,6 +41,8 @@ export type HygieneReport = {
   readonly expiredResetRequests: number;
   /** event-run records (#253) of event occurrences that started more than 180 days ago (#268) */
   readonly oldEventRuns: number;
+  /** in-app notices (#233) past NOTICE_TTL_DAYS */
+  readonly expiredNotices: number;
 };
 
 /** Event-run records older than this are deleted by the weekly sweep (#268). */
@@ -71,7 +76,8 @@ export class AccountHygieneService {
     const expiredTrash = await this.sweepTrash(apply);
     const expiredResetRequests = await this.sweepResetRequests(nowMs, apply);
     const oldEventRuns = await this.sweepOldEventRuns(nowMs, apply);
-    return { applied: apply, idleGuests: guests.map((g) => g.username), guestProgress, expiredSessions, staleRateLimits, oldAudit, expiredTrash, expiredResetRequests, oldEventRuns };
+    const expiredNotices = await this.sweepNotices(nowMs, apply);
+    return { applied: apply, idleGuests: guests.map((g) => g.username), guestProgress, expiredSessions, staleRateLimits, oldAudit, expiredTrash, expiredResetRequests, oldEventRuns, expiredNotices };
   }
 
   /**
@@ -158,6 +164,17 @@ export class AccountHygieneService {
   private async sweepResetRequests(nowMs: number, apply: boolean): Promise<number> {
     const doomed = (await this.repos.resetRequests.list()).filter((r) => Date.parse(r.expiresAt) <= nowMs).map((r) => r.accountId);
     if (apply) await mapWithConcurrency(doomed, (id) => this.repos.resetRequests.delete(id));
+    return doomed.length;
+  }
+
+  /** Notices (#233) expire NOTICE_TTL_DAYS after they were written; the session call already hides them. */
+  private async sweepNotices(nowMs: number, apply: boolean): Promise<number> {
+    const cutoff = nowMs - NOTICE_TTL_DAYS * DAY_MS;
+    const doomed = (await this.repos.notices.allKeys()).filter((key) => {
+      const at = Date.parse(noticeKeyTime(key) ?? "");
+      return Number.isFinite(at) && at <= cutoff;
+    });
+    if (apply) await mapWithConcurrency(doomed, (key) => this.repos.notices.delete(key));
     return doomed.length;
   }
 }

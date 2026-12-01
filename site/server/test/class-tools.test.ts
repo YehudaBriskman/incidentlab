@@ -224,7 +224,7 @@ test("GET /api/classes carries each active class's event, assigned cases and tod
   const detail = await detailOf(bob.call(`/classes/${klass.id}`));
   assert.ok(detail.boardToken, "an active member gets the board token");
   // #245: the glance carries the same board token, so My stats reads each class board without a detail call
-  assert.deepEqual(mine?.glance, { event, caseIds: ["beta"], today: { date: "2026-12-02", caseId: "beta" }, boardToken: detail.boardToken });
+  assert.deepEqual(mine?.glance, { event: { ...event, announcement: { ...event.announcement, textHe: "", audience: "everyone", classId: null, caseId: null } }, caseIds: ["beta"], today: { date: "2026-12-02", caseId: "beta" }, boardToken: detail.boardToken });
   assert.equal(list.find((c) => c.id === other.id)?.glance, undefined, "pending: summary only");
   at("2026-12-03T12:00:00Z");
   const later = ClassesResponseSchema.parse(await (await ok(bob.call("/classes"))).json()).classes.find((c) => c.id === klass.id);

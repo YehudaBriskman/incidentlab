@@ -2,7 +2,7 @@
 // case of the day on home and their class rank on My stats; a player without classes sees the call to action; a
 // guest sees the upgrade card. Every test makes its own data through the API (CI is unseeded).
 import { expect, test, type Page } from "@playwright/test";
-import { answerFor, randomUsername, scheduleToday } from "./support";
+import { accountButton, answerFor, randomUsername, scheduleToday } from "./support";
 
 const PASSWORD = "e2e-password-123";
 const TODAY_CASE = "ghost-in-the-network";
@@ -113,8 +113,12 @@ test("a guest gets one quiet prompt (the banner), no upgrade cards on home or My
   await page.keyboard.press("Escape");
   await page.goto("/#/me");
   await expect(ui.guestCard(page)).toHaveCount(0);
-  await expect(banner.getByRole("button", { name: "Create account" })).toBeVisible();
+  // #228: the note may have folded into the account chip by now; the ask is still one click away
+  await expect(accountButton(page)).toHaveAccessibleName(/only in this browser/);
   await expect(ui.statsClasses(page)).toContainText("Guests can't join classes");
+  await accountButton(page).click();
+  await expect(page.locator(".account-panel").getByRole("button", { name: "Create account" })).toBeVisible();
+  await page.keyboard.press("Escape");
   expect(classCalls).toEqual([]);
 });
 
@@ -131,6 +135,7 @@ test("signed out: today's case says Play, and the landing offers guest play and 
   await intro.getByRole("button", { name: "Play now, no sign-up" }).click();
   await expect(page).toHaveURL(/#\/case\//);
   await page.goto("/#/home");
-  await expect(page.getByRole("region", { name: /guest mode/i })).toBeVisible();
+  // the guest note (in full on the first page, then in the account chip, #228)
+  await expect(accountButton(page)).toHaveAccessibleName(/only in this browser/);
   await expect(ui.streakCard(page)).toBeVisible();
 });

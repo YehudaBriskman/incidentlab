@@ -43,6 +43,11 @@ export const AccountRecordSchema = z.object({
   hiddenFromBoards: z.boolean().default(false),
   /** the owner's reason for a ban (status "rejected"), shown to the player at sign-in; cleared on unban */
   banReason: z.string().nullable().default(null),
+  // In-app notices (#233), additive. They let GET /api/session skip the inbox listing for an account with no notice.
+  /** when the newest `notice:` record of this account was written; null when it never had one */
+  noticesAt: z.string().nullable().default(null),
+  /** "mark all read": every notice written at or before this moment counts as read */
+  noticesReadAt: z.string().nullable().default(null),
 });
 export type AccountRecord = z.infer<typeof AccountRecordSchema>;
 

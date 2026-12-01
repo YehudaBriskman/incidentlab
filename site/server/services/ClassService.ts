@@ -22,6 +22,7 @@ import { ACCOUNT_ID_PATTERN, generateAccountId, sha256Hex } from "./crypto.ts";
 import { assertEventWindow } from "./EventService.ts";
 import { classBoardTag, noopCachePurger } from "./CachePurger.ts";
 import type { CachePurger } from "./CachePurger.ts";
+import type { Notifier } from "./NoticeService.ts";
 import type { RateLimitRule, RateLimiter } from "./RateLimiter.ts";
 import { isValidTimeZone, localDate } from "./ScheduleService.ts";
 
@@ -107,6 +108,8 @@ export class ClassService {
   private readonly now: () => Date;
   private readonly purger: CachePurger;
 
+  private readonly notices: Notifier | null;
+
   constructor(deps: {
     repos: Repositories;
     limiter: RateLimiter;
@@ -115,7 +118,10 @@ export class ClassService {
     privateCaseClasses?: (caseId: string) => Promise<readonly string[] | null>;
     now: () => Date;
     purger?: CachePurger | undefined;
+    /** #233: tells a player their join request was approved or declined */
+    notices?: Notifier;
   }) {
+    this.notices = deps.notices ?? null;
     this.repos = deps.repos;
     this.classes = deps.repos.classes;
     this.limiter = deps.limiter;
@@ -237,7 +243,8 @@ export class ClassService {
       ...(patch.name === undefined ? {} : { name: patch.name }),
       ...(patch.joinMode === undefined ? {} : { joinMode: patch.joinMode }),
       ...(schedule === undefined ? {} : { schedule }),
-      ...(patch.event === undefined ? {} : { event: patch.event }),
+      // A class announcement is always for the class's members (#228): a site-style audience is ignored.
+      ...(patch.event === undefined ? {} : { event: { ...patch.event, announcement: patch.event.announcement === null ? null : { ...patch.event.announcement, audience: "everyone" as const, classId: null } } }),
       ...(caseIds === undefined ? {} : { caseIds }),
       ...(patch.boardIncludesAdmins === undefined ? {} : { boardIncludesAdmins: patch.boardIncludesAdmins }),
     }));
@@ -397,10 +404,13 @@ export class ClassService {
     const access = await this.access(actor, classId);
     if (!access.isAdmin) throw new AppError(403, "only class admins can do that", { code: "not-class-admin" });
     this.assertActive(access.found.data);
-    const member = await this.changeMember(classId, accountId, (m) =>
-      m.status === "active" ? m : { ...m, status: "active", decidedAt: this.now().toISOString() },
-    );
+    let wasPending = false;
+    const member = await this.changeMember(classId, accountId, (m) => {
+      wasPending = m.status === "pending";
+      return m.status === "active" ? m : { ...m, status: "active", decidedAt: this.now().toISOString() };
+    });
     await this.purgeBoard(classId);
+    if (wasPending) await this.notifyJoin(access.found.data, accountId, "class-join-approved");
     return member;
   }
 
@@ -423,6 +433,7 @@ export class ClassService {
     );
     const done = approved.filter((m): m is ClassMember => m !== null);
     if (done.length > 0) await this.purgeBoard(classId);
+    for (const m of done) await this.notifyJoin(access.found.data, m.accountId, "class-join-approved");
     return { approved: done, skipped: [...skipped, ...targets.filter((id) => !done.some((m) => m.accountId === id))] };
   }
 
@@ -468,6 +479,12 @@ export class ClassService {
     if (target.isOwner) throw new AppError(409, "the owner can't be removed", { code: "owner-locked" });
     if (target.role === "admin" && !access.isOwner) throw new AppError(403, "only the owner can remove an admin", { code: "not-class-owner" });
     await this.removeMembership(classId, accountId);
+    // Removing a pending request is declining it (#233): the player is told; removing a member is not announced.
+    if (target.status === "pending") await this.notifyJoin(access.found.data, accountId, "class-join-declined");
+  }
+
+  private async notifyJoin(record: ClassRecord, accountId: string, kind: "class-join-approved" | "class-join-declined"): Promise<void> {
+    await this.notices?.notify(accountId, { kind, classId: kind === "class-join-approved" ? record.id : null, className: record.name });
   }
 
   /** Only the owner (or the site admin) promotes and demotes, and only active members; the owner stays an admin. */

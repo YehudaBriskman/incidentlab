@@ -103,7 +103,8 @@ export class ClassBoardService {
       })),
       classId: record.id,
       className: record.name,
-      event: record.event,
+      // #228: the board is a public capability URL (a projector, a shared link): the members' announcement stays off it.
+      event: { ...record.event, announcement: null },
       // The board is a CDN-cached capability URL: it never names a private case (#184), whose points still count.
       caseIds: record.caseIds.filter((id) => window.publicCaseIds.includes(id)),
     };

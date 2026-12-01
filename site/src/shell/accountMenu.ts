@@ -20,7 +20,9 @@ import { cachedMyClasses } from "../lib/class-api";
 import { classRoleKind } from "../lib/challenges";
 import { h, html, setChildren } from "../lib/dom";
 import { openSheet, popover, type DialogHandle } from "../lib/overlay";
-import { cachedAccount, isAccountKnown, isAdmin, isGuest, likelySignedIn, onAccountChange, signOut } from "../lib/session";
+import { cachedAccount, cachedNotices, isAccountKnown, isAdmin, isGuest, likelySignedIn, onAccountChange, onSessionExtrasChange, signOut } from "../lib/session";
+import { formatNumber } from "../i18n/i18n";
+import { TN } from "../i18n/strings-notices";
 import { settingsHref } from "../lib/settings-route";
 import { confirmGuestSignOut, openGuestUpgrade, openKeepProgress } from "./frame";
 import { ICONS, type IconName } from "./icons";
@@ -56,6 +58,9 @@ export function classRoleLine(classes: readonly ClassSummary[]): string | null {
   const member = count("member");
   return member > 0 ? TS().classMemberOf(member) : null;
 }
+
+/** Full accounts have an inbox (#233): guests and the site owner get no notices. */
+const hasInbox = (a: AccountView): boolean => a.kind === "user" && !isAdmin(a);
 
 /** Only full, approved player accounts can be in classes (guests can't join; the owner has no memberships). */
 const hasClasses = (a: AccountView): boolean => a.kind === "user" && a.status === "approved" && !isAdmin(a) && !a.mustChangePassword;
@@ -162,12 +167,28 @@ export function menuContent(account: AccountView | null, parts: MenuParts): HTML
     parts.close();
     openKeepProgress();
   });
+  // #233: the inbox, for full accounts (guests and the site owner get no notices).
+  const unread = cachedNotices().unread;
+  const noticesBtn = h(
+    "button",
+    { type: "button", class: "account-item account-notices", "aria-haspopup": "dialog" },
+    icon("bell"),
+    h("span", {}, TN().notices),
+    unread > 0 ? h("span", { class: "account-count" }, formatNumber(unread), h("span", { class: "visually-hidden" }, ` ${TN().unread}`)) : null,
+  );
+  noticesBtn.addEventListener("click", () => {
+    parts.close();
+    void import("./notices").then((m) => m.openNotices());
+  });
   return [
     identityHeader(account),
+    // #228: the guest note lives here once the banner has folded away after the first page
+    guest ? h("p", { class: "account-guest-note" }, TGu().bannerText) : null,
     guest ? h("div", { class: "account-row" }, upgrade, keep) : null,
     h(
       "ul",
       { class: "account-items account-group" },
+      hasInbox(account) ? h("li", {}, noticesBtn) : null,
       showStats ? linkRow("#/me", "stats", TA().myStats) : null,
       linkRow(settingsHref("account"), "gear", TSe().menuSettings),
     ),
@@ -192,6 +213,8 @@ export function createAccountMenu(): HTMLElement {
   const wrap = h("div", { class: "account" });
   const button = h("button", { type: "button", class: "account-btn", "aria-haspopup": "dialog" });
   const panel = h("div", { class: "account-panel", role: "dialog" });
+  /** #233 unread count / #228 guest marker on the avatar's corner (decorative: the button's name says it). */
+  const badge = h("span", { class: "account-badge", "aria-hidden": "true", hidden: true });
   // Secondary, not primary (#223): a page's one primary action is its own (home's is "Play now"). Hidden on the
   // sign-in and sign-up pages, where it would only compete with the form.
   const signInLink = h("a", { class: "btn btn-sm account-signin", href: "#/login" });
@@ -284,6 +307,7 @@ export function createAccountMenu(): HTMLElement {
       button.setAttribute("aria-label", TS().accountPanel);
       button.setAttribute("aria-busy", "true");
       button.title = TS().accountPanel;
+      badge.hidden = true; // no unread count or guest marker before the account is known
       place(null);
     } else if (account === null) {
       // Signed out: the preferences button (an icon, named "Language and display") beside Sign in.
@@ -291,15 +315,23 @@ export function createAccountMenu(): HTMLElement {
       button.append(icon("sliders", "icon"));
       button.setAttribute("aria-label", TS().prefsButton);
       button.title = TS().prefsButton;
+      badge.hidden = true;
       signInLink.textContent = TA().signIn;
       place(signInLink);
     } else {
       const name = isGuest(account) ? TGu().guestName : account.username;
       button.className = "account-btn";
       button.append(h("span", { class: "avatar", "aria-hidden": "true" }, initials(name)));
+      // #233: unread notices as a count on the avatar; #228: a guest's folded note as a marker. Both are in the name.
+      const unread = hasInbox(account) ? cachedNotices().unread : 0;
+      const extra = isGuest(account) ? TN().guestChip : unread > 0 ? TN().badgeLabel(unread) : null;
+      // The marker sits beside the button, not in it, so the button's visible text stays its initials (2.5.3).
+      badge.hidden = unread === 0 && !isGuest(account);
+      badge.className = `account-badge${unread === 0 ? " is-guest" : ""}`;
+      badge.textContent = unread > 9 ? "9+" : unread > 0 ? formatNumber(unread) : "!";
       // Label in Name (WCAG 2.5.3): the visible initials start the name, so "click AL" works in speech control.
-      button.setAttribute("aria-label", `${initials(name)}, ${TS().accountButton(name)}`);
-      button.title = name;
+      button.setAttribute("aria-label", [`${initials(name)}, ${TS().accountButton(name)}`, extra].filter((p) => p !== null).join(", "));
+      button.title = extra === null ? name : `${name} · ${extra}`;
       place(null);
     }
     redrawOpen();
@@ -309,7 +341,7 @@ export function createAccountMenu(): HTMLElement {
    * moving a showing popover out of the document closes it, and a language switch redraws while it is open.
    */
   const place = (extra: HTMLElement | null): void => {
-    if (button.parentElement !== wrap) wrap.append(button, panel);
+    if (button.parentElement !== wrap) wrap.append(button, badge, panel);
     if (extra !== null && extra.parentElement !== wrap) wrap.append(extra);
     if (extra === null && signInLink.parentElement === wrap) signInLink.remove();
   };
@@ -320,6 +352,8 @@ export function createAccountMenu(): HTMLElement {
     if (!control.isOpen()) setChildren(panel);
     draw();
   });
+  // The inbox arrived or changed (a sign-in, "Mark all read"): the badge and the open panel follow (#233).
+  onSessionExtrasChange(draw);
   // Settings changed elsewhere (the settings page): resync the open radios unless the change came from them.
   onSettingsChange(() => {
     const active = document.activeElement;

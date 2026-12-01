@@ -5,7 +5,10 @@
 // The class name, the event name and the announcement are admin-authored: textContent only. Nothing here polls
 // but the embedded board (the CDN-cached class board, every 10 s while the tab is visible).
 import "../classes.css";
+import { announcementText } from "../../shared/contract";
 import type { ClassDetail } from "../../shared/contract";
+import { getLang } from "../i18n/i18n";
+import { TN } from "../i18n/strings-notices";
 import { pageHeader } from "../components/pagePanel";
 import { caseSummary } from "../content/load";
 import { TC } from "../i18n/strings-classes";
@@ -224,7 +227,11 @@ function drawEvent(c: ClassDetail, admin: boolean): HTMLElement {
             "div",
             { class: `class-announcement is-${ev.announcement.level}`, role: "note" },
             h("span", { class: "visually-hidden" }, `${TC().announcement}: `),
-            h("p", { dir: "auto" }, ev.announcement.text),
+            h("p", { dir: "auto" }, announcementText(ev.announcement, getLang())),
+            // #228: a note scoped to one case shows on that case's pages; the class page says which
+            ev.announcement.caseId === null
+              ? null
+              : h("p", { class: "muted small class-announcement-scope" }, TN().annCaseOnly(caseSummary(ev.announcement.caseId)?.title ?? ev.announcement.caseId)),
           )
         : null,
       adminLinks(ev.startsAt !== null || ev.endsAt !== null),

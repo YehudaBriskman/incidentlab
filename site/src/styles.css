@@ -844,6 +844,36 @@ a.status-chip:hover { background: var(--hover-fill); color: var(--text-1); }
 .account-sheet-body > .account-prefs:first-child { border-block-start: 0; }
 .account-sheet :is(.account-item, .account-head, .account-foot, .settings-option) { min-block-size: var(--control-md); }
 @media (pointer: coarse) { .account-item, .account-head { min-block-size: var(--target-min); } }
+/* #233: unread notices on the avatar (a count) and #228: a guest's folded note (a marker); both are in its name */
+.account { position: relative; }
+.account-badge[hidden] { display: none; }
+.account-badge {
+  position: absolute; inset-block-start: -2px; inset-inline-end: -6px; pointer-events: none; min-inline-size: 16px; block-size: 16px; padding: 0 3px;
+  border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 2px var(--level-0);
+  font-size: var(--type-label-size); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 16px; text-align: center;
+}
+.account-badge.is-guest { background: var(--warning-fg); color: var(--level-0); }
+.account-count {
+  margin-inline-start: auto; min-inline-size: 20px; padding: 0 var(--space-1); border-radius: var(--radius-full);
+  background: var(--accent); color: var(--on-accent); font-size: var(--type-label-size); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 20px; text-align: center;
+}
+.account-guest-note { margin: 0; padding: var(--space-1) var(--space-2) var(--space-2); font-size: var(--type-label-size); color: var(--text-2); }
+@media (forced-colors: active) { .account-badge, .account-count { border: 1px solid CanvasText; forced-color-adjust: none; background: Canvas; color: CanvasText; } }
+/* the Notifications list (shell/notices.ts) */
+.notice-body { display: flex; flex-direction: column; gap: var(--space-3); }
+.notice-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.notice-status { margin: 0; }
+.notice-empty { margin: 0; }
+.notice-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.notice-item { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--level-0); }
+.notice-item.is-unread { background: var(--accent-soft); }
+.notice-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.notice-time { font-size: var(--type-label-size); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.notice-text, .notice-note { margin: 0; overflow-wrap: anywhere; }
+.notice-note { font-size: var(--type-small-size); color: var(--text-2); }
+.notice-note-label { font-weight: 600; }
+.notice-link { align-self: flex-start; display: inline-flex; align-items: center; min-block-size: var(--target-min); font-size: var(--type-small-size); }
+@media (forced-colors: active) { .notice-item { border: 1px solid CanvasText; } }
 
 /* ---- content area: the page scroller ---- */
 /* position: relative makes the scroller the containing block of absolutely placed descendants (#249): without
@@ -897,6 +927,14 @@ main.app-content {
 .guest-banner { flex-wrap: wrap; }
 .guest-banner .banner-text { flex: 1 1 16rem; }
 .announce[data-tone="warning"] .banner-text { font-weight: 600; }
+/* #228: on case routes every banner is one line; More/Less (a disclosure, only when the text is cut) shows the rest */
+.announce-stack { display: contents; }
+.banner.is-compact { flex-wrap: nowrap; align-items: center; }
+.banner.is-compact .banner-text { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner.is-compact .banner-actions { flex-wrap: nowrap; }
+.banner-more { flex: none; margin-block: var(--space-1); }
+.banner-more[hidden] { display: none; }
+@media (max-width: 640px) { .banner.is-compact .banner-action { padding-inline: var(--space-2); } }
 
 /* page panel primitive (components/pagePanel.ts) */
 .pg-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-block-end: var(--gap-stack); }

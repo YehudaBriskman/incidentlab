@@ -57,7 +57,7 @@ export class AuthorAccessController {
     const via = await this.assertAdmin(req);
     await this.access.assertOpen(accountId);
     const account = await this.accounts.setRole(accountId, "author");
-    await this.access.close(accountId);
+    await this.access.close(accountId, "granted");
     await this.audit.record({ action: "account.role", target: accountId, detail: "author (request granted)", via, actor: AUDIT_ADMIN_ACTOR });
     return json(200, { account });
   }
@@ -66,7 +66,7 @@ export class AuthorAccessController {
   async reject(req: Request, accountId: string): Promise<Response> {
     await parseBody(req, EmptyBodySchema);
     const via = await this.assertAdmin(req);
-    await this.access.close(accountId);
+    await this.access.close(accountId, "declined");
     await this.audit.record({ action: "author.request-decline", target: accountId, detail: null, via, actor: AUDIT_ADMIN_ACTOR });
     return noContent();
   }

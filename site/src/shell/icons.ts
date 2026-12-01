@@ -42,6 +42,7 @@ const PATHS = {
   calendar: ['<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17"/><path d="M8 3v4M16 3v4"/><path d="M9.5 15l1.8 1.8 3.4-3.4"/>', 18],
   medal: ['<circle cx="12" cy="15" r="5"/><path d="M8.5 3 12 10l3.5-7"/><path d="M12 13v4"/>', 18],
   lock: ['<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 18],
+  bell: ['<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>', 18],
 } as const satisfies Record<string, readonly [string, number]>;
 
 export type IconName = keyof typeof PATHS;

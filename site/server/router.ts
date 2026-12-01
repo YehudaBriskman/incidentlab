@@ -50,6 +50,7 @@ import { AuthorRequestRepository } from "./repositories/author-request-repositor
 import { UsageCacheRepository } from "./repositories/config-repositories.ts";
 import { AuthorAccessService } from "./services/AuthorAccessService.ts";
 import { OverviewService } from "./services/OverviewService.ts";
+import { NoticeService } from "./services/NoticeService.ts";
 import { UsageService } from "./services/UsageService.ts";
 import type { UsageSource } from "./services/UsageService.ts";
 
@@ -91,6 +92,8 @@ export const createApp = (deps: AppDeps): App => {
   const firstBlood = new FirstBloodRepository(deps.store);
 
   const limiter = new RateLimiter(repos.rateLimits, now);
+  // The in-app inbox (#233): decisions about a player (a class join, a review, author access, a reset) tell them.
+  const notices = new NoticeService({ repos, now });
   const events = new EventService({ events: new EventRepository(deps.store), settings: settingsRepo, now, purger: deps.cachePurger });
   const schedule = new ScheduleService({ repository: repos.schedule, releasedCaseIds: () => Object.keys(secrets.cases), now, purger: deps.cachePurger });
   // The global board's opted-in players, shared for a few seconds (#185); every writer that changes them clears it.
@@ -126,22 +129,22 @@ export const createApp = (deps: AppDeps): App => {
     const meta = (await caseRepo.getMeta(caseId))?.data;
     return meta && meta.visibility === "private" && meta.publishedVersion !== null && isLiveVersion(meta, meta.publishedVersion) ? meta.classIds : null;
   };
-  const classes = new ClassService({ repos, limiter, releasedCaseIds: () => Object.keys(secrets.cases), privateCaseClasses, now, purger: deps.cachePurger });
+  const classes = new ClassService({ repos, limiter, releasedCaseIds: () => Object.keys(secrets.cases), privateCaseClasses, now, purger: deps.cachePurger, notices });
   // A class code at sign-up joins that class (#204), so auth comes after classes.
   const auth = new AuthService({ repos, settings: settingsRepo, limiter, adminKey: deps.adminKey, now, classes });
   const access = new CaseAccessService({ cases, classes, secrets, auth });
-  const authoring = new CaseAuthoringService({ cases: caseRepo, progress: repos.progress, accounts: repos.accounts, classes, trash, bundledFingerprint, now, purger: deps.cachePurger });
+  const authoring = new CaseAuthoringService({ cases: caseRepo, progress: repos.progress, accounts: repos.accounts, classes, trash, bundledFingerprint, now, purger: deps.cachePurger, notices });
 
   // Teacher-vouched resets (#254): class admins vouch, only the site owner's approval sets a password.
-  const resets = new PasswordResetService({ repos, classes, accounts, limiter, now });
+  const resets = new PasswordResetService({ repos, classes, accounts, limiter, now, notices });
   const guests = new GuestService({ repos, auth, limiter, now, trash, scores, firstBlood });
-  const authController = new AuthController({ auth, schedule, stats, events, board, access, resets, audit, guests });
+  const authController = new AuthController({ auth, schedule, stats, events, board, access, resets, audit, guests, notices, classes });
   const runs = new EventRunService({ repos, publicCaseIds: () => Object.keys(secrets.cases), now });
   const gameController = new GameController({ auth, game, access, runs });
   const guestController = new GuestController({ guests });
   const contentController = new ContentController({ cases, access });
   const adminGuard = new AdminAuthService({ adminKey: deps.adminKey, auth });
-  const authorAccess = new AuthorAccessService({ requests: new AuthorRequestRepository(deps.store), accounts: repos.accounts, limiter, now });
+  const authorAccess = new AuthorAccessService({ requests: new AuthorRequestRepository(deps.store), accounts: repos.accounts, limiter, now, notices });
   const overview = new OverviewService({
     repos, authoring, resets, authorRequests: authorAccess, now,
     usage: new UsageService({ cache: new UsageCacheRepository(deps.store), source: deps.usage, now }),
@@ -175,6 +178,7 @@ export const createApp = (deps: AppDeps): App => {
       "/api/me/password": { POST: () => authController.changePassword(req) },
       "/api/me/board": { PUT: () => authController.setBoard(req) },
       "/api/me/recovery-code": { POST: () => authController.regenerateRecoveryCode(req) },
+      "/api/me/notices/read": { POST: () => authController.markNoticesRead(req) },
       "/api/me/cases": { GET: () => contentController.mine(req) },
       "/api/admin/reviews": { GET: () => authorController.reviews(req) },
       "/api/admin/overview": { GET: () => adminController.overview(req) },

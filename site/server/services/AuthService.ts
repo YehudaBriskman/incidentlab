@@ -183,6 +183,8 @@ export class AuthService {
       classLimit: null,
       hiddenFromBoards: false,
       banReason: null,
+      noticesAt: null,
+      noticesReadAt: null,
     };
     // Claim the name first: the conditional write makes uniqueness race-free.
     if (!(await this.repos.usernames.claim(hashedKey, account.id))) throw new AppError(409, "that username is taken", { code: "username-taken" });

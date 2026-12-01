@@ -5,17 +5,23 @@
 // - `header`: the page header row above #app;
 // - `layout`: "fit" pins the page to the content area's height so its panels scroll inside themselves.
 // The content area (main.app-content) is the only scroller besides the nav; the frame itself is 100dvh.
-// It also owns the admin's announcement: a compact dismissible notice at the top of the content area, and the
-// guest banner (#176): a quiet, persistent "create an account" line while the session is a guest.
-import type { LiveEvent } from "../../shared/contract";
+// It also owns the announcements (#228): compact dismissible notices at the top of the content area (the site's,
+// for its audience and case, and on a case's pages the classes' notes scoped to that case), and the guest banner
+// (#176): a quiet "create an account" line on a guest's first page, folded into the account chip after it.
+import { announcementText } from "../../shared/contract";
+import type { Announcement } from "../../shared/contract";
+import { getLang } from "../i18n/i18n";
 import { TG } from "../i18n/strings-game";
+import { TN } from "../i18n/strings-notices";
+import { glancedClasses } from "../lib/challenges";
+import { cachedMyClasses } from "../lib/class-api";
 import { appendChildren, h, html, setChildren, type Child } from "../lib/dom";
 import { cachedEvent, onEventChange } from "../lib/event";
-import { cachedAccount, isGuest, onAccountChange } from "../lib/session";
+import { cachedAccount, isAdmin, isGuest, onAccountChange, onSessionExtrasChange, sessionAnnouncement } from "../lib/session";
 import { TGu } from "../i18n/strings-guest";
-import { banner, openDialog, openSheet, type DialogHandle } from "../lib/overlay";
+import { banner, openDialog, openSheet, type BannerHandle, type DialogHandle } from "../lib/overlay";
 import { ICONS } from "./icons";
-import { showSubNav } from "./nav";
+import { routeParts, showSubNav } from "./nav";
 import { scrollContentTo } from "./scroll";
 import type { PageAside, ViewResult } from "./types";
 
@@ -29,7 +35,7 @@ let asideDrawer: { handle: DialogHandle<string>; content: HTMLElement } | null =
 /** Wires the frame's content area. Call once. */
 export function initFrame(p: Parts): void {
   parts = p;
-  p.notice.append(createAnnouncement(), createGuestBanner());
+  p.notice.append(createAnnouncements(), createGuestBanner());
   window.matchMedia(NARROW).addEventListener("change", (ev) => {
     if (!ev.matches) closeAsideDrawer();
   });
@@ -142,55 +148,187 @@ function restoreAside(open: { handle: DialogHandle<string>; content: HTMLElement
   if (parts !== null && currentAside?.content === open.content && open.content.parentElement !== parts.aside) parts.aside.append(open.content);
 }
 
-/* ---------- the announcement ---------- */
+/* ---------- the announcements (#228) ---------- */
 
-const DISMISSED_KEY = "il.announce.dismissed";
-function readDismissed(): string | null {
+/**
+ * Dismissed announcements, by version: a short hash of everything that makes up one (text in both languages,
+ * level, audience, class, case), so an edit shows again while a reload doesn't. The pre-#228 key held the text.
+ */
+const DISMISSED_KEY = "il.announce.dismissed.v2";
+const LEGACY_DISMISSED_KEY = "il.announce.dismissed";
+const MAX_DISMISSED = 30;
+
+function readDismissed(): string[] {
   try {
-    return window.localStorage.getItem(DISMISSED_KEY);
+    const raw: unknown = JSON.parse(window.localStorage.getItem(DISMISSED_KEY) ?? "[]");
+    return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function readLegacyDismissed(): string | null {
+  try {
+    return window.localStorage.getItem(LEGACY_DISMISSED_KEY);
   } catch {
     return null;
   }
 }
-function writeDismissed(text: string): void {
+function writeDismissed(list: readonly string[]): void {
   try {
-    window.localStorage.setItem(DISMISSED_KEY, text);
+    window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(list.slice(-MAX_DISMISSED)));
   } catch {
     /* storage blocked: the notice just stays dismissed for this page load */
   }
 }
 
-/** The admin's announcement: one compact dismissible banner (lib/overlay.ts); a dismissed text stays dismissed. */
-function createAnnouncement(): HTMLElement {
-  let dismissedText = readDismissed();
-  let currentText: string | null = null;
-  const notice = banner({
-    tone: "info",
-    text: "",
-    dismissible: true,
-    label: TG().announcement,
-    className: "announce",
-    onDismiss: () => {
-      if (currentText === null) return;
-      dismissedText = currentText;
-      writeDismissed(currentText);
-    },
-  });
-  notice.hide();
-  const show = (event: LiveEvent | null): void => {
-    const a = event?.announcement ?? null;
-    currentText = a?.text ?? null;
-    if (a === null || a.text === dismissedText) {
-      notice.hide();
-      return;
+/** FNV-1a, 32 bits, base 36: short and stable; it only tells versions apart, it protects nothing. */
+function versionOf(parts: readonly (string | null)[]): string {
+  let hash = 0x811c9dc5;
+  for (const ch of JSON.stringify(parts)) {
+    hash ^= ch.codePointAt(0) ?? 0;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(36);
+}
+
+/** One banner to show: the site announcement or a class's (on a case route, scoped to that case). */
+type AnnouncementItem = {
+  readonly key: string;
+  readonly version: string;
+  /** an announcement shaped like a pre-#228 one: its text, which the old key may have dismissed */
+  readonly legacyText: string | null;
+  readonly text: string;
+  readonly level: "info" | "warning";
+  readonly label: string;
+};
+
+const itemOf = (a: Announcement, key: string, label: string): AnnouncementItem => ({
+  key,
+  version: versionOf([key, a.text, a.textHe, a.level, a.audience, a.classId, a.caseId]),
+  legacyText: key === "site" && a.textHe === "" && a.audience === "everyone" && a.caseId === null ? a.text : null,
+  text: announcementText(a, getLang()),
+  level: a.level,
+  label,
+});
+
+/** The case id of the route on screen (#/case/<id>/...), or null. */
+const routeCaseId = (): string | null => {
+  const [section, id] = routeParts();
+  return section === "case" && id !== undefined && id !== "" ? id : null;
+};
+
+/**
+ * The site announcement for this visitor on this route: the targeted one from the session call (signed-in players,
+ * a class) or the public one from /api/event (everyone, guests). A guests-only one shows to guests only; a case-
+ * scoped one only on that case's routes.
+ */
+function siteItem(): AnnouncementItem | null {
+  const a = sessionAnnouncement() ?? cachedEvent()?.announcement ?? null;
+  if (a === null) return null;
+  const account = cachedAccount();
+  if (a.audience === "guests" && !isGuest(account)) return null;
+  if ((a.audience === "signed-in" || a.audience === "class") && (account === null || isGuest(account))) return null;
+  if (a.caseId !== null && a.caseId !== routeCaseId()) return null;
+  return itemOf(a, "site", TG().announcement);
+}
+
+/** My classes' announcements scoped to the case on screen (unscoped ones live on home and the class page). */
+type ClassNote = { readonly id: string; readonly name: string; readonly a: Announcement };
+const CLASS_NOTES_MAX_AGE_MS = 10 * 60_000;
+let classNotes: { readonly caseId: string; readonly list: readonly ClassNote[] } | null = null;
+
+function classItems(): AnnouncementItem[] {
+  const caseId = routeCaseId();
+  if (caseId === null || classNotes === null || classNotes.caseId !== caseId) return [];
+  return classNotes.list.map(({ id, name, a }) => itemOf(a, `class:${id}`, TN().classAnnouncement(name)));
+}
+
+/**
+ * The announcements: compact dismissible banners (lib/overlay.ts), one line each on case routes with a More/Less
+ * toggle. A dismissed version stays dismissed. Class notes come from the class lookup the case page already makes
+ * (GET /api/classes, shared and cached 10 minutes): no request of their own.
+ */
+function createAnnouncements(): HTMLElement {
+  const stack = h("div", { class: "announce-stack" });
+  let dismissed = readDismissed();
+  const legacy = readLegacyDismissed();
+  const shown = new Map<string, { readonly handle: BannerHandle; version: string }>();
+
+  const isDismissed = (i: AnnouncementItem): boolean => dismissed.includes(i.version) || (legacy !== null && i.legacyText === legacy);
+
+  const draw = (): void => {
+    const visible = [siteItem(), ...classItems()].filter((i): i is AnnouncementItem => i !== null && !isDismissed(i));
+    const compact = routeCaseId() !== null;
+    for (const [key, entry] of shown) {
+      if (visible.some((i) => i.key === key)) continue;
+      entry.handle.el.remove();
+      shown.delete(key);
     }
-    notice.el.setAttribute("aria-label", TG().announcement);
-    notice.update({ tone: a.level === "warning" ? "warning" : "info", text: a.text });
-    notice.show();
+    for (const item of visible) {
+      let entry = shown.get(item.key);
+      if (entry === undefined) {
+        const key = item.key;
+        const handle = banner({
+          tone: "info",
+          text: "",
+          dismissible: true,
+          expandable: true,
+          label: item.label,
+          className: "announce",
+          onDismiss: () => {
+            const version = shown.get(key)?.version;
+            if (version === undefined) return;
+            dismissed = [...dismissed.filter((v) => v !== version), version];
+            writeDismissed(dismissed);
+            draw();
+          },
+        });
+        handle.el.dataset.announce = key;
+        entry = { handle, version: item.version };
+        shown.set(key, entry);
+      }
+      entry.version = item.version;
+      entry.handle.el.setAttribute("aria-label", item.label);
+      entry.handle.update({ tone: item.level === "warning" ? "warning" : "info", text: item.text });
+      stack.append(entry.handle.el); // keeps the order: the site announcement first, then the classes'
+      entry.handle.show();
+      entry.handle.setCompact(compact);
+    }
   };
-  show(cachedEvent()); // a remembered event draws at first paint (no layout shift); polling then updates it
-  onEventChange(show);
-  return notice.el;
+
+  const loadClassNotes = (): void => {
+    const caseId = routeCaseId();
+    const account = cachedAccount();
+    if (caseId === null || account === null || isGuest(account) || isAdmin(account)) return;
+    if (classNotes?.caseId === caseId) return;
+    // The same shared copy the case page reads (components/classEventStatus.ts, at most ten minutes old).
+    cachedMyClasses(account.id, CLASS_NOTES_MAX_AGE_MS)
+      .then((summaries) => {
+        if (routeCaseId() !== caseId) return;
+        const list = glancedClasses(summaries).flatMap((c): ClassNote[] => {
+          const a = c.glance.event.announcement;
+          return a !== null && a.caseId === caseId ? [{ id: c.id, name: c.name, a }] : [];
+        });
+        classNotes = { caseId, list };
+        draw();
+      })
+      .catch(() => undefined);
+  };
+
+  draw(); // a remembered event draws at first paint (no layout shift); polling then updates it
+  onEventChange(draw);
+  onSessionExtrasChange(draw);
+  onAccountChange(() => {
+    classNotes = null;
+    loadClassNotes();
+    draw();
+  });
+  window.addEventListener("hashchange", () => {
+    loadClassNotes();
+    draw(); // a route change re-scopes and re-folds; a language switch re-labels
+  });
+  loadClassNotes();
+  return stack;
 }
 
 /* ---------- the guest banner (#176) ---------- */
@@ -227,10 +365,33 @@ export async function confirmGuestSignOut(): Promise<boolean> {
   return choice === "leave";
 }
 
+/** Set once a guest has seen the note in full (#228); from then on it lives in the account chip. */
+const GUEST_NOTE_KEY = "il.guestNote.seen";
+/** A page the guest left sooner than this (a redirect right after the guest started) doesn't count as the view. */
+const GUEST_NOTE_MIN_VIEW_MS = 1500;
+function guestNoteSeen(): boolean {
+  try {
+    return window.localStorage.getItem(GUEST_NOTE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function markGuestNoteSeen(): void {
+  try {
+    window.localStorage.setItem(GUEST_NOTE_KEY, "1");
+  } catch {
+    /* storage blocked: the note shows once per page load instead */
+  }
+}
+
+/** The page on screen, without its sub-route: a case's stages, Toolbox and Explorer are one page here. */
+const pageKey = (): string => routeParts().slice(0, 2).join("/");
+
 /**
- * The guests' one quiet, persistent prompt (#227): on every page while the session is a guest, saying plainly that
- * the progress lives only in this browser and idle guests are deleted. Not dismissible, since the progress is at
- * stake; the louder asks come only at the right moments (a solved stage, the debrief: views/guestSave.ts).
+ * The guests' one quiet prompt (#227), saying plainly that the progress lives only in this browser and idle guests
+ * are deleted. Not dismissible, since the progress is at stake. #228: it shows in full on the first page a guest
+ * sees; from the next page on it folds into the account chip (a marker on the avatar, the same note at the top of
+ * the account menu: shell/accountMenu.ts). The louder asks come only at the right moments (views/guestSave.ts).
  */
 function createGuestBanner(): HTMLElement {
   const notice = banner({
@@ -238,20 +399,34 @@ function createGuestBanner(): HTMLElement {
     text: TGu().bannerText,
     label: TGu().bannerLabel,
     className: "guest-banner",
+    expandable: true,
     action: { label: () => TGu().createAccount, run: openGuestUpgrade },
     secondaryAction: { label: () => TGu().signIn, run: openKeepProgress },
   });
+  let state: { kind: "unseen" } | { kind: "showing"; page: string; since: number } | { kind: "folded" } = guestNoteSeen() ? { kind: "folded" } : { kind: "unseen" };
   const draw = (): void => {
     if (!isGuest(cachedAccount())) {
+      notice.hide();
+      return;
+    }
+    if (state.kind === "unseen") {
+      state = { kind: "showing", page: pageKey(), since: Date.now() };
+      markGuestNoteSeen();
+    } else if (state.kind === "showing" && state.page !== pageKey()) {
+      // A page left at once was not a view: "Play as a guest first" starts the guest and then opens the case.
+      state = Date.now() - state.since < GUEST_NOTE_MIN_VIEW_MS ? { kind: "showing", page: pageKey(), since: Date.now() } : { kind: "folded" };
+    }
+    if (state.kind === "folded") {
       notice.hide();
       return;
     }
     notice.el.setAttribute("aria-label", TGu().bannerLabel);
     notice.update({ text: TGu().bannerText });
     notice.show();
+    notice.setCompact(routeCaseId() !== null);
   };
   draw();
   onAccountChange(draw);
-  window.addEventListener("hashchange", draw); // re-label on language change
+  window.addEventListener("hashchange", draw); // folds on the next page, re-labels on a language change
   return notice.el;
 }

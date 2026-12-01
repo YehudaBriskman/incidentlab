@@ -188,10 +188,14 @@ function createStatusChip(): HTMLElement {
       chip.hidden = false;
       chip.className = `status-chip is-event is-site is-${phase}`;
       chip.removeAttribute("href");
-      label.hidden = false;
+      // #228: the chip always names the event, also on a phone where the label is hidden: an unnamed event is
+      // called "Site event" in the name slot instead (and the label then stays out, so it isn't said twice).
+      const named = event.name.length > 0;
+      label.hidden = !named;
       label.textContent = TCT().chipSite;
-      if (title.textContent !== event.name) title.textContent = event.name; // textContent only: admin-authored
-      title.hidden = event.name.length === 0;
+      const shown = named ? event.name : TCT().chipSite; // textContent only: admin-authored
+      if (title.textContent !== shown) title.textContent = shown;
+      title.hidden = false;
       time.hidden = eventText === "";
       time.textContent = eventText;
       const full = TCT().chipSiteFull(event.name, eventText);

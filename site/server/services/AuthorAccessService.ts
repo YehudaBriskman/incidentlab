@@ -12,6 +12,7 @@ import type { AuthorRequestRecord, AuthorRequestRepository } from "../repositori
 import { mapWithConcurrency } from "../repositories/KvStore.ts";
 import type { AccountRepository } from "../repositories/repositories.ts";
 import { ACCOUNT_ID_PATTERN } from "./crypto.ts";
+import type { Notifier } from "./NoticeService.ts";
 import type { RateLimitRule, RateLimiter } from "./RateLimiter.ts";
 
 export const AUTHOR_REQUEST_LIMIT: RateLimitRule = { bucket: "author-request", max: 3, windowMs: 24 * 60 * 60_000, message: "you asked for author access a few times today; the owner has your request" };
@@ -24,7 +25,11 @@ export class AuthorAccessService {
   private readonly limiter: RateLimiter;
   private readonly now: () => Date;
 
-  constructor(deps: { requests: AuthorRequestRepository; accounts: AccountRepository; limiter: RateLimiter; now: () => Date }) {
+  private readonly notices: Notifier | null;
+
+  /** `notices` (#233) tells the player when the owner grants or declines the request. */
+  constructor(deps: { requests: AuthorRequestRepository; accounts: AccountRepository; limiter: RateLimiter; now: () => Date; notices?: Notifier }) {
+    this.notices = deps.notices ?? null;
     this.requests = deps.requests;
     this.accounts = deps.accounts;
     this.limiter = deps.limiter;
@@ -76,10 +81,11 @@ export class AuthorAccessService {
   }
 
   /** The owner decided: the request is gone either way (the role change itself is AccountAdminService.setRole). */
-  async close(accountId: string): Promise<void> {
+  async close(accountId: string, outcome: "granted" | "declined"): Promise<void> {
     if (!ACCOUNT_ID_PATTERN.test(accountId)) throw new AppError(400, "invalid account id");
     if ((await this.requests.get(accountId)) === null) throw noRequest();
     await this.requests.delete(accountId);
+    await this.notices?.notify(accountId, { kind: outcome === "granted" ? "author-access-granted" : "author-access-declined" });
   }
 
   /** Throws 404 unless the account has an open request (checked before the owner's grant changes the role). */

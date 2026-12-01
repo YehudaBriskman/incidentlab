@@ -19,6 +19,7 @@ import type { Repositories } from "../repositories/repositories.ts";
 import type { AccountAdminService } from "./AccountAdminService.ts";
 import type { ClassActor, ClassService } from "./ClassService.ts";
 import { ACCOUNT_ID_PATTERN, sha256Hex } from "./crypto.ts";
+import type { Notifier } from "./NoticeService.ts";
 import type { RateLimitRule, RateLimiter } from "./RateLimiter.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,13 +38,18 @@ export class PasswordResetService {
   private readonly limiter: RateLimiter;
   private readonly now: () => Date;
 
+  private readonly notices: Notifier | null;
+
   constructor(deps: {
     repos: Repositories;
     classes: Pick<ClassService, "requireClassAdmin">;
     accounts: Pick<AccountAdminService, "resetPassword">;
     limiter: RateLimiter;
     now: () => Date;
+    /** #233: tells the student, once they are back in, that their teacher holds the temporary password */
+    notices?: Notifier;
   }) {
+    this.notices = deps.notices ?? null;
     this.repos = deps.repos;
     this.classes = deps.classes;
     this.accounts = deps.accounts;
@@ -180,6 +186,8 @@ export class PasswordResetService {
       throw error;
     }
     const username = (await this.repos.accounts.get(accountId))?.data.username ?? accountId;
+    const vouch = vouches[0];
+    await this.notices?.notify(accountId, { kind: "password-reset-approved", classId: vouch?.classId ?? null, className: vouch?.className ?? null });
     return { temporaryPassword, username, vouchedBy: [...new Set(vouches.map((v) => v.byUsername))] };
   }
 
