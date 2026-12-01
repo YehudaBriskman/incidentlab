@@ -438,7 +438,7 @@ function draw(root: HTMLElement, isOwner: boolean): void {
       h("h1", {}, TAu().title),
       h("p", { class: "muted" }, TAu().lead),
       h("p", { class: "muted" }, TRv().privateLead),
-      isOwner ? h("p", {}, h("a", { class: "btn btn-outline", href: "#/admin/reviews" }, TRv().reviewQueueLink)) : null,
+      isOwner ? h("p", {}, h("a", { class: "btn", href: "#/admin/reviews" }, TRv().reviewQueueLink)) : null,
       packageGuide(),
       form,
       h("h2", { id: "author-cases-h", class: "section-title" }, TAu().casesTitle),

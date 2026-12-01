@@ -836,8 +836,6 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
   .funnel-done { forced-color-adjust: none; background: Highlight; }
   /* the just-updated flash is a fading tint: keep a visible edge while the class is on */
   .is-flash > :is(td, th), .is-flash.player-card { outline: 2px solid Highlight; outline-offset: -2px; }
-  .admin-rail-link[aria-current] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
-  .admin-rail-badge { border: 1px solid CanvasText; }
   .admin-table tr.is-warn > :first-child, .admin-table tr.is-alert > :first-child,
   .stats-q-table tr.is-hardest > :first-child { border-inline-start: 3px solid CanvasText; }
   .help-item, .pending-item, .player-card, .acct-card, .cal-day { border: 1px solid CanvasText; }

@@ -8,7 +8,7 @@
    ===================================================================== */
 
 /* ---- shared: page header, meta, numbers, the info dot ---- */
-:is(.case-head-title, .stats-page, .author-page, .toolbox-page, .lb-page:not(.is-projector) .lb-head, .center-card) h1 {
+:is(.stats-page, .author-page, .toolbox-page, .lb-page:not(.is-projector) .lb-head, .center-card) h1 {
   font-size: var(--type-page-title-compact-size); font-weight: 700; letter-spacing: var(--type-page-title-compact-track); line-height: var(--type-page-title-compact-lh);
 }
 .page-meta, .player-tag { margin: 0; font-size: var(--type-small-size); color: var(--text-muted); }
@@ -26,7 +26,6 @@
 
 /* ---- case header: title, the stage row, progress; spacing instead of a rule ---- */
 .case-head { border-bottom: 0; padding-block: 0; margin-bottom: var(--gap-section); }
-.case-head-title { margin-block: var(--gap-related) var(--gap-stack); }
 .progress { margin-top: var(--gap-stack); }
 .progress-track { block-size: 6px; border-radius: var(--radius-pill); background: var(--fill-track); }
 .progress-fill { border-radius: var(--radius-pill); }
@@ -137,17 +136,10 @@
 .cmd-shells-legend { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* toolbox: the "This stage (n)" filter chip */
-.tb-chip {
-  display: inline-flex; align-items: center; min-block-size: var(--control-xs); margin-block-start: var(--space-2); padding: 0 var(--space-3);
-  border: 0; border-radius: var(--radius-pill); background: var(--fill-inset); color: var(--text-2);
-  font: inherit; font-size: var(--type-small-size); font-weight: 500; cursor: pointer;
-}
-.tb-chip:hover { color: var(--text-1); }
-.tb-chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; box-shadow: inset 0 0 0 1px var(--edge-selected); }
-@media (pointer: coarse) { .tb-chip, .cmd-shell-opt { min-block-size: var(--target-min); } }
+@media (pointer: coarse) { .cmd-shell-opt { min-block-size: var(--target-min); } }
 @media (forced-colors: active) {
-  .tb-chip, .cmd-shells-track { border: 1px solid CanvasText; }
-  :is(.tb-chip[aria-pressed="true"], .cmd-shell-opt:has(input:checked)) { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: none; }
+  .cmd-shells-track { border: 1px solid CanvasText; }
+  :is(.cmd-shell-opt:has(input:checked)) { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: none; }
 }
 
 /* ---- phones (#132, #218, #281): the answer bar pinned to the bottom edge while the real field is off screen
