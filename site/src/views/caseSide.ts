@@ -1,5 +1,5 @@
 // The Question tab's side column (#300): beside the reading card above 1200px, so the stage's working material is
-// in view next to the question instead of under the fold. It holds the stage's Explorer tip with "Open in Evidence"
+// in view next to the question instead of under the fold. It holds the stage's Explorer tip (bought for points) with "Open in Evidence"
 // (the tip's file and filters preset), this stage's commands as compact rows (each opens its row on the Commands
 // tab) and the hints the player bought. Below 1200px only the tip shows, under the card; the commands and hints
 // have their own tabs there. Hint texts come from `progress.unlocked`, so only bought ones ever reach the page, and
@@ -9,6 +9,7 @@ import type { Case, Question } from "../../shared/case";
 import { h } from "../lib/dom";
 import { tipPreset, tipQuery } from "../lib/stage-tip";
 import { prose } from "./caseParts";
+import { boughtTip, tipOffer } from "./explorerTip";
 import { T } from "../i18n/strings-player";
 import { TP } from "../i18n/strings-play";
 import { TW } from "../i18n/strings-case";
@@ -24,6 +25,8 @@ export type StageSideInput = {
   readonly openCommand: (toolId: string) => void;
   readonly openCommands: () => void;
   readonly openHints: () => void;
+  /** Redraws after the tip is bought. */
+  readonly onProgress: (next: ProgressView) => void;
 };
 
 /** The side column, or null when the stage has nothing to put in it (no tip, no commands, no hints). */
@@ -32,23 +35,26 @@ export function stageSide(input: StageSideInput): HTMLElement | null {
   const stage = q.stage;
   const headId = `q-side-${id}`;
 
-  const tip =
-    stage !== undefined && stage.explorerTip !== ""
+  const text = boughtTip(progress, id);
+  const offer = text === null ? tipOffer({ caseId: c.id, id, q, progress, onProgress: input.onProgress }) : null;
+  const body =
+    text !== null
       ? (() => {
-          const preset = tipPreset(stage.explorerTip, c.evidence.map((e) => e.path));
+          const preset = tipPreset(text, c.evidence.map((e) => e.path));
           const query = preset === null ? null : tipQuery(preset);
-          return h(
-            "section",
-            { class: "tip q-side-tip", "aria-labelledby": `${headId}-tip` },
-            h("h3", { id: `${headId}-tip` }, T().inExplorer),
-            prose("prose", stage.explorerTip),
+          return [
+            prose("prose", text),
             h(
               "button",
               { type: "button", class: "btn btn-sm q-side-open", "data-preset": query ?? "", onclick: () => input.openEvidence(query) },
               TW().sideOpenEvidence,
             ),
-          );
+          ];
         })()
+      : offer;
+  const tip =
+    body !== null
+      ? h("section", { class: "tip q-side-tip", "aria-labelledby": `${headId}-tip` }, h("h3", { id: `${headId}-tip` }, T().inExplorer), body)
       : null;
 
   const ids = stage?.tools ?? [];

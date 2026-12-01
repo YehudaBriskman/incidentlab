@@ -13,19 +13,20 @@ export type StageScoreInput = {
   readonly basePoints: number;
   readonly hintCosts: readonly number[];
   readonly targetSeconds: number;
-  readonly stage: Pick<StageProgress, "hintsRevealed" | "wrongAttempts" | "commandsRevealed">;
+  readonly stage: Pick<StageProgress, "hintsRevealed" | "wrongAttempts" | "commandsRevealed" | "tipRevealed">;
   readonly solveSeconds: number;
   readonly isFirstBlood: boolean;
 };
 
 export const scoreStage = (input: StageScoreInput): ScoreBreakdown => {
   const { stage } = input;
-  const hints = -input.hintCosts.slice(0, stage.hintsRevealed).reduce((sum, cost) => sum + cost, 0);
+  const tip = stage.tipRevealed ? SCORING.EXPLORER_TIP_COST : 0;
+  const hints = -input.hintCosts.slice(0, stage.hintsRevealed).reduce((sum, cost) => sum + cost, tip);
   const commands = -SCORING.COMMAND_COST * stage.commandsRevealed;
   const wrong = -Math.min(SCORING.WRONG_CAP, SCORING.WRONG_COST * stage.wrongAttempts);
   const penalised = Math.max(0, input.basePoints + hints + commands + wrong);
   const time = timeBonus(input.solveSeconds, input.targetSeconds);
-  const isClean = stage.hintsRevealed === 0 && stage.commandsRevealed === 0 && stage.wrongAttempts === 0;
+  const isClean = stage.hintsRevealed === 0 && !stage.tipRevealed && stage.commandsRevealed === 0 && stage.wrongAttempts === 0;
   const clean = isClean ? SCORING.CLEAN_BONUS : 0;
   const firstBlood = input.isFirstBlood ? SCORING.FIRST_BLOOD_BONUS : 0;
   return {

@@ -458,6 +458,12 @@ export async function revealHint(caseId: string, questionId: QuestionId, expecte
   return progressOnly(await caseWrite(caseId, () => request("POST", casePath(caseId, "hint"), ProgressResponseSchema, body), progressOnly));
 }
 
+/** Buys the active stage's Explorer tip (EXPLORER_TIP_COST; free when already bought). */
+export async function revealTip(caseId: string, questionId: QuestionId): Promise<ProgressView> {
+  const body = playBody(caseId, { questionId });
+  return progressOnly(await caseWrite(caseId, () => request("POST", casePath(caseId, "reveal-tip"), ProgressResponseSchema, body), progressOnly));
+}
+
 export async function revealAnswer(caseId: string, questionId: QuestionId): Promise<ProgressView> {
   return progressOnly(await caseWrite(caseId, () => request("POST", casePath(caseId, "reveal"), ProgressResponseSchema, playBody(caseId, { questionId })), progressOnly));
 }

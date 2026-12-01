@@ -41,6 +41,7 @@ export const emptyStage = (): StageProgress => ({
   points: 0,
   revealedAnswer: null,
   commandsRevealed: 0,
+  tipRevealed: false,
   breakdown: null,
   solvedAnswer: null,
 });
@@ -227,6 +228,20 @@ export class GameService {
     });
   }
 
+  /** Buys the stage's Explorer tip on the active stage. Free if already bought or the case is done. */
+  async revealTip(ctx: PlayContext, questionId: QuestionId): Promise<ProgressView> {
+    const secrets = this.caseSecrets(ctx.caseId);
+    if (!secrets.tips?.[questionId]) throw new AppError(404, "this stage has no Explorer tip", { code: "not-found" });
+    return this.mutate(ctx, (record) => {
+      if (record.completedAt !== null || this.stage(record, questionId).tipRevealed) {
+        return { result: this.toView(record, ctx), changed: false };
+      }
+      const stage = this.requireActive(record, ctx, questionId);
+      record.stages[questionId] = { ...stage, tipRevealed: true };
+      return { result: this.toView(record, ctx), changed: true };
+    });
+  }
+
   async reveal(ctx: PlayContext, questionId: QuestionId): Promise<ProgressView> {
     const secrets = this.caseSecrets(ctx.caseId);
     const view = await this.mutate(ctx, (record) => {
@@ -289,8 +304,11 @@ export class GameService {
     const isComplete = record.completedAt !== null;
     const hints: ProgressView["unlocked"]["hints"] = {};
     const commands: ProgressView["unlocked"]["commands"] = {};
+    const tips: ProgressView["unlocked"]["tips"] = {};
     if (options.includeUnlocked) {
       for (const q of QUESTION_ORDER) {
+        const tip = secrets.tips?.[q];
+        if (tip && (isComplete || stages[q].tipRevealed)) tips[q] = ctx.lang === "he" && tip.he ? tip.he : tip.en;
         const texts = secrets.hints[q] ?? [];
         const shown = isComplete ? texts.length : stages[q].hintsRevealed;
         if (shown > 0) hints[q] = texts.slice(0, shown).map((t) => (ctx.lang === "he" && t.he ? t.he : t.en));
@@ -314,7 +332,7 @@ export class GameService {
       completionBonus: record.completionBonus,
       stages,
       commandsRevealed: record.commandsRevealed,
-      unlocked: { hints, commands },
+      unlocked: { hints, tips, commands },
       run: ctx.run ? { classId: ctx.run.classId, className: ctx.run.className, eventKey: ctx.run.eventKey } : null,
     };
   }

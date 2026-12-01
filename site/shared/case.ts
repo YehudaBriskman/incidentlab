@@ -22,6 +22,9 @@ export const StageSchema = z.object({
   lookFor: z.array(z.string()).max(4),  // 2–4 short bullet pointers (no answers)
   tools: z.array(z.string()),           // toolbox item ids relevant to this stage
   explorerTip: z.string(),              // how to do it in the in-browser Evidence Explorer
+  // Paid content: the API serves `explorerTip` empty and sets this when the stage has one to buy
+  // (SCORING.EXPLORER_TIP_COST); the text then arrives in `progress.unlocked.tips`.
+  hasExplorerTip: z.boolean().optional(),
 });
 
 export const QuestionSchema = z.object({

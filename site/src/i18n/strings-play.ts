@@ -79,6 +79,11 @@ const en = {
   cmdTitle: "Reveal the full command?",
   cmdConfirm: (cost: number): string => `Yes, spend ${cost} pts`,
 
+  // the stage's Explorer tip (paid)
+  tipBuy: (cost: number): string => `Show how to do it (−${cost} pts)`,
+  tipTitle: "Show the Explorer walkthrough?",
+  tipShownAnnounce: "Explorer walkthrough shown",
+
   // reveal the answer
   revealAnswer: (completion: number, completionOpen: boolean): string =>
     `Stuck? Reveal the answer (0 pts for this stage${completionOpen ? `, −${completion} completion bonus` : ""})`,

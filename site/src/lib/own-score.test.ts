@@ -11,7 +11,7 @@ const stage = (over: Partial<StageProgress> = {}): StageProgress => ({
   wrongAttempts: 0,
   points: 0,
   revealedAnswer: null,
-  commandsRevealed: 0,
+  commandsRevealed: 0, tipRevealed: false,
   breakdown: null,
   solvedAnswer: null,
   ...over,
@@ -30,7 +30,7 @@ const progress = (stages: Partial<ProgressView["stages"]>, over: Partial<Progres
   completionBonus: 0,
   stages: { q1: stage(), q2: locked(), q3: locked(), q4: locked(), q5: locked(), q6: locked(), ...stages },
   commandsRevealed: {},
-  unlocked: { hints: {}, commands: {} },
+  unlocked: { hints: {}, tips: {}, commands: {} },
   run: null,
   ...over,
 });

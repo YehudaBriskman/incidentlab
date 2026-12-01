@@ -73,6 +73,11 @@ export const he: PlayStrings = {
   cmdTitle: "לחשוף את הפקודה המלאה?",
   cmdConfirm: (cost: number): string => `כן, להוציא ${cost} נק'`,
 
+  // the stage's Explorer tip (paid)
+  tipBuy: (cost: number): string => `הצגת הדרך לביצוע (\u2066−${cost}\u2069 נק')`,
+  tipTitle: "להציג את ההדרכה ל-Explorer?",
+  tipShownAnnounce: "ההדרכה ל-Explorer מוצגת",
+
   revealAnswer: (completion: number, completionOpen: boolean): string =>
     `תקועים? חשיפת התשובה (0 נק' לשלב${completionOpen ? `, ${ltr(`−${completion}`)} בונוס סיום` : ""})`,
   revealPrompt: (stage: number, completion: number, completionOpen: boolean): string =>

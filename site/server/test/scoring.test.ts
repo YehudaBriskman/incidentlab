@@ -14,17 +14,17 @@ test("time bonus: full within target, fades linearly to 0 at 3x", () => {
 
 test("stage score: penalties floor at 0, bonuses on top", () => {
   const base = { basePoints: 100, hintCosts: [10, 20, 40], targetSeconds: 600, solveSeconds: 300, isFirstBlood: false };
-  const clean = scoreStage({ ...base, stage: { hintsRevealed: 0, wrongAttempts: 0, commandsRevealed: 0 } });
+  const clean = scoreStage({ ...base, stage: { hintsRevealed: 0, wrongAttempts: 0, commandsRevealed: 0, tipRevealed: false } });
   assert.deepEqual([clean.total, clean.clean, clean.time], [140, 10, 30]);
 
-  const messy = scoreStage({ ...base, stage: { hintsRevealed: 2, wrongAttempts: 3, commandsRevealed: 2 } });
+  const messy = scoreStage({ ...base, stage: { hintsRevealed: 2, wrongAttempts: 3, commandsRevealed: 2, tipRevealed: false } });
   assert.deepEqual([messy.hints, messy.wrong, messy.commands, messy.clean], [-30, -6, -10, 0]);
   assert.equal(messy.total, 100 - 30 - 6 - 10 + 30);
 
-  const capped = scoreStage({ ...base, stage: { hintsRevealed: 0, wrongAttempts: 50, commandsRevealed: 0 } });
+  const capped = scoreStage({ ...base, stage: { hintsRevealed: 0, wrongAttempts: 50, commandsRevealed: 0, tipRevealed: false } });
   assert.equal(capped.wrong, -SCORING.WRONG_CAP);
 
-  const floored = scoreStage({ ...base, solveSeconds: 5000, isFirstBlood: true, stage: { hintsRevealed: 3, wrongAttempts: 20, commandsRevealed: 10 } });
+  const floored = scoreStage({ ...base, solveSeconds: 5000, isFirstBlood: true, stage: { hintsRevealed: 3, wrongAttempts: 20, commandsRevealed: 10, tipRevealed: false } });
   assert.equal(floored.total, 0 + 0 + 0 + 15); // penalised base floors at 0, first blood still counts
 });
 
@@ -39,4 +39,14 @@ test("old progress records (pre scoring v2) still parse", () => {
   assert.equal(parsed.stages.q1?.commandsRevealed, 0);
   assert.deepEqual(parsed.commandsRevealed, {});
   assert.equal(parsed.completionBonus, 0);
+});
+
+test("the Explorer tip costs EXPLORER_TIP_COST on the hints line and ends the clean bonus", () => {
+  const breakdown = scoreStage({
+    basePoints: 100, hintCosts: [10, 20], targetSeconds: 60, solveSeconds: 600, isFirstBlood: false,
+    stage: { hintsRevealed: 1, wrongAttempts: 0, commandsRevealed: 0, tipRevealed: true },
+  });
+  assert.equal(breakdown.hints, -(10 + SCORING.EXPLORER_TIP_COST));
+  assert.equal(breakdown.clean, 0);
+  assert.equal(breakdown.total, 100 - 10 - SCORING.EXPLORER_TIP_COST);
 });

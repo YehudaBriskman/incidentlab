@@ -66,6 +66,8 @@ export type AccountView = z.infer<typeof AccountViewSchema>;
 // A revealed stage scores 0.
 export const SCORING = {
   COMMAND_COST: 5,
+  /** the stage's "In the Explorer" walkthrough; shown on the score breakdown's hints line */
+  EXPLORER_TIP_COST: 50,
   WRONG_COST: 2,
   WRONG_CAP: 20,
   TIME_BONUS_MAX: 30,
@@ -103,6 +105,7 @@ export const StageProgressSchema = z.object({
   wrongAttempts: z.number().int().min(0),
   points: z.number().int().min(0),    // awarded points (0 until solved) = breakdown.total
   revealedAnswer: z.string().nullable(), // only set when status === "revealed"
+  tipRevealed: z.boolean().default(false), // the Explorer tip was bought on this stage
   commandsRevealed: z.number().int().min(0).default(0), // full commands paid for while this stage was active
   breakdown: ScoreBreakdownSchema.nullable().default(null), // set when solved (null for stages scored before v2)
   /**
@@ -141,6 +144,8 @@ export const ProgressViewSchema = z.object({
   /** Paid-for content in the requested language. Everything is unlocked once the case is completed. */
   unlocked: z.object({
     hints: z.partialRecord(QuestionIdSchema, z.array(z.string())),
+    /** the bought Explorer tips; older servers omit it */
+    tips: z.partialRecord(QuestionIdSchema, z.string()).default({}),
     /** `lab`: the lab image variant (#149), null when the item has none; older servers omit it */
     commands: z.record(z.string(), z.object({ command: z.string(), powershell: z.string().nullable(), lab: z.string().nullable().default(null) })),
   }),
@@ -614,6 +619,7 @@ export type TodayResponse = z.infer<typeof TodayResponseSchema>;
 // The optional `expected*` fields (#202, #203) name what the client believes it is buying. When the server's state
 // differs (another tab bought it, a retried request already did), the route charges nothing and answers 409 code
 // "stale" with the current `progress` in the error body. Clients that leave them out keep the old behaviour.
+// POST /api/cases/:caseId/reveal-tip {questionId} -> {progress}  (−50 on the active stage; free if already bought)
 // GET  /api/cases/:caseId/debrief?lang=en|he -> {markdown}  (403 until every stage is finished)
 // Event runs (#253): every route above takes an optional run, `run: {classId}` in a POST body and `?run=<classId>`
 // on a GET. It plays that class's live event run instead of the player's own record: a separate record that counts

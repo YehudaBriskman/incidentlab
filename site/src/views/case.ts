@@ -757,6 +757,7 @@ function startCase(root: HTMLElement, c: Case): void {
       openCommand,
       openCommands: () => ws.show("commands", { focusTab: true }),
       openHints: () => ws.show("hints", { focusTab: true }),
+      onProgress: (next) => update(next, id),
     });
 
     // "Need help?" points to the Hints tab, which owns buying a hint and revealing the answer (F5).

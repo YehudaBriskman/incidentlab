@@ -13,12 +13,13 @@ const PASSWORD = "e2e-password-123";
 const TIP_FILE = "nginx/access.log";
 const TIP_FILTER = '" 5\\d\\d ';
 
-/** A new player with setup done (Stage 1 active), optionally with Stage 1's first hint bought. */
-async function newPlayer(page: Page, opts: { lang?: "en" | "he"; hint?: boolean } = {}): Promise<void> {
+/** A new player with setup done (Stage 1 active), optionally with Stage 1's first hint and Explorer tip bought. */
+async function newPlayer(page: Page, opts: { lang?: "en" | "he"; hint?: boolean; tip?: boolean } = {}): Promise<void> {
   expect((await page.request.post("/api/auth/register", { data: { username: randomUsername("side"), password: PASSWORD } })).status()).toBe(201);
   expect((await page.request.get(`/api/cases/${CASE_ID}/progress`)).status()).toBe(200);
   expect((await page.request.post(`/api/cases/${CASE_ID}/setup-done`, { data: {} })).status()).toBe(200);
   if (opts.hint === true) expect((await page.request.post(`/api/cases/${CASE_ID}/hint`, { data: { questionId: "q1", expectedHint: 0 } })).status()).toBe(200);
+  if (opts.tip !== false) expect((await page.request.post(`/api/cases/${CASE_ID}/reveal-tip`, { data: { questionId: "q1" } })).status()).toBe(200);
   await page.addInitScript((l) => localStorage.setItem("il.lang", l), opts.lang ?? "en");
 }
 
@@ -97,6 +98,19 @@ test.describe("the Question tab's side column (#300)", () => {
     await expect(page.locator(".ex-title")).toHaveText(TIP_FILE);
     await expect(quick(page)).toHaveValue(TIP_FILTER);
     await expect(page.getByRole("textbox", { name: "Step 2 filter text" })).toHaveCount(0);
+  });
+
+  test("the tip stays hidden until bought for 50 points", async ({ page }) => {
+    await newPlayer(page, { tip: false });
+    await page.goto(`/#/case/${CASE_ID}?tab=question`);
+    const buy = side(page).getByRole("button", { name: "Show how to do it (−50 pts)" });
+    await expect(buy).toBeVisible();
+    await expect(side(page).locator(".q-side-tip")).not.toContainText(TIP_FILE);
+    await buy.click();
+    await page.getByRole("button", { name: "Yes, spend 50 pts" }).click();
+    await expect(side(page).locator(".q-side-tip")).toContainText(TIP_FILE);
+    await expect(side(page).getByRole("button", { name: "Open in Evidence" })).toBeVisible();
+    await expect(buy).toHaveCount(0);
   });
 
   test("below 1200px the page keeps one column: the tip under the card, no commands or hints", async ({ page }) => {
