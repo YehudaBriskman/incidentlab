@@ -14,6 +14,7 @@ import type {
   StageProgress,
   UserStats,
 } from "../../shared/contract.ts";
+import { AppError } from "../domain/types.ts";
 import type { AccountRecord, ProgressRecord, Secrets } from "../domain/types.ts";
 import { periodStart } from "../domain/period.ts";
 import { boardTotals } from "../domain/score.ts";
@@ -355,6 +356,8 @@ export class StatsService {
    * board needs no progress record.
    */
   async leaderboard(input: { caseId: string | null; frozenAt: string | null; period?: LeaderboardPeriod }): Promise<LeaderboardResponse> {
+    // A case id that names no published case is a 404, not an empty (and CDN-cacheable) board (audit C-11).
+    if (input.caseId !== null && !this.secrets.cases[input.caseId]) throw new AppError(404, "unknown case", { code: "unknown-case" });
     const cutoff = input.frozenAt;
     const period = input.period ?? "all";
     // The week and month boards (#239) cut the same summaries at the period's start: no extra record per player.
