@@ -63,6 +63,11 @@ Evidence rules:
   first/last match, unique values by regex capture group, histogram by regex capture group, JSON pretty view, CSV table).
 - `successNote`: the "why this matters" lesson, in markdown. Sealed like the tip: the content API serves it empty and
   the player gets it in `progress.unlocked.notes` once the stage is solved or revealed, so it may name the answer.
+- `aiCoach` (optional, at most 400 characters, `z.string().max(400).optional()` on the question, in each language
+  file): one coaching pointer for AI assistants (#336). **Technique only**: which kind of source, which field or
+  idea, which tool family to try. Never the answer, never a value that narrows it down, never a full command. It is
+  public: it goes into the content API and, through `scripts/ai-notes.mts`, into the pack's agent files as the
+  "Coaching pointers per stage" list.
 
 ## Case JSON fields
 
@@ -111,7 +116,7 @@ or committed.
 
 | Entry | What | Schema |
 |---|---|---|
-| `manifest.json` | `schemaVersion` (1), `id`, `version`, `langs` (unique, includes `en`), and `evidence`: one entry per file with `path`, `format`, `size`, `sha256`, `chunks` and `explorer` | `CasePackageManifestSchema` |
+| `manifest.json` | `schemaVersion` (1), `id`, `version`, `langs` (unique, includes `en`), and `evidence`: one entry per file with `path`, `format`, `size`, `sha256`, `chunks`, `explorer` and `meta` | `CasePackageManifestSchema` |
 | `content.<lang>.json` | Public content, one per manifest language: the case JSON with hint texts and `command`/`powershell`/`lab` removed (`stripPaidContent`) | `CaseContentSchema` |
 | `sealed/answers.json` | `{qN: answer}`, normalized with `normalizeAnswer` | `CaseSealedSchema.answers` |
 | `sealed/hints.json` | `{qN: [{en, he}]}`, hint texts in order (`he` is `null` without a translation) | `CaseSealedSchema.hints` |
@@ -124,7 +129,25 @@ or committed.
 Manifest evidence entries:
 - `path` is relative to `build/evidence/<id>/` (POSIX, no leading `/`, no `.` or `..` segments) and unique;
 - `format` comes from the case JSON's `evidence` list, or from the extension for binaries it does not list;
-- `chunks` is `ceil(size / 4 MiB)`; `explorer` is false for the binary extensions the Explorer skips.
+- `chunks` is `ceil(size / 4 MiB)`; `explorer` is false for the binary extensions the Explorer skips;
+- `meta` (optional, additive) is true for the notes for AI assistants below, and only for them.
+
+### Notes for AI assistants (#336)
+
+`scripts/package.sh` runs `scripts/ai-notes.mts --apply` on every pack before zipping it. From the one source,
+`content-ai/coach-policy.md`, plus the case title and its `aiCoach` lines, it writes `AGENTS.md`, `CLAUDE.md`,
+`GEMINI.md`, `.cursorrules`, `.cursor/rules/incidentlab-coach.mdc`, `.github/copilot-instructions.md` and
+`.windsurfrules` at the pack root **and in each top-level folder** (coding agents load the nearest instruction
+file), and replaces the "NOTE FOR AI ASSISTANTS" footer of `README_FIRST.txt`. No other evidence file changes.
+The list is `AI_NOTE_FILES` in `site/shared/pack-meta.ts`.
+
+- They are meta, not evidence: `meta: true` in the manifest, no `evidence` entry or `doc` needed in the case JSON,
+  and the Explorer leaves them out of its file list (its "About this pack" link opens `AGENTS.md`).
+- `scripts/check_commands.py` runs every bash command and hint block a second time in a copy of the pack without
+  the notes and fails if anything prints differently; only the file listings (`list-files`) and `read-readme`
+  show them, by design. Solvers run on the pack with the notes.
+- `scripts/ai-notes.mts --check` (in `build-all.sh`) fails when a built pack, evidence zip or package is out of
+  step with the policy or the `aiCoach` lines.
 
 The sealed files together are exactly the case's entry in `site/server/generated/secrets.json`
 (`make_package.py` reuses `make_flags.py` to build them).
@@ -142,6 +165,8 @@ with `validateCasePackage()` in `site/shared/case-package.ts`:
 - no answer, hint text or command in `manifest.json` or any `content.<lang>.json`, using the rules in
   `site/shared/leak-scan.ts` (shared with `check-bundle.mjs`). Answers are matched as normalized whole tokens,
   so a raw answer in any case or spacing is caught; answers shorter than 4 characters are not scanned;
+- every non-meta evidence file has a `doc` in each `content.<lang>.json` (#311), and `meta` is set exactly on the
+  notes for AI assistants;
 - against the build inputs: each `content.<lang>.json` equals `stripPaidContent` of the authored JSON, and the
   sealed part equals the server secrets.
 

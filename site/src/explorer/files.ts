@@ -1,6 +1,7 @@
 import { dbEnglishFormats } from "../content/db-cases";
 import { evidenceFileUrl } from "../content/evidence";
 import type { Case, EvidenceDoc } from "../../shared/case";
+import { ABOUT_PACK_PATH, isMetaPath } from "../../shared/pack-meta";
 import { T } from "../i18n/strings-tools";
 import type { StepKind } from "./core";
 
@@ -80,10 +81,16 @@ export function evidenceFilesFor(c: Case): EvidenceFile[] {
     const mode = modeFor(path, en);
     return { path, size, format: localFormat.get(path) ?? en, description, doc: docs.get(path) ?? null, mode, profile: profileFor(path, en, mode) };
   };
+  // The notes for AI assistants (#336) are not evidence: never in the list, even if a case JSON names them.
   const files = c.evidence
-    .filter((f) => !BINARY_EXTENSIONS.some((ext) => f.path.toLowerCase().endsWith(ext)))
+    .filter((f) => !BINARY_EXTENSIONS.some((ext) => f.path.toLowerCase().endsWith(ext)) && !isMetaPath(f.path))
     .map((f) => build(f.path, "", plainText(f.description)));
   return files.sort((a, b) => Number(b.path === "README_FIRST.txt") - Number(a.path === "README_FIRST.txt"));
+}
+
+/** The pack's AGENTS.md (#336), which the Explorer's "About this pack" link opens in the viewer as plain text. */
+export function aboutPackFile(): EvidenceFile {
+  return { path: ABOUT_PACK_PATH, size: "", format: T().exAboutPackFormat, description: T().exAboutPackDesc, doc: null, mode: "text", profile: "text" };
 }
 
 /**

@@ -41,6 +41,9 @@ export const QuestionSchema = z.object({
   targetMinutes: z.number().positive().optional(), // time-bonus target for this stage (default estMinutes / 6)
   hints: z.array(HintSchema).min(1).max(4), // ordered, revealed one at a time
   successNote: z.string(),              // markdown shown after correct answer ("why this matters")
+  // Optional (#336): one coaching pointer for AI assistants. Technique only (which source, field or tool family),
+  // never the answer. scripts/ai-notes.mts lists it in the pack's AGENTS.md and the other agent files.
+  aiCoach: z.string().max(400).optional(),
 });
 
 export const ToolItemSchema = z.object({

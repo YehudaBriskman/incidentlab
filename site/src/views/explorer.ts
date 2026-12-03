@@ -39,6 +39,7 @@ import type { Case } from "../../shared/case";
 import {
   ALL_ZONES,
   caseYearHint,
+  aboutPackFile,
   caseZones,
   evidenceFilesFor,
   evidenceUrl,
@@ -221,6 +222,11 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
   activeTeardown?.();
   activeTeardown = null;
   const EVIDENCE_FILES = evidenceFilesFor(c);
+  // The pack's notes for AI assistants (#336): out of the file list, opened from the "About this pack" link.
+  const ABOUT_FILE = aboutPackFile();
+  /** A file by path: the evidence, or the About file for a deep link to it. */
+  const fileByPath = (path: string | null | undefined): EvidenceFile | undefined =>
+    path === ABOUT_FILE.path ? ABOUT_FILE : EVIDENCE_FILES.find((f) => f.path === path);
   const CASE_ZONES = caseZones(c);
   const ZONES = ["UTC", ...CASE_ZONES, ...ALL_ZONES.filter((z) => z !== "UTC" && !CASE_ZONES.includes(z))];
 
@@ -310,6 +316,9 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
   const fileSearch = h("input", { class: "input ex-input ex-file-search", id: "ex-file-search", type: "search", placeholder: T().exFileSearchPh, spellcheck: "false", autocomplete: "off", "aria-controls": "ex-files" });
   const noFiles = h("p", { class: "ex-muted ex-no-files", role: "status", hidden: true }, T().exNoFiles);
   const fileCount = h("p", { class: "ex-muted ex-file-count", role: "status", hidden: true });
+  // Shown once the published version has the notes (packs from before #336 do not).
+  const aboutLink = h("button", { class: "link-btn muted ex-about-pack", type: "button", hidden: true, "data-sidebar-close": "" }, T().exAboutPack);
+  aboutLink.addEventListener("click", () => selectFile(ABOUT_FILE));
 
   const progressBar = h("div", { class: "ex-progress-bar" });
   const progressText = h("p", { class: "ex-progress-text" });
@@ -2266,6 +2275,7 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
     fileCount,
     noFiles,
     fileList,
+    aboutLink,
     h("section", { class: "ex-time", "aria-labelledby": "ex-time-h" },
       h("h2", { class: "ex-side-h", id: "ex-time-h" }, T().exTimeConverter),
       h("label", { class: "ex-field", for: "ex-time" }, T().exTimeToConvert),
@@ -2581,7 +2591,14 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
       .catch(() => { /* offline: the converter says it assumed the current year */ });
   }
 
-  const startFile = EVIDENCE_FILES.find((f) => f.path === initial.file);
+  // GET, not HEAD: the file is small and immutable, and the CDN caches GETs only (evidenceStream.ts)
+  void fetch(evidenceUrl(c.id, ABOUT_FILE.path))
+    .then((res) => {
+      aboutLink.hidden = !res.ok;
+    })
+    .catch(() => { /* offline: the link stays hidden */ });
+
+  const startFile = fileByPath(initial.file);
   if (startFile) selectFile(startFile);
 
   /* ---------------------------------------------------------------- teardown */
@@ -2600,12 +2617,12 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
   activeTeardown = teardown;
   return {
     openFile: (path) => {
-      const f = EVIDENCE_FILES.find((x) => x.path === path);
+      const f = fileByPath(path);
       if (f !== undefined && f !== file) selectFile(f);
     },
     applyQuery: (query) => {
       const next = decodeState(query);
-      const f = EVIDENCE_FILES.find((x) => x.path === next.file);
+      const f = fileByPath(next.file);
       if (f === undefined) return;
       steps = next.steps.length > 0 ? next.steps : [{ kind: "contains", text: "", ci: true }];
       conds = next.json.map((j) => ({ ...j }));

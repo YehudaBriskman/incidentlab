@@ -5,6 +5,10 @@
 # scripts/make_package.py puts it into build/packages/<id>-v<n>.case.zip. Since #68 nothing is written under
 # site/: evidence is served from the DB (the case package upload), never from the static site.
 # Case 3am-outage also gets repo/git-log.txt exported from its generated git repo first.
+# Every pack also gets its notes for AI assistants (#336) before it is zipped: scripts/ai-notes.mts writes AGENTS.md,
+# CLAUDE.md and the other agent instruction files at the pack root and in each top-level folder, and the "NOTE FOR
+# AI ASSISTANTS" footer of README_FIRST.txt. No other evidence file changes. scripts/check_commands.py proves that
+# no command prints anything else because of them; scripts/make_package.py marks them `meta` in the manifest.
 # Usage: scripts/package.sh [case-id ...]   (default: every case under build/evidence/)
 set -euo pipefail
 
@@ -12,6 +16,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_PARENT="$ROOT/build/evidence"
 OUT_DIR="$ROOT/build/evidence-zips"
 
+if ! command -v node >/dev/null 2>&1; then
+  echo "[package] ERROR: 'node' is not installed (scripts/ai-notes.mts writes the notes for AI assistants)." >&2
+  exit 1
+fi
 if ! command -v zip >/dev/null 2>&1; then
   echo "[package] ERROR: 'zip' is not installed." >&2
   exit 1
@@ -39,6 +47,8 @@ for CASE_ID in "${CASES[@]}"; do
     mkdir -p "$EV_DIR/repo"
     git -C "$REPO_DIR" log -p --decorate --all --date=iso >"$EV_DIR/repo/git-log.txt"
   fi
+
+  node --experimental-strip-types "$ROOT/scripts/ai-notes.mts" --apply "$CASE_ID"
 
   OUT="$OUT_DIR/${CASE_ID}-evidence.zip"
   rm -f "$OUT"
