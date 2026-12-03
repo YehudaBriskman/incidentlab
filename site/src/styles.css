@@ -876,7 +876,13 @@ main.app-content {
 /* #228: on case routes every banner is one line; More/Less (a disclosure, only when the text is cut) shows the rest */
 .announce-stack { display: contents; }
 .banner.is-compact, :root[data-boot-compact] .boot-notice { flex-wrap: nowrap; align-items: center; }
-.banner.is-compact .banner-text, :root[data-boot-compact] .boot-notice .banner-text { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner.is-compact .banner-text, :root[data-boot-compact] .boot-notice .banner-text { flex: 1 1 0; white-space: nowrap; overflow: hidden; }
+/* The clip and the ellipsis sit on the dir=auto text itself, not on the paragraph (which inherits the UI's
+   direction): an English announcement in the Hebrew UI is cut at its own end, never at its start (B-02).
+   match-parent keeps a short text where the UI's start is. */
+.banner.is-compact .banner-text-body, :root[data-boot-compact] .boot-notice .banner-text-body {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: match-parent;
+}
 .banner.is-compact .banner-actions { flex-wrap: nowrap; }
 .banner-more { flex: none; margin-block: var(--space-1); }
 /* #237: an announcement that arrives on a page already on screen floats over its bottom edge instead of pushing it

@@ -923,7 +923,9 @@ export function banner(opts: BannerOptions): BannerHandle {
     more.textContent = expanded ? TN().less : TN().more;
     more.title = expanded ? TN().lessLabel : TN().moreLabel;
     // cut = the one-line text is wider than its box; an expanded text keeps its Less button
-    more.hidden = !compact || (!expanded && live.scrollWidth <= live.clientWidth + 1);
+    // the text body carries the clip (B-02), the paragraph is measured too for safety
+    const cut = text.scrollWidth > text.clientWidth + 1 || live.scrollWidth > live.clientWidth + 1;
+    more.hidden = !compact || (!expanded && !cut);
   };
   more?.addEventListener("click", () => {
     expanded = !expanded;
