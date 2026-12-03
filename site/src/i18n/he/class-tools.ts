@@ -15,7 +15,7 @@ export const he: ClassToolsStrings = {
   inviteModeCode: "כל מי שיש לו את הקוד מצטרף מיד.",
   inviteModeApproval: "מי שמצטרף ממתין לאישור שלכם תחת בקשות הצטרפות.",
   inviteShowLarge: "הצגה במסך מלא",
-  inviteLargeTitle: (name: string) => `הצטרפות ל${name}`,
+  inviteLargeTitle: (name: string) => `הצטרפות לכיתה ${name}`,
   inviteLargeHint: "סרקו את הקוד, או היכנסו לקישור והקלידו את קוד הכיתה.",
   inviteArchived: "הכיתה בארכיון: היא לא מקבלת חברים חדשים.",
   approveAll: (n: number) => `אישור כולם (${n})`,

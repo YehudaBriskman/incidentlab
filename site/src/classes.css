@@ -178,6 +178,9 @@
 .invite-code { font-family: var(--font-mono); font-size: var(--type-title-size); font-weight: 600; color: var(--text-1); }
 .invite-link { font-size: var(--type-small-size); }
 .invite-actions { display: flex; flex-wrap: wrap; gap: var(--gap-related); }
+/* B-19: a projector view: the title at the display size and a full 44px close */
+.invite-large .ov-title { font-size: var(--type-display-size); line-height: 1.1; }
+.invite-large .ov-close { min-inline-size: var(--control-md); min-block-size: var(--control-md); }
 .invite-large-body { display: flex; flex-direction: column; align-items: center; gap: var(--space-4); text-align: center; }
 .invite-large-body > p { margin: 0; }
 .invite-large-qr { inline-size: min(70vmin, 36rem); }
