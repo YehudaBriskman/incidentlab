@@ -24,6 +24,9 @@ let skewMs = snapshot?.skewMs ?? 0;
 /** True once an exact (millisecond) reading came from an origin /api/event response; coarser ones then step aside. */
 let exactSkew = false;
 let timer: number | null = null;
+/** When this tab saved the event itself (adoptEvent): a CDN-cached poll answer older than that must not undo it. */
+let adoptedAt = 0;
+const ADOPT_GUARD_MS = 15_000;
 let polling = false;
 const listeners = new Set<Listener>();
 
@@ -59,12 +62,25 @@ async function poll(): Promise<void> {
       if (!cacheHit || !exactSkew) skewMs = skewFrom(sample);
       if (!cacheHit) exactSkew = true;
     }
+    if (cacheHit && Date.now() - adoptedAt < ADOPT_GUARD_MS) return; // may predate our own save (10 s CDN cache)
     current = event;
     writeSnapshot(SNAPSHOT_KEY, { event, skewMs });
     for (const fn of listeners) fn(event);
   } catch {
     /* keep the last known event; the next poll retries */
   }
+}
+
+/**
+ * The event as this tab just saved it (B-09: the admin event form): every listener (the top bar's chip, the
+ * banner) updates at once instead of at the next poll, and a cached poll answer cannot bring the old one back.
+ */
+export function adoptEvent(event: LiveEvent): void {
+  adoptedAt = Date.now();
+  current = event;
+  writeSnapshot(SNAPSHOT_KEY, { event, skewMs });
+  for (const fn of listeners) fn(event);
+  schedule();
 }
 
 /** Poll now (e.g. after the server refused an action with "event-closed"). */

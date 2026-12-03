@@ -182,7 +182,10 @@ function createStatusChip(): HTMLElement {
       return;
     }
     const event = cachedEvent();
-    const eventText = eventWhen();
+    // B-09: a frozen board is part of the event's state, so the chip says it ("ends in 28:17 · Frozen").
+    const freezeAt = event?.freezeAt == null ? null : Date.parse(event.freezeAt);
+    const frozen = freezeAt !== null && !Number.isNaN(freezeAt) && freezeAt <= serverNow() && eventWhen() !== "";
+    const eventText = frozen ? `${eventWhen()} · ${TG().lbFrozen}` : eventWhen();
     if (event !== null && eventLine().length > 0) {
       // The event clock wins: during an event night it is what everyone watches. Labelled, so it can't be taken
       // for a class's event (#283).

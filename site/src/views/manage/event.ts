@@ -17,7 +17,7 @@ import { errMessage, dateTimeZoneEl, formatDateTime, formatDuration, ms } from "
 import type { ManageHost } from "./host";
 import { blankAnnouncement, browserTimeZone, cloneEvent, eventSig, isoToLocalInput, localInputToIso, normalizeEvent } from "./eventModel";
 import { headWithHint } from "./ui";
-import { formatTimeOfDay } from "../../lib/time";
+import { formatCountdown, formatTimeOfDay } from "../../lib/time";
 import { getLang } from "../../i18n/i18n";
 
 /** "Start now" opens the window for this long. */
@@ -595,7 +595,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
       phase = T().admStatusNoWindow;
       tone = "idle";
     } else if (start !== null && now < start) {
-      phase = T().admStatusStartsIn(formatDuration(start - now));
+      phase = T().admStatusStartsIn(formatCountdown(start - now, getLang()));
       tone = "soon";
     } else if (end !== null && now >= end) {
       phase = T().admStatusEnded(formatDuration(now - end));
@@ -604,12 +604,12 @@ export function createEventPanel(opts: EventOptions): EventPanel {
       phase = T().admStatusLiveOpen;
       tone = "live";
     } else {
-      phase = start === null ? T().admStatusEndsIn(formatDuration(end - now)) : T().admStatusLive(formatDuration(end - now));
+      phase = start === null ? T().admStatusEndsIn(formatCountdown(end - now, getLang())) : T().admStatusLive(formatCountdown(end - now, getLang()));
       tone = "live";
     }
     const parts = [phase];
     const f = ms(e.freezeAt);
-    if (f !== null) parts.push(f <= now ? T().admStatusFrozen(formatDateTime(e.freezeAt)) : T().admStatusFreezesIn(formatDuration(f - now)));
+    if (f !== null) parts.push(f <= now ? T().admStatusFrozen(formatDateTime(e.freezeAt)) : T().admStatusFreezesIn(formatCountdown(f - now, getLang())));
     const label = e.name.trim();
     // Each part carries its separator at its own end, so a wrapped line never starts with a stray "·" (#129).
     const segs: Array<{ text: string; strong: boolean }> = [
