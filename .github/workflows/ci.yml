@@ -57,6 +57,9 @@ jobs:
           git config --global init.defaultBranch main
 
       - name: Full build (generators, answer keys, packaging, solvers, commands, site, server tests)
+        env:
+          # Secret-seeded cases build with the real seed here; fork PRs have no secrets and get the dev seed.
+          CASE_SEED: ${{ secrets.CASE_SEED }}
         run: ./scripts/build-all.sh
 
   e2e:

@@ -4,14 +4,18 @@ Everything here is UTC. See docs/cases/kubernetes-crime-scene.md for the story (
 """
 from __future__ import annotations
 
+import sys as _sys
 import hashlib
 import random
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-SEED = 20261117
+_sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from case_seed import case_seed  # noqa: E402  generator/seeds.json: "legacy" keeps this exact seed
+
 CASE_ID = "kubernetes-crime-scene"
+SEED = case_seed(CASE_ID, 20261117)
 
 UTC = timezone.utc
 LOCAL_TZ = timezone(timedelta(hours=2))  # Asia/Jerusalem in November

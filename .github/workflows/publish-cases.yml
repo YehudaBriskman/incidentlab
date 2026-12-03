@@ -68,6 +68,9 @@ jobs:
           git config --global init.defaultBranch main
 
       - name: Build the case packages
+        env:
+          # Secret-seeded case versions (generator/seeds.json) take their answers from this; never print it.
+          CASE_SEED: ${{ secrets.CASE_SEED }}
         run: |
           (cd site && npm ci --no-audit --no-fund --silent)
           ./scripts/build-all.sh --e2e-prep

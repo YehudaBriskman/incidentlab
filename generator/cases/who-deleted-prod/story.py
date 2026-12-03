@@ -4,10 +4,15 @@ All datetimes are timezone-aware UTC. The company's servers log in US Eastern (E
 """
 from __future__ import annotations
 
+import sys as _sys
 from datetime import datetime, timezone
+from pathlib import Path
+
+_sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from case_seed import case_seed  # noqa: E402  generator/seeds.json: "legacy" keeps this exact seed
 
 CASE_ID = "who-deleted-prod"
-SEED = 20261118
+SEED = case_seed(CASE_ID, 20261118)
 
 UTC = timezone.utc
 
