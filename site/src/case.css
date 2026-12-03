@@ -70,6 +70,21 @@
 .run-choice-note { font-weight: 400; }
 .run-choice-event { block-size: auto; min-block-size: var(--control-md); padding-block: var(--space-2); }
 .run-choice-label { text-wrap: balance; }
+.run-choice-more > .run-choice-body { margin: var(--space-1) 0 0; }
+.run-choice-summary { inline-size: fit-content; min-block-size: var(--target-min); display: flex; align-items: center; gap: var(--space-1); color: var(--text-2); font-size: var(--type-small-size); cursor: pointer; list-style: none; }
+.run-choice-summary::-webkit-details-marker { display: none; }
+.run-choice-summary::before { content: "▸" / ""; display: inline-block; transform: scaleX(var(--dir)); transition: transform var(--motion-settle) var(--ease-standard); }
+.run-choice-more[open] > .run-choice-summary::before { transform: rotate(90deg); }
+@media (min-width: 641px) { .run-choice-more[open] > .run-choice-summary { display: none; } }
+@media (max-width: 640px) {
+  /* A-10: compact on phones, so the tab's work starts near the top: smaller title, no separate class line (the
+     play button names the class), the explanation folded */
+  .run-choice { gap: var(--space-2); padding: var(--space-3) var(--space-4); margin-block-end: var(--space-3); }
+  .run-choice-title { font-size: var(--type-body-size); }
+  .run-choice-class { display: none; }
+  .run-choice-actions { gap: var(--space-2); }
+  .run-choice-actions .btn { flex: 1 1 auto; }
+}
 /* the case's progress as a hairline under the line */
 .cs-progress { display: block; block-size: 2px; border-radius: var(--radius-pill); background: var(--fill-track); overflow: hidden; }
 .cs-progress .progress-fill { display: block; block-size: 100%; }

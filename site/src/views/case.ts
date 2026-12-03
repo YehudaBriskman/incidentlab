@@ -943,7 +943,14 @@ function runChoiceCard(input: { className: string; finishedOwn: boolean; onEvent
     { class: "run-choice", "aria-labelledby": titleId },
     h("h2", { class: "run-choice-title", id: titleId }, TR().choiceTitle),
     h("p", { class: "run-choice-class" }, TR().choiceClass, " ", h("bdi", {}, input.className)),
-    h("p", { class: "run-choice-body" }, input.finishedOwn ? TR().choiceDone : TR().choiceBody),
+    // A-10: on phones the explanation folds behind a summary so the card stays a few lines tall above the tab's work
+    // (the play button already names the class and says where the points count); a finished player's warning stays open
+    h(
+      "details",
+      { class: "run-choice-more", open: input.finishedOwn || !window.matchMedia("(max-width: 640px)").matches },
+      h("summary", { class: "run-choice-summary" }, TR().choiceMore),
+      h("p", { class: "run-choice-body" }, input.finishedOwn ? TR().choiceDone : TR().choiceBody),
+    ),
     h(
       "div",
       { class: "run-choice-actions" },

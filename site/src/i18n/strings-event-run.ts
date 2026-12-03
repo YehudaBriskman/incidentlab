@@ -8,6 +8,7 @@ const en = {
   choiceTitle: "A class event is live on this case",
   choiceBody: "An event run starts this case fresh. Its points count on the class board only, not on the global board or in My stats. Your own run stays as it is.",
   choiceDone: "You finished this case before tonight, so that solve doesn't count on the class board tonight. Play the event run to score for your class.",
+  choiceMore: "What is an event run?",
   choiceClass: "Class:",
   playEvent: "Play the event run for",
   playEventNote: "(counts on the class board only)",
