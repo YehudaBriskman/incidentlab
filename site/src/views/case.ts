@@ -323,7 +323,6 @@ function startCase(root: HTMLElement, c: Case): void {
       ws.notice,
       runChoiceCard({
         className: picked.className,
-        finishedOwn: p.completedAt !== null,
         onEvent: () => switchRun({ kind: "event", classId: picked.classId }),
         onOwn: () => {
           setChildren(ws.notice);
@@ -933,17 +932,17 @@ function startCase(root: HTMLElement, c: Case): void {
 
 /**
  * The choice on the own run while a class event is open on this case: play the event run (counts on the class
- * board only) or continue the own run. A player who already finished the case is told that solve doesn't count
- * tonight. Shown on the first visit only (F6); the status line's event chip keeps the same choice after that.
+ * board only) or continue the own run. Never for a finished case (the status line's event chip tells that player
+ * how the event run counts). Shown on the first visit only (F6); the event chip keeps the same choice after that.
  */
-function runChoiceCard(input: { className: string; finishedOwn: boolean; onEvent: () => void; onOwn: () => void }): HTMLElement {
+function runChoiceCard(input: { className: string; onEvent: () => void; onOwn: () => void }): HTMLElement {
   const titleId = "run-choice-title";
   return h(
     "section",
     { class: "run-choice", "aria-labelledby": titleId },
     h("h2", { class: "run-choice-title", id: titleId }, TR().choiceTitle),
     h("p", { class: "run-choice-class" }, TR().choiceClass, " ", h("bdi", {}, input.className)),
-    h("p", { class: "run-choice-body" }, input.finishedOwn ? TR().choiceDone : TR().choiceBody),
+    h("p", { class: "run-choice-body" }, TR().choiceBody),
     h(
       "div",
       { class: "run-choice-actions" },

@@ -434,8 +434,11 @@ class response is personalised (`no-store`), except the public class board (belo
     run's solves inside the window (the rules above), so a class that played the old way keeps its scores. The
     window, the freeze and the class first-solver bonus apply to both kinds.
   - **On the case page:** while a class event is live on the case, the page asks once (per case and tab) between
-    "Play the event run for <class> (counts on the class board only)" and "Continue your own run", and tells a
-    player who finished the case that the earlier solve doesn't count tonight. The choice lives in
+    "Play the event run for <class> (counts on the class board only)" and "Continue your own run". The card says
+    what "On the board" above means: once opened, the event run takes the own run's place on that class board for
+    the occurrence, including own-run stages solved during the event, while the own run itself is untouched. A
+    finished case opens on its debrief and gets no card; its event chip says only solves made during the event
+    count on the class board. The choice lives in
     sessionStorage (`il.run.<caseId>`); the status line shows "Event run · <class>" with Switch, and cross-tab
     sync ignores progress of another run.
 - **No class admin may reset a password** or see anything of an account beyond its username and (later) its class

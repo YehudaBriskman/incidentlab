@@ -1,5 +1,5 @@
 // Event runs that count only on the class board (#253): a member who finished the assigned case before a live class
-// event is told that solve doesn't count tonight, plays the event run, and scores on the class board while the
+// event is told only solves during tonight's event count, plays the event run, and scores on the class board while the
 // global board and My stats stay as they were. Every test makes its own data through the API (CI is unseeded).
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { answerFor, randomUsername } from "./support";
@@ -49,7 +49,7 @@ test("a member who finished the case earlier plays the event run, and only the c
   const statsBefore = await statsOf(api);
 
   // A finished case opens on its debrief, which never shows the choice card (F6, #281): the status line's class
-  // event chip offers the choice and says the earlier solve doesn't count tonight.
+  // event chip offers the choice and says that only solves made during tonight's event count on the class board.
   await page.addInitScript(() => localStorage.setItem("il.lang", "en"));
   await page.goto(`/#/case/${CASE_ID}`);
   await expect(page.getByRole("tab", { name: /^Debrief/ })).toHaveAttribute("aria-selected", "true");
@@ -58,7 +58,7 @@ test("a member who finished the case earlier plays the event run, and only the c
   await expect(chip).toContainText("E2E event class");
   await chip.click();
   const choice = page.getByRole("dialog", { name: "Which run counts" });
-  await expect(choice).toContainText("doesn't count on the class board tonight");
+  await expect(choice).toContainText("only solves made during tonight's event count");
   await choice.getByRole("button", { name: /Play the event run for E2E event class/ }).click();
 
   // The event run starts fresh, and the status line says which run this is.
