@@ -37,24 +37,32 @@ const isPublic = (l: Live): boolean => isPublicVersion(l.meta, l.version);
 
 const notFound = (): AppError => new AppError(404, "case not found", { code: "not-found" });
 
-/** The public form of a case's content: the Explorer tips are paid, so only whether each stage has one. */
-const withoutTips = (content: CaseContent): CaseContent => ({
+/**
+ * The public form of a case's content: the Explorer tips are paid, so only whether each stage has one. That flag
+ * comes from the sealed tips (`tipIds`), never from the localized text alone, so a stage offers a tip exactly when
+ * the server can sell it, in either language (audit E9).
+ */
+const withoutTips = (content: CaseContent, tipIds: ReadonlySet<string>): CaseContent => ({
   ...content,
   questions: content.questions.map((q) =>
-    q.stage ? { ...q, stage: { ...q.stage, explorerTip: "", hasExplorerTip: q.stage.explorerTip !== "" } } : q),
+    q.stage ? { ...q, stage: { ...q.stage, explorerTip: "", hasExplorerTip: tipIds.has(q.id) } } : q),
 });
 
-/** The tips by question, for the sealed part. */
+/** The tips by question, for the sealed part: a stage has one when either language has its text. */
 const tipsOf = (en: CaseContent, he: CaseContent | null): NonNullable<CaseSealed["tips"]> => {
   const tips: NonNullable<CaseSealed["tips"]> = {};
   for (const q of en.questions) {
     const id = QuestionIdSchema.safeParse(q.id);
-    const text = q.stage?.explorerTip ?? "";
-    if (!id.success || text === "") continue;
-    tips[id.data] = { en: text, he: he?.questions.find((o) => o.id === q.id)?.stage?.explorerTip || null };
+    const enText = q.stage?.explorerTip ?? "";
+    const heText = he?.questions.find((o) => o.id === q.id)?.stage?.explorerTip ?? "";
+    if (!id.success || (enText === "" && heText === "")) continue;
+    // An English player gets the Hebrew text when only Hebrew has one, as hints fall back the other way.
+    tips[id.data] = { en: enText || heText, he: heText || null };
   }
   return tips;
 };
+
+const tipIdsOf = (en: CaseContent, he: CaseContent | null): ReadonlySet<string> => new Set(Object.keys(tipsOf(en, he)));
 
 export class CaseService {
   private readonly cases: CaseRepository;
@@ -117,13 +125,14 @@ export class CaseService {
     const found = await this.liveVersion(id);
     if (!found) throw notFound();
     const { meta, version } = found;
-    if (lang !== "en" && meta.langs.includes(lang)) {
-      const localized = await this.cases.getContent(id, version, lang);
-      if (localized) return { meta, version, lang, content: withoutTips(localized) };
-    }
-    const en = await this.cases.getContent(id, version, "en");
+    const [en, he] = await Promise.all([
+      this.cases.getContent(id, version, "en"),
+      meta.langs.includes("he") ? this.cases.getContent(id, version, "he") : null,
+    ]);
     if (!en) throw notFound();
-    return { meta, version, lang: "en", content: withoutTips(en) };
+    const tipIds = tipIdsOf(en, he);
+    if (lang === "he" && he) return { meta, version, lang, content: withoutTips(he, tipIds) };
+    return { meta, version, lang: "en", content: withoutTips(en, tipIds) };
   }
 
   /** Server-only: answers, hint texts, commands and debriefs of the live version, public or private (null when not published). */

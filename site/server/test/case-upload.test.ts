@@ -28,8 +28,8 @@ import { EvidenceService } from "../services/evidenceStream.ts";
 import { createApp } from "../router.ts";
 import { patternBytes } from "./case-fixtures.ts";
 import { ADMIN_KEY, SECRETS, expectStatus } from "./helpers.ts";
-import { ANSWERS, ID, build, fixture, sha256 } from "./package-fixture.ts";
-import type { Fixture } from "./package-fixture.ts";
+import { ANSWERS, ID, build, fixture, json, sha256 } from "./package-fixture.ts";
+import type { Fixture, Json } from "./package-fixture.ts";
 
 const BIG = 2 * EVIDENCE_CHUNK_BYTES + 777; // three chunks, the last one partial
 
@@ -444,4 +444,33 @@ test("the Explorer tip is paid content: not served with the case, bought for poi
   const solved = AnswerResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] })).json());
   assert.equal(solved.progress.stages.q1.breakdown?.hints, -SCORING.EXPLORER_TIP_COST);
   assert.equal(solved.progress.stages.q1.breakdown?.clean, 0);
+});
+
+test("a stage offers the Explorer tip exactly when the server can sell it, in either language (audit E9)", async () => {
+  const s = setup();
+  const f = fixture();
+  const stageWith = (explorerTip: string): Json => ({ name: "n", goal: "g", lookFor: [], tools: [], explorerTip });
+  const enTip = "Open `logs/app.log` and add a **contains** filter `fixture`.";
+  const heTip = "פתחו את `logs/app.log` וסננו **contains** ‏`fixture`.";
+  // q1: English only. q2: Hebrew only. q3: neither.
+  f.content.questions[0] = { ...f.content.questions[0], stage: stageWith(enTip) };
+  f.content.questions[1] = { ...f.content.questions[1], stage: stageWith("") };
+  f.content.questions[2] = { ...f.content.questions[2], stage: stageWith("") };
+  const he = structuredClone(f.content);
+  he.questions[0] = { ...he.questions[0], stage: stageWith("") };
+  he.questions[1] = { ...he.questions[1], stage: stageWith(heTip) };
+  f.manifest.langs = ["en", "he"];
+  f.extra.push({ name: "content.he.json", data: json(he) });
+  await uploadCasePackage(await build(f), { send: s.admin, sleep: noSleep, publish: true });
+  const paul = await s.account("Paul", "player");
+
+  for (const lang of ["en", "he"]) {
+    const content = CaseContentResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/content?lang=${lang}`)).json()).content;
+    assert.deepEqual(content.questions.slice(0, 3).map((q) => q.stage?.hasExplorerTip), [true, true, false], lang);
+  }
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/setup-done`, "POST", {}), 200);
+  const buy = (questionId: string, lang: string): Promise<Response> => s.call(paul.send, `/api/cases/${ID}/reveal-tip?lang=${lang}`, "POST", { questionId });
+  assert.equal(ProgressResponseSchema.parse(await (await buy("q1", "he")).json()).progress.unlocked.tips.q1, enTip, "falls back to English");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] }), 200);
+  assert.equal(ProgressResponseSchema.parse(await (await buy("q2", "en")).json()).progress.unlocked.tips.q2, heTip, "the Hebrew-only tip is sold too");
 });
