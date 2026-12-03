@@ -66,6 +66,9 @@ test("sign up, save the recovery code, then reset a forgotten password with it",
     expect(await seriousViolations(page)).toEqual([]);
     await ui.savedContinue(page).click();
     await expect(ui.codeHeading(page)).toHaveCount(0);
+    // a form sign-up opens the first-run welcome (#332); skip it so it can't cover the menu
+    await page.getByRole("dialog").getByRole("button", { name: /^(skip|דילוג)$/i }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
   await test.step("sign out", async () => {
