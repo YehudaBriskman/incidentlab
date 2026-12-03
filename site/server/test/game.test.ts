@@ -70,6 +70,21 @@ test("wrong-answer rate limit per question", async () => {
   await expectStatus(player.call("/cases/alpha/answer", { body: { questionId: "q1", answer: "w" } }), 429, "rate-limited");
 });
 
+test("a correct answer refused by the rate limit does not take first blood (audit C-01)", async () => {
+  const harness = createHarness();
+  const { player: spammer } = await approvedPlayer(harness, "Spammer");
+  const { player: solver } = await approvedPlayer(harness, "Solver");
+  for (const p of [spammer, solver]) await p.call("/cases/alpha/setup-done", { body: {} });
+  for (let i = 0; i < 5; i++) await expectStatus(spammer.call("/cases/alpha/answer", { body: { questionId: "q1", answer: `w${i}` } }), 200);
+  await expectStatus(spammer.call("/cases/alpha/answer", { body: { questionId: "q1", answer: "alpha-a1" } }), 429, "rate-limited");
+  const right = await solver.json(await solver.call("/cases/alpha/answer", { body: { questionId: "q1", answer: "alpha-a1" } }), AnswerResponseSchema);
+  assert.equal(right.progress.stages.q1.breakdown?.firstBlood, 15);
+  assert.equal(right.progress.stages.q1.points, right.progress.stages.q1.breakdown?.total);
+  // a retried answer by the winner keeps it, and does not add it twice
+  const again = await solver.json(await solver.call("/cases/alpha/answer", { body: { questionId: "q1", answer: "alpha-a1" } }), AnswerResponseSchema);
+  assert.equal(again.progress.stages.q1.points, right.progress.stages.q1.points);
+});
+
 test("parallel correct answers score once", async () => {
   const harness = createHarness();
   const { player } = await approvedPlayer(harness, "Racer");

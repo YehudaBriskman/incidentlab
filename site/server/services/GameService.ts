@@ -127,18 +127,10 @@ export class GameService {
     const expected = secrets.answers[questionId];
     const isCorrect = expected !== undefined && normalizeAnswer(input.answer) === expected;
 
-    // First blood is claimed before the write; the claim is idempotent per account, so retries keep it. An event
-    // run claims none: the class board gives its own first-solver bonus from solve times (domain/class-board.ts).
-    let isFirstBlood = false;
-    if (isCorrect && !ctx.run) {
-      const current = await this.repository.get(ctx.caseId, ctx.player.id);
-      if (current && this.stage(current.data, questionId).status === "active") {
-        isFirstBlood = await this.firstBlood.claim({ caseId: ctx.caseId, questionId, accountId: ctx.player.id, at: this.now().toISOString() });
-      }
-    }
-
     const normalized = normalizeAnswer(input.answer);
-    const outcome = await this.mutate(ctx, (record) => {
+    let solvedNow = false;
+    const solved = await this.mutate(ctx, (record) => {
+      solvedNow = false;
       // Idempotent: a double-submitted correct answer must not re-score or error.
       if (this.stage(record, questionId).status === "solved") {
         return { result: { correct: true, progress: this.toView(record, ctx) }, changed: false };
@@ -165,12 +157,13 @@ export class GameService {
           targetSeconds: question.targetSeconds,
           stage,
           solveSeconds,
-          isFirstBlood,
+          isFirstBlood: false,
         });
         // The player's own answer, as typed, so the solved stage can show it back to them (#133).
         const solvedAnswer = input.answer.trim().slice(0, MAX_SOLVED_ANSWER_CHARS);
         this.finishStage(record, questionId, { ...stage, status: "solved", points: breakdown.total, breakdown, solvedAnswer });
         record.wrongAnswerTimestamps[questionId] = [];
+        solvedNow = true;
       } else {
         record.stages[questionId] = { ...stage, wrongAttempts: stage.wrongAttempts + 1 };
         record.wrongAnswerTimestamps[questionId] = [...recent, nowMs];
@@ -178,9 +171,32 @@ export class GameService {
       }
       return { result: { correct: isCorrect, progress: this.toView(record, ctx) }, changed: true };
     });
+    // First blood is claimed only once the solve is saved, so an answer refused by the rate limit, a stale stage or a
+    // lost write never takes it (audit C-01). The claim is idempotent per account. An event run claims none: the
+    // class board gives its own first-solver bonus from solve times (domain/class-board.ts).
+    const outcome = solvedNow && !ctx.run ? await this.awardFirstBlood(ctx, questionId, solved) : solved;
     // Also on a repeated correct answer: the summary is re-derived, so this only repairs a lost earlier sync.
     if (outcome.correct) await this.syncScore(ctx);
     return outcome;
+  }
+
+  /** Claims the stage's first blood after a saved solve and, when this account won it, adds the bonus to the stage. */
+  private async awardFirstBlood(
+    ctx: PlayContext,
+    questionId: QuestionId,
+    solved: { correct: boolean; progress: ProgressView },
+  ): Promise<{ correct: boolean; progress: ProgressView }> {
+    const isFirstBlood = await this.firstBlood.claim({ caseId: ctx.caseId, questionId, accountId: ctx.player.id, at: this.now().toISOString() });
+    if (!isFirstBlood) return solved;
+    const progress = await this.mutate(ctx, (record) => {
+      const stage = this.stage(record, questionId);
+      const breakdown = stage.breakdown;
+      if (stage.status !== "solved" || breakdown === null || breakdown.firstBlood > 0) return { result: this.toView(record, ctx), changed: false };
+      const bonus = SCORING.FIRST_BLOOD_BONUS;
+      record.stages[questionId] = { ...stage, points: stage.points + bonus, breakdown: { ...breakdown, firstBlood: bonus, total: breakdown.total + bonus } };
+      return { result: this.toView(record, ctx), changed: true };
+    });
+    return { correct: true, progress };
   }
 
   /**
