@@ -23,6 +23,7 @@ export const he: ClassToolsStrings = {
   selectRequest: (name: string) => `סימון ${name}`,
   selectAllRequests: "סימון כל הבקשות",
   approving: "מאשרים…",
+  approvedOne: (name: string) => `הבקשה של ${name} אושרה.`,
   approvedSome: (n: number, missed: number) =>
     missed === 0 ? plural("he", n, { one: "תלמיד אחד אושר.", two: "שני תלמידים אושרו.", other: "# תלמידים אושרו." }) : `${n} אושרו; ${missed} כבר עזבו או טופלו.`,
   refresh: "רענון",

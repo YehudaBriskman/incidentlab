@@ -102,9 +102,17 @@ test("invite panel: after create the join link, code and a QR code; full screen;
   await expect(requests.locator(".class-request")).toHaveCount(2);
   await axe(owner.page, testInfo, "manage members, requests");
 
+  // B-18: one Approve says so and moves focus to the next request's Approve.
+  const second = askers[1];
+  if (second === undefined) throw new Error("no asker");
+  await requests.locator(`.class-request[data-id="${second.id}"]`).getByRole("button", { name: "Approve" }).click();
+  await expect(requests.getByRole("status").filter({ hasText: `${second.username} approved.` })).toBeVisible();
+  await expect(requests.locator(".class-request")).toHaveCount(1);
+  await expect(requests.locator(".class-req-approve")).toBeFocused();
+
   // Approve all: the rest in one call.
-  await requests.getByRole("button", { name: "Approve all (2)" }).click();
-  await expect(requests.getByRole("status").filter({ hasText: "2 students approved." })).toBeVisible();
+  await requests.getByRole("button", { name: "Approve all (1)" }).click();
+  await expect(requests.getByRole("status").filter({ hasText: "1 student approved." })).toBeVisible();
   await expect(requests.locator(".class-request")).toHaveCount(0);
   const members = owner.page.locator("#class-members-title");
   await expect(members).toContainText("(4)"); // the owner and three students

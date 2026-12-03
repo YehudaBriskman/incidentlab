@@ -173,7 +173,22 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     }
   }
 
-  const approve = (m: ClassMember): Promise<void> => run(m, () => opts.api.approve(m.accountId));
+  /**
+   * B-18: one approve says so in the requests' status line (Approve all already did) and moves focus to the next
+   * request's Approve button, or to the requests heading when none is left (the clicked row is gone).
+   */
+  async function approve(m: ClassMember): Promise<void> {
+    const order = (opts.members.get() ?? []).filter((x) => x.status === "pending").map((x) => x.accountId);
+    await run(m, () => opts.api.approve(m.accountId));
+    if (roleStatus(m.accountId) !== "active") return;
+    bulkStatusEl.textContent = TCT().approvedOne(m.username);
+    const at = order.indexOf(m.accountId);
+    const nextId = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))].find((id) => roleStatus(id) === "pending");
+    const next = nextId === undefined ? null : requestsEl.querySelector<HTMLElement>(`.class-request[data-id="${nextId}"] .class-req-approve`);
+    const heading = host.container.querySelector<HTMLElement>("#class-requests-title");
+    (next ?? (heading?.isConnected === true && heading.offsetParent !== null ? heading : host.container.querySelector<HTMLElement>("#class-members-title")))?.focus();
+  }
+  const roleStatus = (accountId: string): ClassMember["status"] | null => opts.members.get()?.find((x) => x.accountId === accountId)?.status ?? null;
   const setRole = (m: ClassMember, role: ClassRole): Promise<void> => run(m, () => opts.api.setRole(m.accountId, role));
 
   /**
@@ -278,7 +293,7 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
   function requestRow(m: ClassMember): HTMLLIElement {
     const isBusy = busy.has(m.accountId);
     const can = memberActions(opts.caller(), m);
-    const approveBtn = h("button", { type: "button", class: "btn btn-sm", "aria-disabled": isBusy ? "true" : null }, TC().approve);
+    const approveBtn = h("button", { type: "button", class: "btn btn-sm class-req-approve", "aria-disabled": isBusy ? "true" : null }, TC().approve);
     approveBtn.addEventListener("click", () => {
       if (!busy.has(m.accountId)) void approve(m);
     });
@@ -428,7 +443,7 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
       h(
         "section",
         { class: "panel admin-panel class-requests-panel", "aria-labelledby": "class-requests-title" },
-        headWithHint(h("h2", { class: "admin-h2", id: "class-requests-title" }, TC().requestsTitle, " ", requestCountEl), TC().requestsHint),
+        headWithHint(h("h2", { class: "admin-h2", id: "class-requests-title", tabindex: "-1" }, TC().requestsTitle, " ", requestCountEl), TC().requestsHint),
         h("p", { class: "muted small admin-hint is-touch-only" }, TC().requestsHint),
         refreshBar,
         bulkBar,

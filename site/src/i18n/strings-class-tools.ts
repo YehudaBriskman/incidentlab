@@ -23,6 +23,7 @@ const en = {
   selectRequest: (name: string) => `Select ${name}`,
   selectAllRequests: "Select all requests",
   approving: "Approving…",
+  approvedOne: (name: string) => `${name} approved.`,
   approvedSome: (n: number, missed: number) =>
     missed === 0 ? plural("en", n, { one: "# student approved.", other: "# students approved." }) : `${n} approved; ${missed} had already left or been handled.`,
   refresh: "Refresh",
