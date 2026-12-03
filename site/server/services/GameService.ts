@@ -116,7 +116,8 @@ export class GameService {
       if (record.setupDoneAt !== null) return { result: this.toView(record, ctx), changed: false };
       const nowIso = this.now().toISOString();
       record.setupDoneAt = nowIso;
-      record.stages.q1 = { ...this.stage(record, "q1"), status: "active", startedAt: nowIso };
+      // Stage 1, unless an event run already revealed it (C-12): then the first stage still open.
+      this.activateFrom(record, 0, nowIso);
       return { result: this.toView(record, ctx), changed: true };
     });
   }
@@ -208,7 +209,7 @@ export class GameService {
   async hint(ctx: PlayContext, input: { questionId: QuestionId; expectedHint?: number | undefined }): Promise<ProgressView> {
     const secrets = this.caseSecrets(ctx.caseId);
     const { questionId, expectedHint } = input;
-    return this.mutate(ctx, (record) => {
+    const view = await this.mutate(ctx, (record) => {
       if (expectedHint !== undefined) {
         const current = this.stage(record, questionId);
         if (current.status !== "active" || current.hintsRevealed !== expectedHint) throw this.stale(record, ctx, "that hint was already bought");
@@ -218,6 +219,8 @@ export class GameService {
       record.stages[questionId] = { ...stage, hintsRevealed: stage.hintsRevealed + 1 };
       return { result: this.toView(record, ctx), changed: true };
     });
+    await this.carryToOwnRun(ctx, questionId, { hints: view.stages[questionId].hintsRevealed });
+    return view;
   }
 
   /**
@@ -229,7 +232,7 @@ export class GameService {
     const secrets = this.caseSecrets(ctx.caseId);
     const { toolId, expectedStage } = input;
     if (!secrets.tools[toolId]) throw new AppError(404, "unknown command", { code: "unknown-command" });
-    return this.mutate(ctx, (record) => {
+    const view = await this.mutate(ctx, (record) => {
       if (record.completedAt !== null || record.commandsRevealed[toolId] !== undefined) {
         return { result: this.toView(record, ctx), changed: false };
       }
@@ -248,13 +251,16 @@ export class GameService {
       record.commandsRevealed[toolId] = active;
       return { result: this.toView(record, ctx), changed: true };
     });
+    const paidOn = view.commandsRevealed[toolId];
+    if (paidOn !== undefined) await this.carryToOwnRun(ctx, paidOn, { toolId });
+    return view;
   }
 
   /** Buys the stage's Explorer tip on the active stage. Free if already bought or the case is done. */
   async revealTip(ctx: PlayContext, questionId: QuestionId): Promise<ProgressView> {
     const secrets = this.caseSecrets(ctx.caseId);
     if (!secrets.tips?.[questionId]) throw new AppError(404, "this stage has no Explorer tip", { code: "not-found" });
-    return this.mutate(ctx, (record) => {
+    const view = await this.mutate(ctx, (record) => {
       if (record.completedAt !== null || this.stage(record, questionId).tipRevealed) {
         return { result: this.toView(record, ctx), changed: false };
       }
@@ -262,6 +268,8 @@ export class GameService {
       record.stages[questionId] = { ...stage, tipRevealed: true };
       return { result: this.toView(record, ctx), changed: true };
     });
+    if (view.stages[questionId].tipRevealed) await this.carryToOwnRun(ctx, questionId, { tip: true });
+    return view;
   }
 
   async reveal(ctx: PlayContext, questionId: QuestionId): Promise<ProgressView> {
@@ -275,7 +283,59 @@ export class GameService {
     });
     // A reveal scores nothing, but revealing the last stage completes the case.
     await this.syncScore(ctx);
+    const revealedAnswer = view.stages[questionId].revealedAnswer;
+    if (revealedAnswer !== null) await this.carryToOwnRun(ctx, questionId, { revealedAnswer });
     return view;
+  }
+
+  /**
+   * Owner decision on C-12: whatever an event run buys or reveals also counts in the player's own run of the case, so
+   * an event run is never a free way to see help. Hints (up to the count bought), the Explorer tip and a command land
+   * on the same stage of the own run, and a revealed answer reveals that stage there (0 points). Only a stage the own
+   * run has not finished takes them: points already earned there stay. Idempotent (a retried purchase adds nothing),
+   * and a failure here never fails the event-run action, which is already saved: it is logged, and the next purchase
+   * carries again.
+   */
+  private async carryToOwnRun(
+    ctx: PlayContext,
+    questionId: QuestionId,
+    carry: { hints?: number; tip?: boolean; toolId?: string; revealedAnswer?: string },
+  ): Promise<void> {
+    if (!ctx.run) return;
+    const own: PlayContext = { player: ctx.player, caseId: ctx.caseId, lang: ctx.lang, run: null };
+    try {
+      if (!(await this.repository.get(ctx.caseId, ctx.player.id))) await this.repository.saveIfMatch(this.newRecord(ctx.player.id, ctx.caseId), null);
+      const changed = await this.mutate(own, (record) => {
+        const stage = this.stage(record, questionId);
+        if (record.completedAt !== null || stage.status === "solved" || stage.status === "revealed") return { result: false, changed: false };
+        const next: StageProgress = { ...stage };
+        let isChanged = false;
+        if (carry.hints !== undefined && carry.hints > next.hintsRevealed) {
+          next.hintsRevealed = carry.hints;
+          isChanged = true;
+        }
+        if (carry.tip === true && !next.tipRevealed) {
+          next.tipRevealed = true;
+          isChanged = true;
+        }
+        if (carry.toolId !== undefined && record.commandsRevealed[carry.toolId] === undefined) {
+          record.commandsRevealed[carry.toolId] = questionId;
+          next.commandsRevealed += 1;
+          isChanged = true;
+        }
+        if (carry.revealedAnswer !== undefined) {
+          const revealed: StageProgress = { ...next, status: "revealed", points: 0, revealedAnswer: carry.revealedAnswer, breakdown: null };
+          if (stage.status === "active") this.finishStage(record, questionId, revealed);
+          else record.stages[questionId] = { ...revealed, finishedAt: this.now().toISOString() }; // locked: stays out of the way
+          return { result: true, changed: true };
+        }
+        if (isChanged) record.stages[questionId] = next;
+        return { result: isChanged, changed: isChanged };
+      });
+      if (changed) await this.syncScore(own);
+    } catch (error) {
+      console.error("[incidentlab-api] event-run carry-over to the own run failed", ctx.player.id, ctx.caseId, questionId, error);
+    }
   }
 
   async debrief(ctx: PlayContext): Promise<{ markdown: string }> {
@@ -445,7 +505,15 @@ export class GameService {
   private finishStage(record: ProgressRecord, questionId: QuestionId, finished: StageProgress): void {
     const nowIso = this.now().toISOString();
     record.stages[questionId] = { ...finished, finishedAt: nowIso };
-    const next = QUESTION_ORDER[QUESTION_ORDER.indexOf(questionId) + 1];
+    this.activateFrom(record, QUESTION_ORDER.indexOf(questionId) + 1, nowIso);
+  }
+
+  /**
+   * Activates the first stage from `index` on that is not finished yet (an event run can have revealed a later one,
+   * C-12), or completes the case when none is left.
+   */
+  private activateFrom(record: ProgressRecord, index: number, nowIso: string): void {
+    const next = QUESTION_ORDER.slice(index).find((q) => this.stage(record, q).status === "locked");
     if (next) {
       record.stages[next] = { ...this.stage(record, next), status: "active", startedAt: nowIso };
       return;

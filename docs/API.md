@@ -429,6 +429,14 @@ class response is personalised (`no-store`), except the public class board (belo
   action (progress, setup-done, answer, hint, reveal-command, reveal, the debrief gate) with the same scoring,
   penalties, rate limit, idempotency and 409 `stale` guards. It never claims `firstblood:` and never writes
   `score:`, so it stays off the global board, My stats, achievements and streaks.
+  - **Help carries over to the own run** (owner decision on C-12): whatever an event run buys or reveals counts in
+    the player's own run of the same case too, on the same stage: hints (up to the number bought), the Explorer tip
+    and a full command add their costs there (and end that stage's clean bonus), and a revealed answer reveals the
+    stage there (0 points, no completion bonus). Only a stage the own run has not finished takes them, so points
+    already earned stay; a locked stage keeps them until it opens, and a stage revealed this way is skipped when
+    the own run moves on. The own run is created if it doesn't exist. The carry-over is a second write after the
+    event-run action has been saved: idempotent, and a failure is logged, never returned. Its score summary
+    (`score:`) is re-derived as after any own-run reveal.
   - **`eventKey`** names one occurrence of the class event: the first 16 hex characters of sha256 over `startsAt`
     as an ISO instant (`server/domain/event-run.ts`). Renaming the event or moving its end or freeze keeps it;
     moving `startsAt` starts a new occurrence, and the earlier records stay stored but no longer count.
