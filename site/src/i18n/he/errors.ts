@@ -17,4 +17,9 @@ export const he: ErrorsStrings = {
   panelLoadFailed: "לא הצלחנו לטעון את הנתונים.",
   staleData: "מוצגים הנתונים האחרונים שנטענו.",
   adminLoadFailedTitle: "לא הצלחנו לטעון את המסוף",
+  notFoundLine: "לא כל שורה מובילה למקום כלשהו.",
+  offlineLine: "אין קליטה. הלוגים יחכו.",
+  brokeTitle: "משהו נשבר בטעינת הדף",
+  brokeLine: "ההתקדמות שלכם שמורה. נסו שוב, או התחילו ממסך הבית.",
+  backHome: "למסך הבית",
 };

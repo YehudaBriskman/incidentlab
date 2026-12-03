@@ -42,6 +42,9 @@ export const he: SettingsStrings = {
   openClasses: "לכיתות שלכם",
   // Display
   displayIntro: "נשמר במכשיר הזה בלבד: במכשירים אחרים נשמרות הגדרות תצוגה משלהם.",
+  installTitle: "התקנת האפליקציה",
+  installHelp: "פותח את IncidentLab בחלון משלו, ממסך הבית או מסרגל היישומים.",
+  installBtn: "התקנה",
   language: "שפה",
   // links elsewhere
   statsSettingsLink: "סיסמה, קוד שחזור וטבלת המובילים: בהגדרות",

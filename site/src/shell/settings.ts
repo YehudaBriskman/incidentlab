@@ -56,8 +56,23 @@ function setAttr(name: string, value: string | null): void {
   else document.documentElement.setAttribute(name, value);
 }
 
+/**
+ * The browser chrome's colour (#332): index.html has a theme-color tag per colour scheme. A theme chosen here
+ * against the system's switches the matching tag on for every scheme and the other off; "system" restores their
+ * media queries. public/settings-boot.js does the same before first paint; keep the two in step.
+ */
+function applyThemeColor(theme: Settings["theme"]): void {
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][media]')) {
+    const own = meta.dataset.media ?? meta.media;
+    meta.dataset.media = own;
+    const scheme = own.includes("dark") ? "dark" : "light";
+    meta.media = theme === "system" ? own : theme === scheme ? "all" : "not all";
+  }
+}
+
 export function applySettings(settings: Settings): void {
   setAttr("data-theme", settings.theme === "system" ? null : settings.theme);
+  applyThemeColor(settings.theme);
   setAttr("data-text-scale", settings.textScale === 100 ? null : String(settings.textScale));
   setAttr("data-motion", settings.reducedMotion === "reduce" ? "reduce" : null);
   setAttr("data-contrast", settings.highContrast ? "more" : null);

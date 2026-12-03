@@ -1764,7 +1764,6 @@ body.projector main { max-width: none; padding: 0 4vw 4vh; }
 .recovery-section-body > p { margin: 0; }
 
 /* --- pending / rejected --- */
-.pending-icon { font-size: var(--type-page-title-size); line-height: 1; }
 .pending-status { font-weight: 600; color: var(--success-fg); }
 .pending-status:empty, .pending-checked:empty { display: none; }
 .center-card h1[tabindex="-1"]:focus { outline: none; }
@@ -2330,3 +2329,29 @@ input[type="radio"] { inline-size: 16px; block-size: 16px; accent-color: var(--a
 
 /* Case stage glyphs (number, check, star) come from data-glyph, so they are not part of the button text. */
 .step-icon::before { content: attr(data-glyph); }
+
+/* ============ the branded entry (#332): the gate's head, its enter motion, the error cards ============ */
+/* The sign-in gate's head: the 24px lockup, then the tagline (docs/BRAND.md: the one voice line on the screen). */
+.gate-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); margin-block-end: var(--space-2); }
+.gate-brand { font-size: var(--type-body-size); }
+.gate-tagline { color: var(--text-2); font-size: var(--type-small-size); line-height: var(--type-small-lh); }
+/* The mark heading the gate screens that are not forms (pending, rejected, can't load) and the error cards. */
+.gate-mark, .error-card-mark { display: flex; justify-content: center; margin: 0; }
+.error-card-voice { color: var(--text-2); font-size: var(--type-small-size); }
+.error-card .row-center { flex-wrap: wrap; }
+/* Enter: a short fade-up the first time a gate card appears on a route (opacity and transform only); with reduced
+   motion only the fade. [data-motion=reduce] already cuts every animation to an instant. */
+@keyframes gate-enter { from { opacity: 0; transform: translateY(var(--space-2)); } }
+@keyframes gate-enter-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) { .gate-enter { animation: gate-enter var(--motion-surface) var(--ease-standard) both; } }
+@media (prefers-reduced-motion: reduce) { .gate-enter { animation: gate-enter-fade var(--motion-surface) linear both; } }
+
+/* The first-run welcome (views/welcome.ts): a dialog from lib/overlay.ts; five short items, then the actions. */
+.welcome { display: flex; flex-direction: column; gap: var(--space-3); }
+.welcome-lead { margin: 0; }
+.welcome-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); counter-reset: welcome; }
+.welcome-item { counter-increment: welcome; display: grid; grid-template-columns: auto 1fr; column-gap: var(--space-3); row-gap: var(--space-1); align-items: baseline; }
+.welcome-item::before { content: counter(welcome); grid-row: span 3; font-family: var(--font-mono); font-size: var(--type-small-size); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.welcome-item-title { margin: 0; font-size: var(--type-body-size); font-weight: 600; }
+.welcome-item p { margin: 0; }
+.welcome-primers { margin: 0; padding-inline-start: var(--space-4); }

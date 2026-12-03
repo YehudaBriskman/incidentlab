@@ -38,6 +38,8 @@ import { startProgress } from "./lib/early-progress";
 import { initCasePrefetch, prefetchWhenIdle } from "./lib/prefetch";
 import { noteRouteStart, routeSkeleton, type SkeletonKind } from "./shell/skeleton";
 import { createCaseNav } from "./views/caseNav";
+import { brandMark } from "./components/brand";
+import { watchInstall } from "./lib/install";
 
 const root = document.getElementById("app");
 if (!(root instanceof HTMLElement)) throw new Error("#app root missing");
@@ -132,23 +134,54 @@ function titleParts(message: string, id: string | undefined): Child[] {
   return [message.slice(0, at), h("bdi", { dir: "ltr", class: "not-found-id" }, id), message.slice(at + id.length)];
 }
 
+/**
+ * The branded error card (#332): the mark over the card's own content. The mark is decorative; the heading names
+ * the page. `.error-card` gives the shared look; each card keeps its own class and role.
+ */
+function errorCard(cls: string, attrs: Record<string, string>, ...children: Child[]): HTMLElement {
+  return h("section", { class: `center-card error-card ${cls}`, ...attrs }, h("p", { class: "error-card-mark", "aria-hidden": "true" }, brandMark(40)), ...children);
+}
+
 /** `id`, when given, is the unknown case id inside the message: it renders as one isolated LTR run that does not
  * break (A-18: in Hebrew it split at a hyphen and took the quotes with it). */
 function notFound(message: string, id?: string): void {
   document.title = T().notFoundTitle;
   showPage(null);
   fillApp(
-    h(
-      "section",
-      { class: "center-card not-found" },
+    errorCard(
+      "not-found",
+      {},
       h("p", { class: "not-found-code mono" }, "404"),
       h("h1", {}, ...titleParts(message, id)),
       message === TO().notOnRunbook ? h("p", { class: "muted" }, TO().notFoundHint) : null,
+      // the one dry line (docs/BRAND.md): only on the plain "no such page", not on a missing case
+      id === undefined ? h("p", { class: "error-card-voice" }, TE().notFoundLine) : null,
       h(
         "div",
         { class: "row-center" },
         h("a", { class: "btn btn-primary", href: "#/cases" }, T().backToCases),
+        h("a", { class: "btn btn-ghost", href: "#/home" }, TE().backHome),
         h("a", { class: "btn btn-ghost", href: "#/leaderboard" }, TO().toLeaderboard),
+      ),
+    ),
+  );
+}
+
+/** The router itself threw (#332): not a 404. Try again runs the route once more; Home is the way out. */
+function pageBroke(): void {
+  document.title = TE().loadFailedPageTitle;
+  showPage(null);
+  fillApp(
+    errorCard(
+      "page-broke",
+      { role: "alert" },
+      h("h1", {}, TE().brokeTitle),
+      h("p", { class: "muted" }, TE().brokeLine),
+      h(
+        "div",
+        { class: "row-center" },
+        h("button", { type: "button", class: "btn btn-primary", onclick: () => route() }, T().tryAgain),
+        h("a", { class: "btn btn-ghost", href: "#/home" }, TE().backHome),
       ),
     ),
   );
@@ -184,7 +217,7 @@ function reloadForUpdate(): boolean {
   reloading = true;
   failedRetry = null;
   showPage(null);
-  fillApp(h("section", { class: "center-card", role: "status" }, h("p", { class: "muted" }, TE().updatedReloading)));
+  fillApp(errorCard("updating", { role: "status" }, h("p", { class: "muted" }, TE().updatedReloading)));
   window.setTimeout(() => window.location.reload(), 300);
   return true;
 }
@@ -201,11 +234,13 @@ function loadFailed(err: unknown): void {
   const body =
     kind === "offline" ? TE().loadFailedOffline : needsReload ? TE().loadFailedCode : kind === "server" ? TE().loadFailedServer : TE().loadFailedOther;
   fillApp(
-    h(
-      "section",
-      { class: "center-card load-failed", role: "alert" },
+    errorCard(
+      "load-failed",
+      { role: "alert" },
       h("h1", {}, TE().loadFailedTitle),
       h("p", { class: "muted" }, body),
+      // the dry line only when nothing is wrong on our side (docs/BRAND.md: no wit on a real failure)
+      kind === "offline" ? h("p", { class: "error-card-voice" }, TE().offlineLine) : null,
       h(
         "div",
         { class: "row-center" },
@@ -523,7 +558,7 @@ function route(): void {
     notFound(TO().notOnRunbook);
   } catch (err) {
     console.error(err);
-    notFound(T().pageBroke);
+    pageBroke();
   }
 }
 
@@ -532,6 +567,9 @@ document.querySelector(".skip-link")?.addEventListener("click", (ev) => {
   ev.preventDefault();
   appRoot.focus();
 });
+
+// The browser's install prompt fires early and once: catch it now for Settings > Display's install row (#332).
+watchInstall();
 
 // The Hebrew tables load only for Hebrew (#244); settings-boot.js already started their fetch. If they fail, the
 // page draws in English rather than not at all. (No top-level await: it would split the entry into many chunks.)

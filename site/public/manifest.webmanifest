@@ -1,10 +1,14 @@
 {
+  "id": "/",
   "name": "IncidentLab",
   "short_name": "IncidentLab",
   "description": "CTF-style puzzles built from real-world incidents. Real evidence, real tools, your root cause.",
+  "lang": "en",
+  "dir": "auto",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "orientation": "any",
   "background_color": "#100e0c",
   "theme_color": "#100e0c",
   "icons": [

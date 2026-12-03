@@ -78,3 +78,7 @@
   .settings-card { border: 1px solid CanvasText; }
   .settings-nav-link[aria-current="page"] { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: none; }
 }
+
+/* "Install the app" (#332): a title and help beside one button; it wraps under the text on a phone */
+.settings-install { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); inline-size: 100%; }
+.settings-install[hidden] { display: none; }

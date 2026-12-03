@@ -19,6 +19,12 @@ const en = {
   panelLoadFailed: "Couldn't load this data.",
   staleData: "Showing the last data that loaded.",
   adminLoadFailedTitle: "Couldn't load the console",
+  // main.ts: the branded 404, offline and "something broke" cards (#332); one dry line each, never on a costly error
+  notFoundLine: "Not every line leads somewhere.",
+  offlineLine: "No signal. The logs will wait.",
+  brokeTitle: "Something broke while loading this page",
+  brokeLine: "Your progress is saved. Try again, or start from Home.",
+  backHome: "Go to Home",
 };
 export type ErrorsStrings = typeof en;
 export const TE = defineStrings("errors", en);
