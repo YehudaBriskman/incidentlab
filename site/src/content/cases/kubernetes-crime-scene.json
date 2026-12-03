@@ -1309,7 +1309,8 @@
         }
       ],
       "successNote": "An OOM kill is a **kernel** event. Kubernetes only learns about it afterwards (exit code 137, reason `OOMKilled`), and it keeps only the *last* termination of each container. The full history lives in the node's kernel log, keyed by container ID, not by pod name. And the pod that *looked* guilty on screen wasn't the first one: order events by evidence, not by whatever happens to be on your terminal.",
-      "targetMinutes": 7
+      "targetMinutes": 7,
+      "aiCoach": "Source: the node journals. Concept: the kernel does the OOM kill and the kubelet only notices afterwards; lines from several components interleave, and each kubectl view forgets part of the story. Tools: grep across every journal for the kernel's out-of-memory messages, sort by time, map the container to its pod. Ask: which source records the kill itself, and did you compare all the nodes?"
     },
     {
       "stage": {
@@ -1352,7 +1353,8 @@
         }
       ],
       "successNote": "In GitOps the deploy *is* a commit, but the chain has several hops: commit, source fetch, kustomize apply, Helm upgrade, ReplicaSet rollout. Each hop has its own log and its own clock. And read that commit message again: \"No functional change intended.\" A values refactor plus a chart major bump is a functional change until proven otherwise. Diff the **rendered** manifests (`helm diff`, `flux diff`), not just the values file.",
-      "targetMinutes": 10
+      "targetMinutes": 10,
+      "aiCoach": "Source: the Helm history, Flux logs and gitops repo. Concept: put every source on one clock, find the revision live at the stage 1 time, and use Flux as the bridge from a Helm upgrade to a commit; the image tag never changed. Tools: time-zone maths, grep in the Flux log, grep in the git log text. Ask: which time zone is each source in, and which revision started last before your stage 1 time?"
     },
     {
       "stage": {
@@ -1392,7 +1394,8 @@
         }
       ],
       "successNote": "The JVM was allowed a 1 GiB heap (`-Xmx1g`) inside a container that may use much less **in total** (heap + metaspace + threads + direct buffers). The JVM never gets to throw `OutOfMemoryError`: the kernel kills it first, with no stack trace and no last log line. Size the heap from the limit (`-XX:MaxRAMPercentage`), set limits from measured usage, and never change one without the other.",
-      "targetMinutes": 9
+      "targetMinutes": 9,
+      "aiCoach": "Source: kubectl describe pod of the crashed pods, and the JVM flags. Concept: a container spec can carry more than one memory number, the kernel and the JVM each see the limit from their own side, and the heap setting is not the container's limit. Tools: grep with context around the resource blocks. Ask: which memory number does the kernel enforce, and is it from the pods that crashed?"
     },
     {
       "stage": {
@@ -1433,7 +1436,8 @@
         }
       ],
       "successNote": "Labels are an API. The Deployment's own selector used the chart's new `app.kubernetes.io/*` labels, so the rollout looked perfect, but a Service that lives **outside** the chart still selected the old label. Nothing errors when a selector matches zero pods: you just get an empty Endpoints object. Alert on zero ready endpoints for every Service that takes traffic, and ship a Service in the same release as the pods it selects.",
-      "targetMinutes": 10
+      "targetMinutes": 10,
+      "aiCoach": "Source: the Service manifest, endpoints and pod labels. Concept: a Service selects only pods that carry every key=value pair in its selector; this Service is a separate manifest from the Helm chart, and a label can vanish as a side effect. Tools: read the selector, then compare pod labels pair by pair. Ask: which pairs does the selector require, and does each new pod carry all of them?"
     },
     {
       "stage": {
@@ -1475,7 +1479,8 @@
         }
       ],
       "successNote": "The new pricing pods requested far less memory than they really used, and the scheduler only looks at requests, so it packed them tightly onto one node. When real usage crossed the eviction threshold, the kubelet evicted the pod that was furthest over its own request: another team's sync job, not the pods that caused the problem. Requests that don't match real usage turn one team's bug into everyone's incident. Keep requests close to measured usage (or equal to limits for critical services).",
-      "targetMinutes": 11
+      "targetMinutes": 11,
+      "aiCoach": "Source: node descriptions and events. Concept: a node's conditions say which resource it is short of, every eviction records why and where, and not every eviction has the same cause. Tools: grep events for evictions and read their messages. Ask: which node was short of memory, and which eviction there was about memory?"
     },
     {
       "stage": {
@@ -1518,7 +1523,8 @@
         }
       ],
       "successNote": "Two different killers were at work: the kernel (memory limit too low for the heap) and the kubelet's liveness probe (the chart silently ignored the old probe settings, so slow warmups on a crowded node never got a chance). Both look like \"restarts\", and only one of them points at the root cause. Counting the right thing is how you separate the cause from the symptoms. And check that the probe settings you *think* you have are the ones in the pod spec: a renamed values key fails silently.",
-      "targetMinutes": 13
+      "targetMinutes": 13,
+      "aiCoach": "Source: all three node journals. Concept: know what the RESTARTS column counts before using it, since not every restart is an OOM kill; several workloads share each node; count kills, not restarts and not log lines. Tools: grep across the journals, a second grep to keep this workload, then grep -c or wc -l. Ask: what does RESTARTS count, and how many lines does a single kill write?"
     }
   ],
   "toolbox": [

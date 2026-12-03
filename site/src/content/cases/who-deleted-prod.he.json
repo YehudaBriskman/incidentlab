@@ -1190,7 +1190,8 @@
           "text": "```sh\ngrep -F 'upstream=169.254.169.254' waf/access.log | awk '$9 == 200 {print $1}' | sort | uniq -c\n```"
         }
       ],
-      "successNote": "רשימות חסימה מתאימות מחרוזות, לא יעדים. חוק `100231` חיפש את הטקסט `169.254.169.254`, והתוקף כתב את אותה כתובת כמספר עשרוני אחד ועבר ישר. הבאג האמיתי הוא `proxy_pass $arg_u`: proxy שמביא כל URL שזר נותן לו. התיקונים: allowlist של יעדים, בדיקה של **כתובת ה-IP אחרי DNS**, וחסימת טווחי link-local ברמת הרשת.\n\nשימו לב גם לחימום: קודם URLs תמימים, אחר כך בקשה לשרת של התוקף עצמו בפורט 8000. ה-flow logs מראים את ה-WAF מתחבר **החוצה** אליו, בדיקת SSRF קלאסית מסוג out-of-band."
+      "successNote": "רשימות חסימה מתאימות מחרוזות, לא יעדים. חוק `100231` חיפש את הטקסט `169.254.169.254`, והתוקף כתב את אותה כתובת כמספר עשרוני אחד ועבר ישר. הבאג האמיתי הוא `proxy_pass $arg_u`: proxy שמביא כל URL שזר נותן לו. התיקונים: allowlist של יעדים, בדיקה של **כתובת ה-IP אחרי DNS**, וחסימת טווחי link-local ברמת הרשת.\n\nשימו לב גם לחימום: קודם URLs תמימים, אחר כך בקשה לשרת של התוקף עצמו בפורט 8000. ה-flow logs מראים את ה-WAF מתחבר **החוצה** אליו, בדיקת SSRF קלאסית מסוג out-of-band.",
+      "aiCoach": "מקור: לוג הגישה של ה-WAF וקובץ ה-log format שלו. רעיון: הצלחה נקבעת לפי ה-status ולפי מה שהבקשה באמת הגיעה אליו, לא לפי הטקסט שהיא מכילה; בקשות שנחסמו לא הגיעו לשום מקום. כלים: grep -F לטקסט מילולי, awk לבדיקת שדה אחד, sort | uniq -c לספירת לקוחות. שאלו: איזה שדה מראה אם הבקשה הצליחה, ואיזה מראה לאן היא הגיעה?"
     },
     {
       "stage": {
@@ -1232,7 +1233,8 @@
           "text": "```sh\ngrep -F 'upstream=169.254.169.254' waf/access.log \\\n  | awk '$9 == 200 && $7 ~ /security-credentials\\/[^\\/]+$/ {print $4, $5}' | head -n 1 \\\n  | awk -F: '{printf \"%s  ->  %02d:%s:%s UTC\\n\", $0, ($2 + 5) % 24, $3, substr($4, 1, 2)}'\n```"
         }
       ],
-      "successNote": "IMDSv1 עונה לכל `GET` פשוט מתוך המכונה, כולל כזה שה-reverse proxy שלכם שולח בשביל זר. **IMDSv2** דורש session token שצריך לבקש קודם עם `PUT` ו-header מיוחד, ו-SSRF שרק מביא URLs, כמו כאן, לא יכול לשלוח אותם. ב-`ec2/describe-instances.json` רואים `HttpTokens: optional` על ה-WAF ו-`required` על המכונות החדשות.\n\nCloudTrail אפילו מסמן sessions כאלה: `ec2RoleDelivery: 1.0` אומר שה-credentials נמסרו דרך IMDSv1. זה שווה התראה בפני עצמו."
+      "successNote": "IMDSv1 עונה לכל `GET` פשוט מתוך המכונה, כולל כזה שה-reverse proxy שלכם שולח בשביל זר. **IMDSv2** דורש session token שצריך לבקש קודם עם `PUT` ו-header מיוחד, ו-SSRF שרק מביא URLs, כמו כאן, לא יכול לשלוח אותם. ב-`ec2/describe-instances.json` רואים `HttpTokens: optional` על ה-WAF ו-`required` על המכונות החדשות.\n\nCloudTrail אפילו מסמן sessions כאלה: `ec2RoleDelivery: 1.0` אומר שה-credentials נמסרו דרך IMDSv1. זה שווה התראה בפני עצמו.",
+      "aiCoach": "מקור: אותו לוג WAF, מצומצם לתשובות שהכילו credentials. רעיון: לא כל תשובה משירות ה-metadata מכילה מפתחות, אז בדקו מה כל תשובה החזירה; ה-WAF רושם זמן מקומי עם offset, וההמרה ל-UTC יכולה לשנות את התאריך. כלים: awk על שדות ה-path וה-status, head -n 1 למוקדם ביותר. שאלו: מה התשובה הזו החזירה, ואיזה שעון כתב את חותמת הזמן שלה?"
     },
     {
       "stage": {
@@ -1275,7 +1277,8 @@
           "text": "```sh\ngrep -h -F '\"userName\":\"fh-waf-edge-role\"' cloudtrail/*.jsonl \\\n  | awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"sourceIPAddress\"], f[\"accessKeyId\"], substr(f[\"userAgent\"], 1, 30); split(\"\", f)}' \\\n  | sort | uniq -c\n```"
         }
       ],
-      "successNote": "credentials של role הם bearer tokens: מי שמחזיק בהם *הוא* ה-role, מכל מקום באינטרנט. CloudTrail לא יכול להגיד לכם *מי* עומד מאחורי session, רק **מאיפה** הגיעה כל קריאה ו**איזה לקוח** שלח אותה. כאן אותו מפתח בדיוק שימש מהכתובת של ה-WAF את ה-log shipper שכתוב ב-Go, ובאותו זמן, מכתובת לא מוכרת, את `aws-cli`. זה בדיוק הדפוס שהממצא `InstanceCredentialExfiltration.OutsideAWS` של GuardDuty מזהה. אצלנו הוא הלך ישר לארכיון: חוק השתקה מ-2024 השתיק כל ממצא על ה-role הזה.\n\nשימו לב גם שקריאות ה-API הגיעו מ**כתובת אחרת** מזו של ה-SSRF. תנאי data perimeter כמו `aws:SourceVpce` (ל-role של statements-api יש כזה) היה הופך את המפתחות הגנובים לחסרי ערך מחוץ לרשת שלנו."
+      "successNote": "credentials של role הם bearer tokens: מי שמחזיק בהם *הוא* ה-role, מכל מקום באינטרנט. CloudTrail לא יכול להגיד לכם *מי* עומד מאחורי session, רק **מאיפה** הגיעה כל קריאה ו**איזה לקוח** שלח אותה. כאן אותו מפתח בדיוק שימש מהכתובת של ה-WAF את ה-log shipper שכתוב ב-Go, ובאותו זמן, מכתובת לא מוכרת, את `aws-cli`. זה בדיוק הדפוס שהממצא `InstanceCredentialExfiltration.OutsideAWS` של GuardDuty מזהה. אצלנו הוא הלך ישר לארכיון: חוק השתקה מ-2024 השתיק כל ממצא על ה-role הזה.\n\nשימו לב גם שקריאות ה-API הגיעו מ**כתובת אחרת** מזו של ה-SSRF. תנאי data perimeter כמו `aws:SourceVpce` (ל-role של statements-api יש כזה) היה הופך את המפתחות הגנובים לחסרי ערך מחוץ לרשת שלנו.",
+      "aiCoach": "מקור: CloudTrail יחד עם המלאי של EC2 ו-IAM. רעיון: מי חתם על קריאה (המפתח) ומאיפה היא הגיעה הן שתי שאלות נפרדות, והמפתחות של role מתחלפים, כך שלמכונה יש כמה. כלים: grep -F כדי להשאיר אירועים של role אחד, awk לשליפת שדות משורות JSON, sort | uniq -c כדי לראות אילו צירופים מופיעים. שאלו: מאיפה הבעלים הלגיטימי של ה-role קורא בדרך כלל, והאם כל מפתח נשאר שם?"
     },
     {
       "stage": {
@@ -1318,7 +1321,8 @@
           "text": "```sh\ngrep -h -F '\"userName\":\"fh-waf-edge-role\"' cloudtrail/*.jsonl \\\n  | grep -v -e '\"sourceIPAddress\":\"10.20.1.15\"' -e '\"sourceIPAddress\":\"198.51.100.20\"' \\\n  | grep -F '\"eventName\":\"GetObject\"' | grep -v '\"errorCode\"' \\\n  | awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"bucketName\"] \"/\" f[\"key\"]; split(\"\", f)}' \\\n  | sort -u | wc -l\n```"
         }
       ],
-      "successNote": "המספר הזה מניע את הודעת הדליפה: אילו לקוחות, אילו נתונים, אילו רגולטורים. ספרו **אובייקטים**, לא בקשות, ורק את אלה שהצליחו. התוקף ניסה גם את ה-vault של נתוני הכרטיסים ונעצר, כי ל-role לא היה `kms:Decrypt` על המפתח של ה-vault. שווה להגיד את זה בקול בדוח: מפתח KMS עם policy משלו הוא חומה שנייה אמיתית. SSE-S3 רגיל הוא לא, כי S3 מפענח לכל מי שמורשה ל-`GetObject`.\n\nהתוקף העתיק גם את החוקים והקונפיגורציה של ה-WAF עצמו, וזה מלמד שהוא חקר את ההגנות."
+      "successNote": "המספר הזה מניע את הודעת הדליפה: אילו לקוחות, אילו נתונים, אילו רגולטורים. ספרו **אובייקטים**, לא בקשות, ורק את אלה שהצליחו. התוקף ניסה גם את ה-vault של נתוני הכרטיסים ונעצר, כי ל-role לא היה `kms:Decrypt` על המפתח של ה-vault. שווה להגיד את זה בקול בדוח: מפתח KMS עם policy משלו הוא חומה שנייה אמיתית. SSE-S3 רגיל הוא לא, כי S3 מפענח לכל מי שמורשה ל-`GetObject`.\n\nהתוקף העתיק גם את החוקים והקונפיגורציה של ה-WAF עצמו, וזה מלמד שהוא חקר את ההגנות.",
+      "aiCoach": "מקור: האירועים שבודדו בשלב 3, עם אפשרות הצלבה מול לוגי הגישה של S3. רעיון: קריאה שהחזירה שגיאה היא ניסיון, אובייקט הוא bucket ועוד key, הורדה חוזרת נספרת פעם אחת, והמפתח לבדו אולי לא מפריד בין הגנב למכונה. כלים: grep ו-grep -v לסינון, awk לבניית מחרוזת bucket/key אחת, ואז ספירת ערכים שונים. שאלו: מה הופך אירוע ברשימה שלכם לאירוע של הגנב?"
     },
     {
       "stage": {
@@ -1360,7 +1364,8 @@
           "text": "```sh\ngrep -h -F '\"userName\":\"fh-waf-edge-role\"' cloudtrail/*.jsonl \\\n  | grep -v -e '\"sourceIPAddress\":\"10.20.1.15\"' -e '\"sourceIPAddress\":\"198.51.100.20\"' \\\n  | grep -F '\"readOnly\":false' \\\n  | awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"eventTime\"], f[\"eventName\"], f[\"bucketName\"], (f[\"errorCode\"] == \"\" ? \"OK\" : f[\"errorCode\"]); split(\"\", f)}'\n```"
         }
       ],
-      "successNote": "רשימת deny טובה רק כמו ה-actions שהיא מונה. ל-role היה deny מפורש על `s3:DeleteObject` ו-`s3:DeleteBucket` עבור `fh-prod-*`, אז התוקף נתן ל-S3 למחוק בשבילו: חוק על ה-bucket שמוחק כל אובייקט אחרי יום. S3 הסיר את האובייקטים בלוח הזמנים שלו, אחרי חצות UTC. ההסרות האלה מופיעות בלוג הגישה של S3 כ-`S3.EXPIRE.OBJECT` של `AmazonS3`, ו**אף פעם** לא ב-CloudTrail כמחיקות. בגלל זה grep על `Delete` ב-CloudTrail הצביע על יוני.\n\nהגנו על buckets חשובים עם **versioning ו-Object Lock** (או MFA delete), חסמו שינויי קונפיגורציה של bucket ולא רק מחיקות, ותריעו על כל אחד מהם."
+      "successNote": "רשימת deny טובה רק כמו ה-actions שהיא מונה. ל-role היה deny מפורש על `s3:DeleteObject` ו-`s3:DeleteBucket` עבור `fh-prod-*`, אז התוקף נתן ל-S3 למחוק בשבילו: חוק על ה-bucket שמוחק כל אובייקט אחרי יום. S3 הסיר את האובייקטים בלוח הזמנים שלו, אחרי חצות UTC. ההסרות האלה מופיעות בלוג הגישה של S3 כ-`S3.EXPIRE.OBJECT` של `AmazonS3`, ו**אף פעם** לא ב-CloudTrail כמחיקות. בגלל זה grep על `Delete` ב-CloudTrail הצביע על יוני.\n\nהגנו על buckets חשובים עם **versioning ו-Object Lock** (או MFA delete), חסמו שינויי קונפיגורציה של bucket ולא רק מחיקות, ותריעו על כל אחד מהם.",
+      "aiCoach": "מקור: לוג הגישה של S3 ליום שבו האובייקטים נעלמו, ואחר כך CloudTrail. רעיון: מחיקה שנכשלה איננה מחיקה, יש קריאות API שמשנות מה S3 יעשה בהמשך ולא עכשיו, וקריאה דומה על bucket אחר היא סיפור אחר. כלים: awk עם sort | uniq -c על עמודות הפעולה וה-requester, ואז grep ב-CloudTrail סביב אותו זמן. שאלו: את מי לוג הגישה מציין כ-requester?"
     },
     {
       "stage": {
@@ -1401,7 +1406,8 @@
           "text": "```sh\nawk -F'\"' '/\"Sid\"/ {sid = $4} /\"Effect\"/ {eff = $4} /\"(Action|Resource)\"/ {k = $2} sid != \"\" {for (i = 2; i < NF; i += 2) if ($i ~ /^(s3:|arn:aws:s3:|\\*$)/) print sid, eff, k, $i}' \\\n  iam/roles/fh-waf-edge-role.json\nfor p in 's3:GetObject' 's3:ListBucket' 's3:PutObject' 's3:Get*' 's3:List*' 's3:Put*'; do [[ s3:PutLifecycleConfiguration == $p ]] && echo \"$p matches\"; done\n```"
         }
       ],
-      "successNote": "תווים כלליים מזדקנים רע. `s3:Put*` *זמני* על `*`, שנוסף להעברת לוגים ב-2024 ואף פעם לא הוסר, כלל בשקט את `s3:PutLifecycleConfiguration`, את `s3:PutBucketPolicy` ואת כל ה-`Put` האחרים על כל bucket בחשבון. לצד `s3:Get*` ו-`s3:List*` על `*`, ה-role של ה-WAF הפך ל-role שקורא הכול ומגדיר מחדש הכול, וה-deny שחסם רק מחיקות לא עמד בזה.\n\nהשרשרת המלאה: **SSRF** ב-proxy של התצוגה המקדימה ב-WAF, **IMDSv1** שעונה לו, **role רחב מדי**, ו**אפס זיהוי** כי הממצאים הושתקו. שברו חוליה אחת וכל הסיפור נגמר הרבה קודם. least privilege פירושו actions מפורשים על משאבים מפורשים, יחד עם תנאי data perimeter; ה-unused access findings ויצירת ה-policies של IAM Access Analyzer הופכים את זה למעשי."
+      "successNote": "תווים כלליים מזדקנים רע. `s3:Put*` *זמני* על `*`, שנוסף להעברת לוגים ב-2024 ואף פעם לא הוסר, כלל בשקט את `s3:PutLifecycleConfiguration`, את `s3:PutBucketPolicy` ואת כל ה-`Put` האחרים על כל bucket בחשבון. לצד `s3:Get*` ו-`s3:List*` על `*`, ה-role של ה-WAF הפך ל-role שקורא הכול ומגדיר מחדש הכול, וה-deny שחסם רק מחיקות לא עמד בזה.\n\nהשרשרת המלאה: **SSRF** ב-proxy של התצוגה המקדימה ב-WAF, **IMDSv1** שעונה לו, **role רחב מדי**, ו**אפס זיהוי** כי הממצאים הושתקו. שברו חוליה אחת וכל הסיפור נגמר הרבה קודם. least privilege פירושו actions מפורשים על משאבים מפורשים, יחד עם תנאי data perimeter; ה-unused access findings ויצירת ה-policies של IAM Access Analyzer הופכים את זה למעשי.",
+      "aiCoach": "מקור: ה-inline policy של ה-role בתיקיית IAM. רעיון: statement חל רק אם הוא מתאים גם ל-action (שבו * מתאים לכל רצף תווים) וגם ל-resource, ו-deny מפורש מכסה רק את ה-actions שהוא מונה. כלים: קריאת ה-JSON, grep או awk כדי לפרט את החלקים של כל statement, בדיקת pattern ב-shell ל-wildcards. שאלו: לאיזה action ולאיזה resource ה-statement צריך להתאים?"
     }
   ],
   "toolbox": [

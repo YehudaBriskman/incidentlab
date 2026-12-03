@@ -1309,7 +1309,8 @@
         }
       ],
       "successNote": "OOM kill הוא אירוע של ה-**kernel**. Kubernetes מגלה אותו רק אחר כך (exit code 137, reason `OOMKilled`), ושומר רק את ה-termination *האחרון* של כל container. ההיסטוריה המלאה נמצאת בלוג ה-kernel של ה-node, לפי container ID ולא לפי שם pod. וה-pod ש*נראה* אשם על המסך לא היה הראשון: סדרו אירועים לפי ראיות, לא לפי מה שבמקרה מופיע לכם בטרמינל.",
-      "targetMinutes": 7
+      "targetMinutes": 7,
+      "aiCoach": "מקור: ה-journals של ה-nodes, אחד לכל node. רעיון: ה-kernel מבצע את ה-OOM kill וה-kubelet רק שם לב אחר כך; שורות מכמה רכיבים משולבות זו בזו, וכל תצוגת kubectl שוכחת חלק מהסיפור. כלים: grep בכל ה-journals להודעות ה-out-of-memory של ה-kernel, מיון לפי זמן, ואז מיפוי ה-container חזרה ל-pod שלו. שאלו: איזה מקור מתעד את ההריגה עצמה, והאם השוויתם את כל ה-nodes?"
     },
     {
       "stage": {
@@ -1352,7 +1353,8 @@
         }
       ],
       "successNote": "ב-GitOps הדיפלוי *הוא* commit, אבל בשרשרת יש כמה קפיצות: commit, source fetch, kustomize apply, Helm upgrade, rollout של ReplicaSet. לכל קפיצה יש לוג משלה ושעון משלה. ותקראו שוב את הודעת ה-commit: \"No functional change intended.\" refactor של values יחד עם קפיצת major ב-chart הוא שינוי פונקציונלי עד שהוכח אחרת. תעשו diff ל-manifests ה**מרונדרים** (`helm diff`, `flux diff`), לא רק לקובץ ה-values.",
-      "targetMinutes": 10
+      "targetMinutes": 10,
+      "aiCoach": "מקור: היסטוריית Helm, הלוגים של Flux וה-repo של gitops. רעיון: שימו את כל המקורות על אותו שעון, מצאו את ה-revision שרץ בזמן של שלב 1, והשתמשו ב-Flux כגשר מ-upgrade של Helm ל-commit; ה-image tag לא השתנה. כלים: חשבון אזורי זמן, grep בלוג של Flux, grep בטקסט ה-git log. שאלו: באיזה אזור זמן כל מקור, ואיזה revision התחיל אחרון לפני הזמן של שלב 1?"
     },
     {
       "stage": {
@@ -1392,7 +1394,8 @@
         }
       ],
       "successNote": "ה-JVM קיבל רשות ל-heap של 1 GiB (`-Xmx1g`) בתוך container שמותר לו להשתמש בהרבה פחות **בסך הכול** (heap + metaspace + threads + direct buffers). ה-JVM אף פעם לא מספיק לזרוק `OutOfMemoryError`: ה-kernel הורג אותו קודם, בלי stack trace ובלי שורת לוג אחרונה. גזרו את גודל ה-heap מה-limit (`-XX:MaxRAMPercentage`), קבעו limits לפי צריכה שנמדדה, ואף פעם אל תשנו אחד בלי השני.",
-      "targetMinutes": 9
+      "targetMinutes": 9,
+      "aiCoach": "מקור: kubectl describe pod של ה-pods שקרסו, ודגלי ה-JVM. רעיון: ב-spec של container יכול להיות יותר ממספר זיכרון אחד, ה-kernel וה-JVM רואים כל אחד את הגבול מהצד שלו, והגדרת ה-heap היא לא הגבול של ה-container. כלים: grep עם כמה שורות הקשר סביב בלוקי המשאבים. שאלו: איזה מספר זיכרון ה-kernel אוכף, והאם הוא מה-pods שקרסו?"
     },
     {
       "stage": {
@@ -1433,7 +1436,8 @@
         }
       ],
       "successNote": "Labels הם API. ה-selector של ה-Deployment עצמו השתמש ב-labels החדשים של ה-chart (`app.kubernetes.io/*`), אז ה-rollout נראה מושלם, אבל Service שחי **מחוץ** ל-chart עדיין בחר לפי ה-label הישן. שום דבר לא זורק שגיאה כש-selector תופס אפס pods: פשוט מקבלים אובייקט Endpoints ריק. תגדירו alert על אפס endpoints מוכנים לכל Service שמקבל traffic, ותשחררו את ה-Service באותו release עם ה-pods שהוא בוחר.",
-      "targetMinutes": 10
+      "targetMinutes": 10,
+      "aiCoach": "מקור: ה-manifest של ה-Service, ה-endpoints שלו ורשימת ה-pods עם ה-labels. רעיון: Service בוחר רק pods שנושאים כל זוג key=value ב-selector שלו; ה-Service הזה הוא manifest נפרד מה-Helm chart, ו-label יכול להיעלם כתופעת לוואי. כלים: קריאת ה-selector, ואז השוואת ה-labels של ה-pods זוג אחר זוג. שאלו: אילו זוגות ה-selector דורש, והאם כל pod חדש נושא את כולם?"
     },
     {
       "stage": {
@@ -1475,7 +1479,8 @@
         }
       ],
       "successNote": "ה-pods החדשים של pricing ביקשו (requests) הרבה פחות זיכרון ממה שצרכו בפועל, וה-scheduler מסתכל רק על requests, אז הוא דחס אותם על node אחד. כשהצריכה האמיתית חצתה את סף ה-eviction, ה-kubelet פינה את ה-pod שהכי חרג מה-request שלו: job סנכרון של צוות אחר, לא ה-pods שיצרו את הבעיה. requests שלא תואמים לצריכה האמיתית הופכים באג של צוות אחד לאירוע של כולם. שמרו על requests קרובים לצריכה שנמדדה (או שווים ל-limits בשירותים קריטיים).",
-      "targetMinutes": 11
+      "targetMinutes": 11,
+      "aiCoach": "מקור: תיאורי ה-nodes והאירועים של ה-cluster. רעיון: ה-conditions של node אומרים באיזה משאב חסר לו, כל eviction מתעד למה ואיפה, ולא לכל eviction אותה סיבה. כלים: grep באירועים ל-evictions וקריאת ההודעות שלהם. שאלו: לאיזה node חסר זיכרון, ואיזה eviction שם היה בגלל זיכרון?"
     },
     {
       "stage": {
@@ -1518,7 +1523,8 @@
         }
       ],
       "successNote": "פעלו כאן שני רוצחים שונים: ה-kernel (memory limit נמוך מדי בשביל ה-heap) וה-liveness probe של ה-kubelet (ה-chart התעלם בשקט מהגדרות ה-probe הישנות, אז warmup איטי על node עמוס לא קיבל הזדמנות). שניהם נראים כמו \"restarts\", ורק אחד מהם מצביע על ה-root cause. לספור את הדבר הנכון זה מה שמפריד בין הסיבה לסימפטומים. ובדקו שהגדרות ה-probe שאתם *חושבים* שיש לכם הן אלה שבאמת ב-pod spec: מפתח values ששינה שם נכשל בשקט.",
-      "targetMinutes": 13
+      "targetMinutes": 13,
+      "aiCoach": "מקור: ה-journals של שלושת ה-nodes. רעיון: דעו מה עמודת RESTARTS סופרת לפני שמשתמשים בה, כי לא כל restart הוא OOM kill; כמה workloads חולקים כל node; ספרו הריגות, לא restarts ולא שורות לוג. כלים: grep בכל ה-journals, grep שני כדי להשאיר את ה-workload הזה, ואז grep -c או wc -l. שאלו: מה RESTARTS סופרת, וכמה שורות כותבת הריגה אחת?"
     }
   ],
   "toolbox": [

@@ -920,7 +920,8 @@
           "text": "```sh\n# first probe of a sustained run of slow logins on bench-01\nt=$(awk -F, '$2==\"bench-01\" && $4==\"ok\" { if ($6>300) { if (++r==1) f=$1; if (r==6) {print f; exit} } else r=0 }' perf/sshd-auth-timing.csv)\ndate -u -d \"@$t\"      # macOS: date -u -r \"$t\"\n# what finished installing on bench-01 (CET!)\ngrep '^bench-01 ' fleet/dpkg-all-hosts.log | grep 'status installed'\n```\nAdd one hour to the UTC jump time to compare in CET. Answer the zfold library's version without `-1`."
         }
       ],
-      "successNote": "A clean before/after needs a **sustained** change and a **control**: bench-03 got the same openssh and system updates and stayed fast. Converting every source to one time zone is what separates the real cause from the change that merely happened the same day. Here a CET/UTC slip makes the culprit look like it arrived *after* the symptom."
+      "successNote": "A clean before/after needs a **sustained** change and a **control**: bench-03 got the same openssh and system updates and stayed fast. Converting every source to one time zone is what separates the real cause from the change that merely happened the same day. Here a CET/UTC slip makes the culprit look like it arrived *after* the symptom.",
+      "aiCoach": "Source: the probe data and dpkg logs. Concept: separate one-off blips from a lasting shift, check which part of the timing moved, and mind that the sources are not all on UTC; bench-03 is a control group. Tools: awk to read the timing columns over time, grep dpkg logs around the shift. Ask: when did the slowdown become lasting, and what changed on bench-01 just before that but not on bench-03?"
     },
     {
       "stage": {
@@ -962,7 +963,8 @@
           "text": "```sh\nawk '/^--- / && /1970-01-01/ {getline; p=$2; sub(/^[^\\/]*\\//, \"\", p); print p}' \\\n  release/tarball-vs-git-tag.diff | sort | uniq -c | sort -n | head\n```\nA count of `1` means only one release ships it. Ignore anything that only exists in the older release."
         }
       ],
-      "successNote": "Reviewers read git. Distros build from tarballs. Anything that lives only in the tarball skips code review, and autotools gives it plenty of company: thousands of generated lines nobody reads. **Reproducible releases** (tarball == `git archive` + a documented, rerunnable generation step) and building from the tag instead of the uploaded tarball close this gap."
+      "successNote": "Reviewers read git. Distros build from tarballs. Anything that lives only in the tarball skips code review, and autotools gives it plenty of company: thousands of generated lines nobody reads. **Reproducible releases** (tarball == `git archive` + a documented, rerunnable generation step) and building from the tag instead of the uploaded tarball close this gap.",
+      "aiCoach": "Source: the tarball-vs-git-tag diff. Concept: tarballs always carry generated files git lacks; what is normal is what both releases have in common, and a valid signature proves who published a file, not what is in it. Tools: grep the diff's file headers, sort and comm to compare the two releases' lists. Ask: which tarball-only files do both releases share, and what is left when you remove them?"
     },
     {
       "stage": {
@@ -1003,7 +1005,8 @@
           "text": "```sh\nre=$(grep -oE 'grep -aErls \"[^\"]+\"' release/tarball-vs-git-tag.diff | head -1 | sed -E 's/.*\"(.*)\"/\\1/')\necho \"$re\"\ngrep -E -- \"$re\" release/fixture-strings.txt\n```\nThe answer is the file name before the colon, without `tests/files/`."
         }
       ],
-      "successNote": "Binary test fixtures are the perfect hiding place: nobody reviews them, diffs show only `Binary files differ`, and a project needs them. Treat committed binaries as code: generate them from a script in the repo, check that the script reproduces them, and be suspicious when the generator is \"coming later\"."
+      "successNote": "Binary test fixtures are the perfect hiding place: nobody reviews them, diffs show only `Binary files differ`, and a project needs them. Treat committed binaries as code: generate them from a script in the repo, check that the script reproduces them, and be suspicious when the generator is \"coming later\".",
+      "aiCoach": "Source: the new macro and the source tree. Concept: read the macro line by line as the shell will run it, ask what it reads and how it chooses it, and decide exactly what it searches for before searching yourself. Tools: read the macro, then grep -r or grep -rl with the same pattern; count characters, near misses exist. Ask: what exactly does the macro look for, and does your search match it?"
     },
     {
       "stage": {
@@ -1045,7 +1048,8 @@
           "text": "```sh\ngrep libzfold perf/gdb-got-audit.txt      # start and end of libzfold's code\n# zero-padded lowercase hex of equal width compares correctly as text\nawk '/libzfold/ && $1 ~ /^0x/ {lo = $1; hi = $2}\n     $1 ~ /^0x/ && NF == 3 && $3\"\" >= lo\"\" && $3\"\" < hi\"\" {print $2, $3}' perf/gdb-got-audit.txt\n```"
         }
       ],
-      "successNote": "The slowdown and the hook are two different things: the half-second is the replacement **ifunc resolver** walking symbol tables inside ld.so while sshd starts, before any login. The hook is a single GOT entry rewritten during that walk. CRC64 still works and every test passes. Profilers catch what tests can't: a compression library had no business spending 90% of sshd's CPU, and one engineer refused to shrug it off."
+      "successNote": "The slowdown and the hook are two different things: the half-second is the replacement **ifunc resolver** walking symbol tables inside ld.so while sshd starts, before any login. The hook is a single GOT entry rewritten during that walk. CRC64 still works and every test passes. Profilers catch what tests can't: a compression library had no business spending 90% of sshd's CPU, and one engineer refused to shrug it off.",
+      "aiCoach": "Source: the before and after profiles and the GOT audit. Concept: a GOT slot should point into the library that defines the function, and absolute addresses and library offsets are two numberings of the same thing. Tools: read the audit, awk to compare where each slot points with where its symbol should live. Ask: for each libcrypto import, which library does its slot really point into?"
     },
     {
       "stage": {
@@ -1087,7 +1091,8 @@
           "text": "```sh\n# every file ever added, with the commit that added it (newest first)\nawk '/^commit / {sha = substr($2, 1, 7)} /^Date: / {d = $2 \" \" $3}\n     /^diff --git / {p = substr($4, 3)} /^new file mode/ {print sha, d, p}' repo/git-log.txt | grep 'tests/files/'\n```\nPick the line with your file from stage 3. Only if you already have git: `git log --all --diff-filter=A -- 'tests/files/<file>'` in a clone of the bundle says the same."
         }
       ],
-      "successNote": "The commit message was ordinary, the author was a trusted co-maintainer, and the change was \"test-only\". Now read `mail/zfold-devel.mbox`: two accounts that never contributed code pressured a tired volunteer for months until the newcomer got the keys. Supply-chain trust is social before it is technical. Funding and supporting maintainers, two-person review for releases, and watching for pressure campaigns are security controls."
+      "successNote": "The commit message was ordinary, the author was a trusted co-maintainer, and the change was \"test-only\". Now read `mail/zfold-devel.mbox`: two accounts that never contributed code pressured a tired volunteer for months until the newcomer got the keys. Supply-chain trust is social before it is technical. Funding and supporting maintainers, two-person review for releases, and watching for pressure campaigns are security controls.",
+      "aiCoach": "Source: the upstream git log export. Concept: the export is the full history; know which way it is ordered before trusting a first or last match, and tell the commit that added a file from later ones that changed it. Tools: grep -n or awk for the file name in the export. Ask: which order is this export in, and does your match add the file or modify it?"
     },
     {
       "stage": {
@@ -1128,7 +1133,8 @@
           "text": "```sh\n# distinct hosts per libzfold5 version that reached \"status installed\"\nawk '$4==\"status\" && $5==\"installed\" && $6==\"libzfold5:amd64\" {print $7, $1}' fleet/dpkg-all-hosts.log \\\n  | sort -u | cut -d' ' -f1 | uniq -c\n```\nRead the count next to the full bad version (`<X.Y.Z>-1`), not the `+really` rollback. Compare with a naive `grep <X.Y.Z>` count to see how far off you would have been."
         }
       ],
-      "successNote": "\"Has the fix now\" is not \"was never exposed\". Every host that ran the bad build must be treated as potentially compromised: rotate host keys and credentials that sshd touched, review access logs for the exposure window, and rebuild rather than patch. The bastion host on that list is the one to start with."
+      "successNote": "\"Has the fix now\" is not \"was never exposed\". Every host that ran the bad build must be treated as potentially compromised: rotate host keys and credentials that sshd touched, review access logs for the exposure window, and rebuild rather than patch. The bastion host on that list is the one to start with.",
+      "aiCoach": "Source: the fleet dpkg log. Concept: starting an upgrade is not finishing one, version strings that look alike are not necessarily the same version, and each install writes several lines, so count hosts, not lines. Tools: grep -F for the status lines, awk to compare the version field exactly, then a distinct host count. Ask: which line proves an install completed, and is your version match exact?"
     }
   ],
   "toolbox": [
