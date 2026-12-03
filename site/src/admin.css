@@ -676,12 +676,14 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
   .tiles-toggle { display: flex; }
   .tiles-fold.is-folded .admin-tiles { display: none; }
   .admin-tiles { gap: var(--space-2); }
-  /* Two lines per player: name and reasons, then the stage; Jump on the end. */
-  .help-item { grid-template-columns: minmax(0, 1fr) auto auto; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); }
+  /* Three lines per player: the name alone (it says WHO needs help, so it never shares
+     its line with the reason pills, which could squeeze it to one letter, B-01), then the
+     reasons, wrapping, then the stage; Jump on the end. */
+  .help-item { grid-template-columns: minmax(0, 1fr) auto; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); }
   .help-name { grid-column: 1; grid-row: 1; }
-  .help-reasons { grid-column: 2; grid-row: 1; }
-  .help-stage { grid-column: 1 / span 2; grid-row: 2; }
-  .help-jump { grid-column: 3; grid-row: 1 / span 2; }
+  .help-reasons { grid-column: 1; grid-row: 2; justify-content: flex-start; }
+  .help-stage { grid-column: 1; grid-row: 3; }
+  .help-jump { grid-column: 2; grid-row: 1 / span 3; }
   /* Cards ignore row density and table columns: those controls only exist for the grids. */
   .seg, .dt-picker-wrap { display: none; }
   .stats-headline { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
