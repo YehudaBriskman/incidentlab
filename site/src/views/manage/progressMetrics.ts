@@ -4,6 +4,9 @@ import { T } from "../../i18n/strings-tools";
 import { QUESTION_ORDER, type AdminProgress, type ScoreBreakdown, type StageStatus } from "../../../shared/contract";
 import { questionTitle, type StageKey } from "./caseInfo";
 import { formatDuration, formatSeconds, ms } from "./format";
+import { isVeryFast, veryFastFloor } from "../../lib/ai-marks";
+
+export { isVeryFast, veryFastFloor };
 
 export const STUCK_WARN_MIN = 8;
 export const STUCK_ALERT_MIN = 15;
@@ -14,6 +17,14 @@ export const WRONG_ALERT_MIN = 5;
 export const IDLE_MIN = 10;
 /** Needs help shows this many players before "Show all": the list must not push the grid off the screen. */
 export const HELP_PREVIEW = 6;
+
+/** The player's solved stages that were very fast, in order. */
+export function veryFastStages(p: AdminProgress): string[] {
+  return QUESTION_ORDER.filter((q) => {
+    const sp = p.stages[q];
+    return sp?.status === "solved" && isVeryFast(sp.breakdown);
+  });
+}
 
 export type LiveSortKey = "score" | "progress" | "name" | "stuck";
 
@@ -119,6 +130,7 @@ export function stageTooltip(p: AdminProgress, stage: StageKey, now: number): st
   ];
   if (status === "solved") {
     lines.push(T().admPoints(sp.points));
+    if (isVeryFast(sp.breakdown)) lines.push(T().admVeryFastTip(formatSeconds(sp.breakdown.solveSeconds), formatSeconds(veryFastFloor(sp.breakdown.targetSeconds))));
     if (sp.breakdown) lines.push(...breakdownLines(sp.breakdown).map((l) => `  ${l}`));
   }
   return lines.join("\n");

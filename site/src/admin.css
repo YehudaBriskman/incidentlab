@@ -186,6 +186,10 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 .cell.is-revealed { background: transparent; box-shadow: inset 0 0 0 2.5px var(--warning-fg); }
 .cell.is-active { background: var(--info-fg); box-shadow: 0 0 0 3px color-mix(in oklab, var(--info-fg) 25%, transparent); animation: admin-pulse 2s ease-in-out infinite; }
 .cell.is-locked { background: var(--fill-track); }
+/* "very fast" (#336): a ring around a solved dot, and a quiet tag beside the cells; for the instructor's judgement */
+.cell.is-fast { outline: 1.5px solid var(--info-fg); outline-offset: 1.5px; }
+.fast-tag { display: inline-flex; align-items: center; margin-block-start: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-pill); color: var(--info-fg); background: var(--info-bg); font-size: var(--type-label-size); font-weight: 500; white-space: nowrap; cursor: help; }
+td .fast-tag { margin-block-start: 0; }
 @keyframes admin-pulse { 50% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--info-fg) 12%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
   .cell.is-active { animation: none; }
@@ -835,6 +839,8 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
   .cell.is-revealed { background: Canvas; border: 3px solid CanvasText; box-shadow: none; }
   .cell.is-active, .key-reached { border: 3px double Highlight; }
   .cell.is-locked { border-color: GrayText; border-style: dotted; }
+  .cell.is-fast { outline-color: CanvasText; }
+  .fast-tag { border: 1px solid CanvasText; }
   .funnel-track { forced-color-adjust: none; background: Canvas; border: 1px solid CanvasText; }
   .funnel-reached { forced-color-adjust: none; background: Canvas; box-shadow: inset 0 0 0 2px CanvasText; }
   .funnel-done { forced-color-adjust: none; background: Highlight; }

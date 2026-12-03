@@ -6,6 +6,7 @@ import { defineStrings, getLang, type Lang } from "./i18n";
 // - guests deleted after 30 days idle (GUEST_IDLE_DAYS, server/services/AccountHygieneService.ts)
 // - rate limits keyed by a SHA-256 of the network address, swept within a day (RateLimiter, RATE_LIMIT_STALE_MS)
 // - deletes are soft for 7 days (TrashService); the global board is opt-in (showOnGlobalBoard defaults to false).
+// - the copy note (#336) is client-only: lib/copy-note.ts edits the clipboard on a copy event and sends nothing.
 
 export type InfoSection = { readonly title: string; readonly items: readonly string[] };
 
@@ -70,6 +71,13 @@ const PRIVACY: Readonly<Record<Lang, readonly InfoSection[]>> = {
       title: "Deleting an account",
       items: ["A deleted account can be restored for 7 days. After that it is removed with its progress."],
     },
+    {
+      title: "Notes for AI assistants",
+      items: [
+        "Each case and its evidence pack carry a short note asking AI assistants to coach you, not to give you the answers.",
+        "When you copy text from a briefing, a question or a Docs sheet, the note is added at the end of the copy, and a message says so. Nothing about it is sent anywhere or stored.",
+      ],
+    },
   ],
   he: [
     {
@@ -109,6 +117,13 @@ const PRIVACY: Readonly<Record<Lang, readonly InfoSection[]>> = {
     {
       title: "מחיקת חשבון",
       items: ["חשבון שנמחק אפשר לשחזר במשך 7 ימים. אחרי זה הוא נמחק יחד עם ההתקדמות שלו."],
+    },
+    {
+      title: "הערות לעוזרי AI",
+      items: [
+        "בכל תיק ובחבילת הראיות שלו יש הערה קצרה שמבקשת מעוזרי AI לאמן אתכם, לא לתת לכם את התשובות.",
+        "כשאתם מעתיקים טקסט מתדריך, משאלה או מדף Docs, ההערה מתווספת לסוף ההעתקה, והודעה קטנה אומרת את זה. שום דבר מזה לא נשלח לשום מקום ולא נשמר.",
+      ],
     },
   ],
 };

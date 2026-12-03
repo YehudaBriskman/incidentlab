@@ -16,6 +16,7 @@ import type { CaseAccessService } from "../services/CaseAccessService.ts";
 import type { CaseService } from "../services/CaseService.ts";
 import { caseContentTag, type CacheTag } from "../services/CachePurger.ts";
 import { evidenceLocation } from "../services/evidenceStream.ts";
+import { aiPolicyFor } from "../../shared/ai-policy.ts";
 import { json, publicCacheHeaders, sessionToken } from "./http.ts";
 
 /** CDN window of the content routes (seconds): long, because every change to what they serve purges them. */
@@ -59,7 +60,7 @@ export class ContentController {
     return json(200, { cases: await this.access.privateCatalog(viewer) });
   }
 
-  /** GET /api/cases/:id/content?lang=en|he -> {id, version, lang, content, evidence}. ETag: contentSha + version + served lang. */
+  /** GET /api/cases/:id/content?lang=en|he -> {id, version, lang, content, evidence, aiPolicy}. ETag: contentSha + version + served lang. */
   async content(req: Request, caseId: string): Promise<Response> {
     if (!CaseIdSchema.safeParse(caseId).success) throw new AppError(404, "case not found", { code: "not-found" });
     const lang = CaseLangSchema.safeParse(new URL(req.url).searchParams.get("lang") ?? "en");
@@ -74,14 +75,16 @@ export class ContentController {
       return json(200, {
         id: caseId, version: published.version, lang: published.lang, content: published.content,
         evidence: evidenceLocation(caseId, published.version, published.meta.evidenceKey),
+        aiPolicy: aiPolicyFor(published.lang),
       });
     }
     // "tn": the tips, then the success notes (audit D-01) left the served content, so copies cached before that must
-    // not revalidate
-    const etag = `"${published.meta.contentSha}-v${published.version}-${published.lang}-tn"`;
+    // not revalidate; "ai": the aiPolicy note (#336) joined the body
+    const etag = `"${published.meta.contentSha}-v${published.version}-${published.lang}-tn-ai"`;
     return cacheable(req, etag, caseContentTag(caseId), {
       id: caseId, version: published.version, lang: published.lang, content: published.content,
       evidence: evidenceLocation(caseId, published.version),
+      aiPolicy: aiPolicyFor(published.lang),
     });
   }
 }

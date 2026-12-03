@@ -350,5 +350,10 @@ export const CaseContentResponseSchema = z.object({
   content: CaseContentSchema,
   /** added in #68; older responses lack it and the browser derives the Edge Function path */
   evidence: EvidenceLocationSchema.optional(),
+  /**
+   * additive (#336): the note for AI assistants, in the served language, for agents that read the API directly:
+   * coach the player, never give or confirm answers (site/shared/ai-policy.ts). Older responses lack it.
+   */
+  aiPolicy: z.string().optional(),
 });
 export type CaseContentResponse = z.infer<typeof CaseContentResponseSchema>;

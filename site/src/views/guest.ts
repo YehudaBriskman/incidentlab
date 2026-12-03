@@ -5,6 +5,7 @@
 import { PasswordSchema, UsernameSchema, type AccountView } from "../../shared/contract";
 import { formActions, formField, type FormField } from "../components/formLayout";
 import { TA } from "../i18n/strings-account";
+import { termsLine } from "../components/aiNote";
 import { TG } from "../i18n/strings-game";
 import { TGu } from "../i18n/strings-guest";
 import { TO } from "../i18n/strings-onboard";
@@ -152,6 +153,8 @@ export function openUpgradeDialog(): void {
     h("p", { class: "muted" }, TGu().upgradeBody),
     user.nodes,
     pw.nodes,
+    // #336: like the sign-up form, saving the guest as an account agrees to the Terms (termsAcceptedAt)
+    termsLine(),
     formError,
     formActions(submit, cancel),
   );

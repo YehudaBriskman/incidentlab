@@ -48,6 +48,7 @@ const en = {
   versionLabel: "Version",
   // #225: the About and Privacy pages (nav foot links and crumbs)
   navAbout: "About",
+  navTerms: "Terms",
   navPrivacy: "Privacy",
 
   // sidebar chrome (shell/sidebar.ts)

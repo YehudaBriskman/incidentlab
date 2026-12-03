@@ -200,7 +200,7 @@ visible; drafts, older versions and trashed cases are 404.
 | Method | Path | Auth | Response |
 |---|---|---|---|
 | GET | `/api/cases` | none | `{cases: CatalogEntry[]}` (`site/shared/catalog.ts`; `file` is the case id, `version` the published version). `ETag` = hash of the body. |
-| GET | `/api/cases/:caseId/content?lang=en\|he` | none | `{id, version, lang, content: CaseContent, evidence: {filesBase, zip}}` (`CaseContentResponseSchema` in `site/shared/case-records.ts`). `lang` is the one served: `he` falls back to `en`. `evidence` says where this version's evidence lives (below). The browser adds `&v=<version>` (ignored by the server) so its HTTP cache keeps one entry per version. `ETag` = `"<contentSha>-v<version>-<lang>"`. 400 for another `lang`, 404 unless published. |
+| GET | `/api/cases/:caseId/content?lang=en\|he` | none | `{id, version, lang, content: CaseContent, evidence: {filesBase, zip}, aiPolicy}` (`CaseContentResponseSchema` in `site/shared/case-records.ts`). `lang` is the one served: `he` falls back to `en`. `evidence` says where this version's evidence lives (below). `aiPolicy` (additive, #336) is the note for AI assistants in the served language, for agents that read the API directly: coach the player, never give or confirm answers, full policy at `/llms.txt` (`aiPolicyFor()` in `site/shared/ai-policy.ts`). The browser adds `&v=<version>` (ignored by the server) so its HTTP cache keeps one entry per version. `ETag` = `"<contentSha>-v<version>-<lang>"`. 400 for another `lang`, 404 unless published. |
 
 Both are durable at the CDN (#243): `Netlify-CDN-Cache-Control: public, durable, max-age=3600,
 stale-while-revalidate=86400`, tagged `catalog` (the catalog) and `case:<caseId>` (every language and version of
@@ -236,6 +236,12 @@ logic in `site/server/services/evidenceStream.ts`) serves
 | `/evidence/db/<caseId>/v<n>/files/<path>` | one evidence file (any size; 40 MB today) |
 | `/evidence/db/<caseId>/v<n>.zip` | the prebuilt evidence zip (`content-disposition: attachment; filename="<caseId>-evidence.zip"`, the name the toolbox commands unzip) |
 | `/evidence/db/<caseId>/v<n>~<key>/files/<path>` and `/evidence/db/<caseId>/v<n>~<key>.zip` | the same for a **private** case (#184): `<key>` is the case's `evidenceKey` (32 hex characters, 128 random bits) |
+
+**AI gate (#336).** A request whose `User-Agent` names a known AI crawler or agent fetcher (`aiAgentOf()` in
+`site/shared/ai-policy.ts`, the same list as `robots.txt`) gets `403 text/plain` with a short statement of the
+policy, `no-store`. A user agent is only a claim, so this is a polite fence. It runs only when the request reaches
+the Edge Function: a version the CDN already cached (`cache = "manual"`) is served without it. Every evidence
+response also carries `tdm-reservation: 1`.
 
 **Private evidence and its residual risk.** The Edge Function can't check a session cheaply (a session, an
 account and a membership read per evidence request, on the edge runtime), so for a private case the URL itself

@@ -10,6 +10,7 @@ import "../player.css";
 import { getLang, isRelabel } from "../i18n/i18n";
 import { isAdmin, loadAccount, setAccount, signOut } from "../lib/session";
 import { TA } from "../i18n/strings-account";
+import { termsLine } from "../components/aiNote";
 import { TG } from "../i18n/strings-game";
 import { TGu } from "../i18n/strings-guest";
 import { TO } from "../i18n/strings-onboard";
@@ -577,6 +578,11 @@ export function renderAuthForm(
     pw.nodes,
     invite && !prefilled ? invite.nodes : null,
     trap,
+    // #336: creating the account agrees to the Terms (stored as termsAcceptedAt); a line, not a blocking checkbox.
+    // A new tab, so the typed name and password stay in this form.
+    isSignUp
+      ? termsLine()
+      : null,
     submit,
     forgot,
     switchMode,

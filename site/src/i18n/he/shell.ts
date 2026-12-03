@@ -45,6 +45,7 @@ export const he: ShellStrings = {
   a11yStatement: "הצהרת נגישות",
   versionLabel: "גרסה",
   navAbout: "אודות",
+  navTerms: "תנאי שימוש",
   navPrivacy: "פרטיות",
 
   sidebarCollapse: "כיווץ סרגל הצד",

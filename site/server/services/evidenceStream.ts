@@ -5,6 +5,7 @@
 //
 // Web APIs only (no node: imports, no Buffer): the Edge Function runs on Deno.
 import { CaseIdSchema } from "../../shared/contract.ts";
+import { AI_EVIDENCE_REFUSAL, aiAgentOf } from "../../shared/ai-policy.ts";
 import { EVIDENCE_CHUNK_BYTES, EvidencePathSchema } from "../../shared/case-records.ts";
 import type { CaseMeta, EvidenceEntry, EvidenceLocation } from "../../shared/case-records.ts";
 import type { CaseRepository, EvidenceChunkRepository } from "../repositories/case-repository.ts";
@@ -168,7 +169,19 @@ const IMMUTABLE = "public, max-age=31536000, immutable";
  */
 export const cdnCacheFor = (status: number, method: string): string => (status === 200 && method === "GET" ? IMMUTABLE : "no-store");
 // Edge Function responses do not get netlify.toml [[headers]], so the hardening headers are set here.
-const HARDENING = { "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox" };
+// tdm-reservation (#336): the W3C TDMRep opt-out from text and data mining, on the evidence as on the pages.
+const HARDENING = { "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "tdm-reservation": "1" };
+
+/**
+ * The AI gate (#336): known AI crawlers and agent fetchers (site/shared/ai-policy.ts, the same list as robots.txt)
+ * get a 403 that states the policy instead of the evidence. A user agent is only a claim, so this is a polite fence,
+ * not a lock. It runs only when the request reaches the function: a file the CDN already cached (cache = "manual",
+ * complete GET 200s) is served without it, so it holds for a version's first fetches, not for every one after.
+ */
+const aiRefusal = (req: Request): Response | null =>
+  aiAgentOf(req.headers.get("user-agent")) === null
+    ? null
+    : new Response(AI_EVIDENCE_REFUSAL, { status: 403, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...HARDENING } });
 
 const notFound = (): Response =>
   new Response("not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", ...HARDENING } });
@@ -208,6 +221,8 @@ export class EvidenceService {
     if (method !== "GET" && method !== "HEAD") {
       return new Response("method not allowed", { status: 405, headers: { allow: "GET, HEAD", "cache-control": "no-store", ...HARDENING } });
     }
+    const refused = aiRefusal(req);
+    if (refused !== null) return refused;
     const target = parseEvidencePath(new URL(req.url).pathname);
     const resolved = target ? await this.resolve(target) : null;
     if (!target || !resolved) return notFound();

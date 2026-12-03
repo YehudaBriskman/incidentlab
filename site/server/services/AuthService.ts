@@ -185,6 +185,7 @@ export class AuthService {
       banReason: null,
       noticesAt: null,
       noticesReadAt: null,
+      termsAcceptedAt: nowIso, // the sign-up form states that creating the account agrees to the Terms (#336)
     };
     // Claim the name first: the conditional write makes uniqueness race-free.
     if (!(await this.repos.usernames.claim(hashedKey, account.id))) throw new AppError(409, "that username is taken", { code: "username-taken" });
