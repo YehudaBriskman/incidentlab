@@ -114,9 +114,14 @@ test("sign-up is approved at once: the recovery code comes first, a language swi
   await expect(page.getByTestId("recovery-code")).toHaveText(code);
   await switchLanguage(page, "en");
 
-  // A rejection after sign-up: the next load of the gate shows it (the code, kept in memory only, is gone then).
+  // A rejection after sign-up ends the session (C-08): the next load is signed out, and signing in again shows
+  // the "not approved" screen (the code, kept in memory only, is gone then).
   await rejectAccount(request, username);
+  await page.goto("/#/login");
   await page.reload();
+  await ui.username(page).fill(username);
+  await ui.password(page).fill(PASSWORD);
+  await ui.submit(page).click();
   await expect(ui.rejectedHeading(page)).toBeVisible();
   await expect(ui.rejectedHeading(page)).toBeFocused();
   await expect(page.getByRole("button", { name: /create a new account/i })).toBeVisible();
