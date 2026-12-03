@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 40" width="176" height="40">
+  <!-- IncidentLab lockup (docs/BRAND.md): the mark at 40 and the wordmark in the system sans at 650. Written by
+       scripts/brand-assets.mts. The wordmark is live text in the system font; outline it before print. -->
+  <g transform="scale(2.5)"><rect fill="#dad5cf" x="2" y="2" width="8" height="2" rx="1"/><rect fill="#dad5cf" x="2" y="5" width="5" height="2" rx="1"/><rect fill="#f5a524" x="2" y="8" width="12" height="2" rx="1"/><rect fill="#dad5cf" x="2" y="11" width="7" height="2" rx="1"/></g>
+  <text x="44" y="27.5" fill="#f2f0ec" font-family="system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Roboto, Arial, sans-serif" font-size="22" font-weight="650" letter-spacing="-0.55" textLength="128" lengthAdjust="spacingAndGlyphs">IncidentLab</text>
+</svg>
