@@ -1,6 +1,6 @@
 import { dbEnglishFormats } from "../content/db-cases";
 import { evidenceFileUrl } from "../content/evidence";
-import type { Case } from "../../shared/case";
+import type { Case, EvidenceDoc } from "../../shared/case";
 import { T } from "../i18n/strings-tools";
 import type { StepKind } from "./core";
 
@@ -30,6 +30,8 @@ export interface EvidenceFile {
   /** format label in the UI language ("nginx log (UTC)") */
   format: string;
   description: string;
+  /** the file's documentation (#311), when the case has one */
+  doc: EvidenceDoc | null;
   mode: "text" | "json" | "csv";
   profile: Profile;
 }
@@ -72,10 +74,11 @@ export function evidenceFilesFor(c: Case): EvidenceFile[] {
   // Format labels may be translated, so the mode always comes from the English case.
   const englishFormat = new Map((englishFormatsOf(c.id) ?? []).map((f) => [f.path, f.format]));
   const localFormat = new Map(c.evidence.map((f) => [f.path, f.format]));
+  const docs = new Map(c.evidence.map((f) => [f.path, f.doc ?? null]));
   const build = (path: string, size: string, description: string): EvidenceFile => {
     const en = englishFormat.get(path) ?? localFormat.get(path) ?? "";
     const mode = modeFor(path, en);
-    return { path, size, format: localFormat.get(path) ?? en, description, mode, profile: profileFor(path, en, mode) };
+    return { path, size, format: localFormat.get(path) ?? en, description, doc: docs.get(path) ?? null, mode, profile: profileFor(path, en, mode) };
   };
   const files = c.evidence
     .filter((f) => !BINARY_EXTENSIONS.some((ext) => f.path.toLowerCase().endsWith(ext)))

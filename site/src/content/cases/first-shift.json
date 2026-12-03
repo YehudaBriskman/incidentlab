@@ -30,22 +30,169 @@
     {
       "path": "README_FIRST.txt",
       "format": "text",
-      "description": "On-call notes: what happened, the file list, the clocks and how to read one access log line. Start here."
+      "description": "On-call notes: what happened, the file list, the clocks and how to read one access log line. Start here.",
+      "doc": {
+        "source": "Written by the on-call friend who took the call, after the fact and before anyone dug into the logs. Plain text, one file per incident pack.",
+        "fields": [],
+        "notes": [
+          "It records what people *reported*, not what the logs prove.",
+          "The clock section applies to every other file in the pack.",
+          "The labelled access log line in it is the same format documented under `access.log`."
+        ]
+      }
     },
     {
       "path": "access.log",
       "format": "nginx log (UTC)",
-      "description": "The website's nginx access log, 08:00 to 11:00 UTC. One line per request: client IP, time, request, status code, size, referer and user agent."
+      "description": "The website's nginx access log, 08:00 to 11:00 UTC. One line per request: client IP, time, request, status code, size, referer and user agent.",
+      "doc": {
+        "source": "Written by **nginx** on the bakery's single web server (`juniper-rye.example`), using nginx's stock `combined` log format. One line per HTTP request, appended when the response has been sent. This export covers 14 Nov 2026, 08:00 to 11:00 UTC; the live file rotates daily.",
+        "record": "203.0.113.7 - - [14/Nov/2026:08:12:05 +0000] \"GET /contact.html HTTP/1.1\" 200 3951 \"https://juniper-rye.example/\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) …\"",
+        "fields": [
+          {
+            "name": "$remote_addr (column 1)",
+            "example": "203.0.113.7",
+            "meaning": "IP address of the client that sent the request."
+          },
+          {
+            "name": "$remote_ident / $remote_user (columns 2-3)",
+            "example": "- -",
+            "meaning": "Unused on this site: always `-`."
+          },
+          {
+            "name": "[$time_local] (column 4-5)",
+            "example": "[14/Nov/2026:08:12:05 +0000]",
+            "meaning": "When the request was logged, to the second. `+0000` means UTC."
+          },
+          {
+            "name": "\"$request\"",
+            "example": "\"GET /contact.html HTTP/1.1\"",
+            "meaning": "Method, path (including any `?query`) and protocol, in one quoted string."
+          },
+          {
+            "name": "$status",
+            "example": "200 / 404",
+            "meaning": "HTTP status code sent back: `200` OK, `404` not found."
+          },
+          {
+            "name": "$body_bytes_sent",
+            "example": "3951",
+            "meaning": "Size of the response body in bytes (not counting headers)."
+          },
+          {
+            "name": "\"$http_referer\"",
+            "example": "\"https://juniper-rye.example/\" / \"-\"",
+            "meaning": "The page that linked to this request. `-` means none: typed in, a bookmark, a QR code, an app or a bot."
+          },
+          {
+            "name": "\"$http_user_agent\"",
+            "example": "\"Mozilla/5.0 (…)\"",
+            "meaning": "What the client says it is: a browser, a monitor, a search crawler, a kiosk app…"
+          }
+        ],
+        "notes": [
+          "Lines are in time order.",
+          "The status code is the first number after the closing quote of the request. Searching for `\" 404 ` with the leading quote matches the status column only, never a size.",
+          "Split on spaces, the columns are: `$1` client IP, `$4` time, `$6` method (with a leading quote), `$7` path, `$9` status, `$10` size. PowerShell counts from 0: `[0]`, `[3]`, `[6]`, `[8]`.",
+          "A query string (`?src=…`) stays inside the path column; the same page with and without it are two different strings.",
+          "Split on `\"` instead, the referer is piece 4 and the user agent piece 6.",
+          "A page load usually brings several lines: the HTML, then its CSS, images and scripts with the page as referer.",
+          "There is one site and no virtual host column."
+        ]
+      }
     },
     {
       "path": "deploy.log",
       "format": "deploy log (ISO-8601 UTC)",
-      "description": "The deploy tool's log for the same morning. One line per step, from `deploy started` to `deploy finished`."
+      "description": "The deploy tool's log for the same morning. One line per step, from `deploy started` to `deploy finished`.",
+      "doc": {
+        "source": "Written by the site's **deploy tool** every time someone publishes the static site: it builds, uploads the changed files and purges the CDN cache. One line per step, appended as the step completes. This export covers the same morning.",
+        "record": "2026-11-07T16:02:11Z INFO  changed          id=dep-0409 M about.html",
+        "fields": [
+          {
+            "name": "time (column 1)",
+            "example": "2026-11-07T16:02:11Z",
+            "meaning": "When the step completed, ISO-8601. `Z` means UTC."
+          },
+          {
+            "name": "level (column 2)",
+            "example": "INFO",
+            "meaning": "Log level."
+          },
+          {
+            "name": "step",
+            "example": "deploy started / build ok / changed / upload / cache purge / deploy finished",
+            "meaning": "What the deploy was doing. A few other steps can appear in between."
+          },
+          {
+            "name": "id=",
+            "example": "id=dep-0409",
+            "meaning": "The deploy this line belongs to; every step of one deploy carries the same id."
+          },
+          {
+            "name": "commit=",
+            "example": "commit=1a2b3c4",
+            "meaning": "Short git commit that was published (on `deploy started` and `deploy finished`)."
+          },
+          {
+            "name": "author= / message=",
+            "example": "author=sam message=\"Fix a typo\"",
+            "meaning": "Who started the deploy and the commit message."
+          },
+          {
+            "name": "change letter + file (on `changed`)",
+            "example": "M about.html",
+            "meaning": "What happened to one file, git style: `M` modified, `A` added, `D` deleted, `R old -> new` renamed."
+          },
+          {
+            "name": "changed= added= removed=",
+            "example": "changed=1 added=0 removed=0",
+            "meaning": "Totals on the `upload` step."
+          },
+          {
+            "name": "files= / took= / paths= / status=",
+            "example": "files=14 took=3s paths=all status=ok",
+            "meaning": "Build size, duration, what the cache purge covered, final result."
+          }
+        ],
+        "notes": [
+          "All times are UTC, the same clock as `access.log`.",
+          "The new version of the site is served only once a deploy reaches `deploy finished`; before that visitors get the previous version.",
+          "When filtering by id, add a trailing space (`id=dep-0409 `) so one id does not match a longer one.",
+          "Lines of one deploy are contiguous; deploys do not overlap."
+        ]
+      }
     },
     {
       "path": "team-chat.txt",
       "format": "chat export (local time, UTC+1)",
-      "description": "The team's chat as text. Local time (CET): subtract one hour for UTC. Full of theories; not all of them are right."
+      "description": "The team's chat as text. Local time (CET): subtract one hour for UTC. Full of theories; not all of them are right.",
+      "doc": {
+        "source": "Exported as text from the bakery team's group chat by Sam. One line per message.",
+        "record": "[2026-11-14 09:15] Priya: Flour delivery is in, I've put it in the back.",
+        "fields": [
+          {
+            "name": "[date time]",
+            "example": "[2026-11-14 09:15]",
+            "meaning": "When the message was sent, to the minute, in **local time** (CET)."
+          },
+          {
+            "name": "name",
+            "example": "Priya",
+            "meaning": "Who sent it."
+          },
+          {
+            "name": "text",
+            "example": "…",
+            "meaning": "The message as written."
+          }
+        ],
+        "notes": [
+          "Local time is CET, UTC+1: subtract one hour to compare with the logs.",
+          "Minute precision only.",
+          "Messages are people's impressions and guesses, not measurements."
+        ]
+      }
     }
   ],
   "rules": [
@@ -63,9 +210,9 @@
         "name": "Which page is broken?",
         "goal": "Find the path that got the most 404 (not found) responses.",
         "lookFor": [
-          "In `access.log` the status code comes right after the request in quotes: `\" 404 `",
-          "Some 404s are everyday noise: `/favicon.ico` and scanners probing for software the site doesn't run",
-          "A path may end in a query string like `?src=flyer`; it is still the same page"
+          "Not every 404 is the incident: any public site collects background 404s from browsers and scanners",
+          "Group the failures by page rather than reading them one by one",
+          "Two URLs that differ only in their query string are the same page"
         ],
         "tools": [
           "read-readme",
@@ -105,9 +252,9 @@
         "name": "When did it break?",
         "goal": "Find the time of the first 404 for the page from Stage 1.",
         "lookFor": [
-          "Before the break, the same page answered `200`",
-          "Stack two filters: the path, and the 404 status",
-          "The time is the 4th field, in square brackets, in UTC (`+0000`)"
+          "A page that broke used to work: think about the moment its answers changed",
+          "Narrow to that one page and that one kind of failure at the same time",
+          "\"When it broke\" is one particular occurrence: which one?"
         ],
         "tools": [
           "grep-and",
@@ -144,9 +291,9 @@
         "name": "Which deploy did it?",
         "goal": "Find the commit of the deploy that was live when the page first returned 404.",
         "lookFor": [
-          "`deploy.log` is UTC too, so you can compare its times with Stage 2 directly",
+          "Line up two timelines: the deploys and the first failure",
           "A deploy only takes effect when it **finishes**",
-          "A deploy that finished **after** the first 404 can't have caused it"
+          "Cause comes before effect: rule out anything that happened later"
         ],
         "tools": [
           "deploy-finished",
@@ -184,9 +331,9 @@
         "name": "How many requests failed?",
         "goal": "Count every 404 response for the page from Stage 1.",
         "lookFor": [
-          "The same two filters as Stage 2, but now you want the count",
-          "Requests with a query string (`?src=flyer`) count too",
-          "Only 404s: before the deploy the page answered `200`"
+          "This time you want how many, not when",
+          "Make sure every form of the page's URL is counted",
+          "Count only the failed requests, not every request for the page"
         ],
         "tools": [
           "grep-count",
@@ -222,9 +369,9 @@
         "name": "Who was hit hardest?",
         "goal": "Find the client IP that got the most 404s for the page from Stage 1.",
         "lookFor": [
-          "The client IP is the first field of each line",
-          "Keep the Stage 4 filters and count by IP",
-          "The user agent (the last quoted field) tells you what the client is"
+          "Group the same failures by who asked for them",
+          "A busy client shows up once per request, not once in total",
+          "The user agent tells you what kind of device or program a client is"
         ],
         "tools": [
           "top-clients",
@@ -261,9 +408,9 @@
         "name": "Where did the page go?",
         "goal": "Find the new file name the deploy gave the page.",
         "lookFor": [
-          "The deploy from Stage 3 lists every file it changed",
-          "The letters work like git: `M` modified, `A` added, `R` renamed (`old -> new`)",
-          "After the deploy, the new name answers `200` in the access log"
+          "A deploy records what it did to each file",
+          "A page can vanish because it was deleted, or because it moved",
+          "If you think you know the new name, the access log can confirm it is served"
         ],
         "tools": [
           "deploy-steps",
@@ -405,7 +552,7 @@
           "syntax": "grep -m1 '<pattern>' <file>",
           "syntaxPowershell": "Select-String -Path <file> -Pattern '<pattern>' -SimpleMatch | Select-Object -First 1",
           "command": "grep -m1 '\" 404 ' access.log",
-          "explain": "`-m1` stops after the first hit. In a file sorted by time, that's the **earliest** one. (The first 404 in the whole file is noise; combine filters first.)",
+          "explain": "`-m1` stops after the first hit. In a file sorted by time, that's the **earliest** one.",
           "powershell": "Select-String -Path access.log -Pattern '\" 404 ' -SimpleMatch | Select-Object -First 1"
         },
         {
@@ -428,7 +575,7 @@
           "syntax": "grep '<status filter>' <file> | awk '{print $<field>}' | cut -d'?' -f1 | sort | uniq -c | sort -rn | head -n <count>",
           "syntaxPowershell": "Select-String -Path <file> -Pattern '<status filter>' -SimpleMatch | ForEach-Object { (($_.Line -split ' ')[<index>] -split '\\?')[0] } | Group-Object | Sort-Object Count -Descending | Select-Object -First <count> Count, Name",
           "command": "grep '\" 404 ' access.log | awk '{print $7}' | cut -d'?' -f1 | sort | uniq -c | sort -rn | head -n 5",
-          "explain": "Keeps the 404s, takes the path (field 7), drops any `?query`, then counts and sorts, biggest first.",
+          "explain": "Keeps the lines that match the filter, takes one field (field 7 is the path), drops any `?query`, then counts the values and sorts them, biggest first.",
           "powershell": "Select-String -Path access.log -Pattern '\" 404 ' -SimpleMatch | ForEach-Object { (($_.Line -split ' ')[6] -split '\\?')[0] } | Group-Object | Sort-Object Count -Descending | Select-Object -First 5 Count, Name"
         },
         {

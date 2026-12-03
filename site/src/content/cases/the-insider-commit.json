@@ -32,102 +32,837 @@
     {
       "path": "README_FIRST.txt",
       "format": "text",
-      "description": "Briefing from SecOps, the file list, time zones and a glossary. Start here."
+      "description": "Briefing from SecOps, the file list, time zones and a glossary. Start here.",
+      "doc": {
+        "source": "Written by Halyard Cloud SecOps on Friday 20 Nov 2026 when the evidence was gathered for the RCA. Plain text, sections underlined with `---`.",
+        "fields": [
+          {
+            "name": "What we know",
+            "example": "`On Tuesday …`",
+            "meaning": "The briefing: what was observed and what is being asked."
+          },
+          {
+            "name": "Files",
+            "example": "`perf/sshd-auth-timing.csv   probe logins …`",
+            "meaning": "Every file in the pack with a one-line description."
+          },
+          {
+            "name": "Time zones and formats",
+            "example": "`* fleet/dpkg-all-hosts.log   host LOCAL time, CET …`",
+            "meaning": "Clock and line format of each source."
+          },
+          {
+            "name": "Git",
+            "example": "`git clone repo/zfold.bundle zfold`",
+            "meaning": "How the git history is provided."
+          },
+          {
+            "name": "Glossary",
+            "example": "`tarball`, `m4`, `ifunc`, `GOT`",
+            "meaning": "Short definitions of the build and linker terms used in the pack."
+          }
+        ],
+        "notes": [
+          "Halyard is the affected company; zfold is an upstream open-source compression library; Corvid Linux is the distribution that packages it.",
+          "Everything in the pack is a fictional reconstruction; the binary test files are random bytes and recovered scripts are defanged."
+        ]
+      }
     },
     {
       "path": "perf/sshd-auth-timing.csv",
       "format": "CSV (epoch UTC)",
-      "description": "A probe login to each benchmark host every 10 minutes: connect time, auth time, total."
+      "description": "A probe login to each benchmark host every 10 minutes: connect time, auth time, total.",
+      "doc": {
+        "source": "Written by the performance team's login probe, which runs on their jump box and logs in to each benchmark host (`bench-01` … `bench-04`) every 10 minutes with a dedicated `probe` key. One CSV row per probe login.",
+        "record": "1794096003,bench-02,probe,ok,3,62,71",
+        "fields": [
+          {
+            "name": "`ts_epoch`",
+            "example": "`1794096003`",
+            "meaning": "When the probe started, **unix epoch seconds (UTC)**."
+          },
+          {
+            "name": "`host`",
+            "example": "`bench-01` … `bench-04`",
+            "meaning": "The benchmark host logged in to."
+          },
+          {
+            "name": "`probe_user`",
+            "example": "`probe`",
+            "meaning": "Account used; always the same."
+          },
+          {
+            "name": "`result`",
+            "example": "`ok` / `refused`",
+            "meaning": "`ok` = login completed; `refused` = the host did not accept the connection (timings are not meaningful)."
+          },
+          {
+            "name": "`connect_ms`",
+            "example": "`3`",
+            "meaning": "TCP connect time, ms, measured on the client."
+          },
+          {
+            "name": "`auth_ms`",
+            "example": "`62`",
+            "meaning": "Time from key offer to auth success, ms, measured on the client."
+          },
+          {
+            "name": "`total_ms`",
+            "example": "`71`",
+            "meaning": "Whole login including session setup, ms."
+          }
+        ],
+        "notes": [
+          "Header on line 1, comma-separated, no quoting. Rows are in time order, hosts interleaved.",
+          "Each host is probed every 10 minutes, a few seconds apart from the others; a host that was down or reinstalled can have gaps.",
+          "Isolated high values happen (network blips, GC on the jump box); a lasting change shows as many consecutive slow probes."
+        ]
+      }
     },
     {
       "path": "perf/hyperfine-ssh-login.txt",
       "format": "benchmark (UTC)",
-      "description": "Client-side login benchmarks before and after, with a control host."
+      "description": "Client-side login benchmarks before and after, with a control host.",
+      "doc": {
+        "source": "Benchmarks run by the performance team with **hyperfine** from their jump box against the benchmark hosts; each section is one session, headed by its date and time in UTC.",
+        "record": "Benchmark 1: ssh probe@bench-02 true\n  Time (mean ± σ):      97.0 ms ±   4.0 ms    [User: 9.1 ms, System: 3.1 ms]",
+        "fields": [
+          {
+            "name": "`## <date> <time> UTC`",
+            "example": "`## 2026-11-01 12:00 UTC`",
+            "meaning": "Start of a benchmark session."
+          },
+          {
+            "name": "`Benchmark N: <command>`",
+            "example": "`ssh probe@bench-02 true`",
+            "meaning": "The command timed, run repeatedly."
+          },
+          {
+            "name": "`Time (mean ± σ)`",
+            "example": "`97.0 ms ± 4.0 ms`",
+            "meaning": "Mean wall-clock time per run and its standard deviation."
+          },
+          {
+            "name": "`[User: …, System: …]`",
+            "example": "`User: 9.1 ms`",
+            "meaning": "CPU time of the **client** process only."
+          },
+          {
+            "name": "`Range (min … max)` / `runs`",
+            "example": "`90.2 ms … 106.1 ms  30 runs`",
+            "meaning": "Fastest and slowest run, number of runs."
+          }
+        ],
+        "notes": [
+          "hyperfine measures from the client: wall time includes the network and the server, user/system time is the client's only.",
+          "Free-text notes from the engineer follow some benchmarks in parentheses or under `Summary`."
+        ]
+      }
     },
     {
       "path": "perf/perf-report-before.txt",
       "format": "perf report (UTC)",
-      "description": "Where sshd spends CPU during 50 logins, before the slowdown."
+      "description": "Where sshd spends CPU during 50 logins, before the slowdown.",
+      "doc": {
+        "source": "Written by **Linux perf** on `bench-01`: `perf record -a -g --call-graph dwarf` during 50 back-to-back probe logins, then `perf report --stdio --children`, before the slowdown. The header lists host, date (UTC), workload and installed package versions.",
+        "record": "    26.42%     0.47%  sshd     libcrypto.so.3            [.] EVP_PKEY_verify",
+        "fields": [
+          {
+            "name": "`Children`",
+            "example": "`26.42%`",
+            "meaning": "Share of samples in this function **or anything it called**."
+          },
+          {
+            "name": "`Self`",
+            "example": "`0.47%`",
+            "meaning": "Share of samples in this function's own code."
+          },
+          {
+            "name": "`Command`",
+            "example": "`sshd`",
+            "meaning": "Process name (the capture is filtered to sshd)."
+          },
+          {
+            "name": "`Shared Object`",
+            "example": "`libcrypto.so.3`, `sshd`, `[kernel.kallsyms]`",
+            "meaning": "The binary or library the code lives in."
+          },
+          {
+            "name": "`Symbol`",
+            "example": "`[.] EVP_PKEY_verify`, `0x000000000000d2c0`",
+            "meaning": "Function name; `[.]` user space, `[k]` kernel. A bare hex number is code perf could not name: it is an **offset inside the shared object**."
+          },
+          {
+            "name": "call-chain lines",
+            "example": "`|--58.77%--<callee>`",
+            "meaning": "Under an entry, the tree of callees with their share of the parent's samples (`---` / `|--`)."
+          }
+        ],
+        "notes": [
+          "Percentages are of all sshd samples in the capture; Children columns do not add up to 100% because callers include their callees.",
+          "Sampling at 999 Hz: a percentage is time spent, not a call count.",
+          "Symbols resolve only for objects with symbol tables or debug info; stripped code shows as hex."
+        ]
+      }
     },
     {
       "path": "perf/perf-report-after.txt",
       "format": "perf report (UTC)",
-      "description": "The same capture after the slowdown, with call chains."
+      "description": "The same capture after the slowdown, with call chains.",
+      "doc": {
+        "source": "Written by **Linux perf** on `bench-01`: `perf record -a -g --call-graph dwarf` during 50 back-to-back probe logins, then `perf report --stdio --children`, after the slowdown, with call chains expanded. The header lists host, date (UTC), workload and installed package versions.",
+        "record": "    26.42%     0.47%  sshd     libcrypto.so.3            [.] EVP_PKEY_verify",
+        "fields": [
+          {
+            "name": "`Children`",
+            "example": "`26.42%`",
+            "meaning": "Share of samples in this function **or anything it called**."
+          },
+          {
+            "name": "`Self`",
+            "example": "`0.47%`",
+            "meaning": "Share of samples in this function's own code."
+          },
+          {
+            "name": "`Command`",
+            "example": "`sshd`",
+            "meaning": "Process name (the capture is filtered to sshd)."
+          },
+          {
+            "name": "`Shared Object`",
+            "example": "`libcrypto.so.3`, `sshd`, `[kernel.kallsyms]`",
+            "meaning": "The binary or library the code lives in."
+          },
+          {
+            "name": "`Symbol`",
+            "example": "`[.] EVP_PKEY_verify`, `0x000000000000d2c0`",
+            "meaning": "Function name; `[.]` user space, `[k]` kernel. A bare hex number is code perf could not name: it is an **offset inside the shared object**."
+          },
+          {
+            "name": "call-chain lines",
+            "example": "`|--58.77%--<callee>`",
+            "meaning": "Under an entry, the tree of callees with their share of the parent's samples (`---` / `|--`)."
+          }
+        ],
+        "notes": [
+          "Percentages are of all sshd samples in the capture; Children columns do not add up to 100% because callers include their callees.",
+          "Sampling at 999 Hz: a percentage is time spent, not a call count.",
+          "Symbols resolve only for objects with symbol tables or debug info; stripped code shows as hex."
+        ]
+      }
     },
     {
       "path": "perf/gdb-got-audit.txt",
       "format": "gdb output",
-      "description": "Library address ranges of a live sshd and where each of its GOT slots points."
+      "description": "Library address ranges of a live sshd and where each of its GOT slots points.",
+      "doc": {
+        "source": "Captured by the performance engineer with **gdb** attached to a live sshd pre-auth child on `bench-01` (a small `dump-got.py` helper walks sshd's `.rela.plt`). Two parts: the process's executable mappings, then every GOT slot.",
+        "record": "0x000055d0c3aaf020    BN_free                        0x00007f3a9c4056b0",
+        "fields": [
+          {
+            "name": "mapping: `Start Addr` / `End Addr`",
+            "example": "`0x00007f3a9c400000` / `0x00007f3a9c6f8000`",
+            "meaning": "Absolute start and end (exclusive) of an object's code in this process."
+          },
+          {
+            "name": "mapping: `Size` / `Offset` / `Perms`",
+            "example": "`0x2f8000` / `0x0` / `r-xp`",
+            "meaning": "Length, file offset of the mapping, permissions (`x` = executable)."
+          },
+          {
+            "name": "mapping: `objfile`",
+            "example": "`/usr/lib/x86_64-linux-gnu/libc.so.6`",
+            "meaning": "The file mapped there."
+          },
+          {
+            "name": "`GOT slot`",
+            "example": "`0x000055d0c3aaf020`",
+            "meaning": "Address of the slot inside sshd's Global Offset Table."
+          },
+          {
+            "name": "`import`",
+            "example": "`BN_free`",
+            "meaning": "The function sshd imports through that slot."
+          },
+          {
+            "name": "`points to`",
+            "example": "`0x00007f3a9c4056b0`",
+            "meaning": "The absolute address currently stored in the slot: where a call actually jumps."
+          }
+        ],
+        "notes": [
+          "Addresses are absolute and valid **for this process only** (ASLR); subtract a library's start address to get an offset comparable with perf, nm and objdump.",
+          "All addresses are 16-digit, zero-padded lowercase hex.",
+          "Only the executable mapping of each object is listed.",
+          "Lines starting with `#` are the engineer's comments; `$` lines are the commands run."
+        ]
+      }
     },
     {
       "path": "perf/valgrind-zf.txt",
       "format": "valgrind (UTC)",
-      "description": "valgrind on the distro build vs a build from git."
+      "description": "valgrind on the distro build vs a build from git.",
+      "doc": {
+        "source": "Output of **valgrind memcheck** running the `zf -V` command-line tool from different build trees, captured by the performance engineer on `bench-01`. Header comments give the build tree, host and UTC time.",
+        "record": "==40001== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)",
+        "fields": [
+          {
+            "name": "`==PID==`",
+            "example": "`==40001==`",
+            "meaning": "Prefix on every valgrind line: the process id."
+          },
+          {
+            "name": "`Invalid read/write of size N`",
+            "example": "`Invalid read of size 8`",
+            "meaning": "A memory access valgrind considers illegal, followed by its stack (`at` = where, `by` = callers)."
+          },
+          {
+            "name": "`at 0x… : ??? (in <lib>)`",
+            "example": "`at 0x4850000: ??? (in …/libexample.so…)`",
+            "meaning": "An address with no symbol or line info."
+          },
+          {
+            "name": "`ERROR SUMMARY`",
+            "example": "`0 errors from 0 contexts`",
+            "meaning": "Total distinct errors for the run."
+          }
+        ],
+        "notes": [
+          "valgrind addresses are in its own address space; they are not comparable with gdb or perf addresses.",
+          "`(file.c:N)` appears only where debug info exists."
+        ]
+      }
     },
     {
       "path": "fleet/dpkg-all-hosts.log",
       "format": "dpkg.log (CET)",
-      "description": "dpkg.log of every Halyard host, merged and sorted by time. Each line starts with the host name."
+      "description": "dpkg.log of every Halyard host, merged and sorted by time. Each line starts with the host name.",
+      "doc": {
+        "source": "Each Halyard host's `/var/log/dpkg.log`, written by **dpkg** on every package operation, collected by the fleet team and merged into one file: each line is prefixed with the host name and lines from all hosts are sorted by time.",
+        "record": "web-07 2026-11-01 06:01:07 status installed rsyslog:amd64 8.2504.0-2",
+        "fields": [
+          {
+            "name": "column 1",
+            "example": "`web-07`, `bench-01`",
+            "meaning": "Host name (added by the collector)."
+          },
+          {
+            "name": "columns 2–3",
+            "example": "`2026-11-01 06:01:07`",
+            "meaning": "Host local time, **CET = UTC+01:00**."
+          },
+          {
+            "name": "column 4",
+            "example": "`startup`, `upgrade`, `install`, `configure`, `status`, `trigproc`, `remove`",
+            "meaning": "Kind of dpkg event."
+          },
+          {
+            "name": "`startup <what>`",
+            "example": "`startup archives unpack`",
+            "meaning": "dpkg starting a phase of a run."
+          },
+          {
+            "name": "`upgrade <pkg:arch> <old> <new>`",
+            "example": "`upgrade rsyslog:amd64 8.2504.0-1 8.2504.0-2`",
+            "meaning": "dpkg **started** replacing `<old>` with `<new>`."
+          },
+          {
+            "name": "`configure <pkg:arch> <ver> <none>`",
+            "example": "`configure rsyslog:amd64 8.2504.0-2 <none>`",
+            "meaning": "dpkg started configuring that version."
+          },
+          {
+            "name": "`status <state> <pkg:arch> <ver>`",
+            "example": "`status half-installed …`, `status unpacked …`, `status installed …`",
+            "meaning": "The package reached that state. `installed` = fully installed and configured."
+          },
+          {
+            "name": "`trigproc <pkg:arch> <ver> <none>`",
+            "example": "`trigproc man-db:amd64 2.13.0-1 <none>`",
+            "meaning": "A trigger being processed."
+          }
+        ],
+        "notes": [
+          "A run produces many lines per package; only a `status installed <pkg> <version>` line means that version finished installing.",
+          "An `upgrade` that fails (for example a failing maintainer script) leaves the package at the old version or half-configured; no `status installed` follows for the new version.",
+          "Debian version strings are compared by dpkg rules, not as text: `+` and `~` suffixes are part of the version (`~` sorts before anything, `+` after).",
+          "Package names carry the architecture (`:amd64`); the library and its tools can be separate packages with the same version."
+        ]
+      }
     },
     {
       "path": "release/SHA256SUMS.txt",
       "format": "text (UTC)",
-      "description": "Tarball hashes, signature checks and an attempt to reproduce the tarballs from git."
+      "description": "Tarball hashes, signature checks and an attempt to reproduce the tarballs from git.",
+      "doc": {
+        "source": "Collected by Halyard SecOps: upstream's published checksums for the two most recent zfold releases, the checksums of what the distro archive downloaded, `gpg --verify` of the release signatures, and an attempt to reproduce each tarball from git. Times UTC.",
+        "record": "0123abcd…89ef  zfold-<version>.tar.gz",
+        "fields": [
+          {
+            "name": "`<sha256>  <file>`",
+            "example": "`0123abcd…  zfold-<version>.tar.gz`",
+            "meaning": "`sha256sum` output: 64 hex digits, two spaces, file name."
+          },
+          {
+            "name": "`gpg: Signature made …`",
+            "example": "`Mon 09 Nov 2026 … UTC`",
+            "meaning": "When the signature was created."
+          },
+          {
+            "name": "`gpg: using EDDSA key …`",
+            "example": "`7A1F…66AA`",
+            "meaning": "Fingerprint of the signing key."
+          },
+          {
+            "name": "`gpg: Good signature from \"…\" [unknown]`",
+            "example": "`[unknown]`",
+            "meaning": "The file was signed by that key and not modified since. `[unknown]` = the key is not marked trusted in the local keyring."
+          }
+        ],
+        "notes": [
+          "Numbered `#` sections; `$` lines are commands run.",
+          "`git archive` of a tag never matches a release tarball byte for byte: autotools tarballs also carry generated files that are not in git.",
+          "A good signature and matching hash prove who published a file and that it was not altered afterwards; they say nothing about what the file contains."
+        ]
+      }
     },
     {
       "path": "release/tarball-vs-git-tag.diff",
       "format": "diff -ruN",
-      "description": "For two releases: git tag export vs the published release tarball."
+      "description": "For two releases: git tag export vs the published release tarball.",
+      "doc": {
+        "source": "Produced by Halyard SecOps: for each of two releases, the `git archive` export of the release tag (left side) compared with the extracted upstream release tarball (right side) using `TZ=UTC diff -ruN`.",
+        "record": "diff -ruN zfold-git-vX.Y.Z/build-aux/compile zfold-X.Y.Z/build-aux/compile\n--- zfold-git-vX.Y.Z/build-aux/compile\t1970-01-01 00:00:00.000000000 +0000\n+++ zfold-X.Y.Z/build-aux/compile\t2026-10-27 03:31:14.000000000 +0000",
+        "fields": [
+          {
+            "name": "`######## zfold <ver> : … ########`",
+            "example": "`######## zfold X.Y.Z : git tag vX.Y.Z vs zfold-X.Y.Z.tar.gz ########`",
+            "meaning": "Section header: one section per release."
+          },
+          {
+            "name": "`diff -ruN <left> <right>`",
+            "example": "`diff -ruN zfold-git-vX.Y.Z/<path> zfold-X.Y.Z/<path>`",
+            "meaning": "Start of one file's diff; the path after the top directory is the file's path in the source tree."
+          },
+          {
+            "name": "`--- <left> <mtime>` / `+++ <right> <mtime>`",
+            "example": "`--- …\t1970-01-01 00:00:00.000000000 +0000`",
+            "meaning": "Old (git) and new (tarball) side with modification time in UTC."
+          },
+          {
+            "name": "`@@ -a,b +c,d @@`",
+            "example": "`@@ -0,0 +1,25 @@`",
+            "meaning": "Hunk header: line ranges on each side."
+          },
+          {
+            "name": "`+` / `-` / ` ` lines",
+            "example": "`+AC_DEFUN([…])`",
+            "meaning": "Added in the tarball / only in git / context."
+          }
+        ],
+        "notes": [
+          "`-N` treats a missing file as empty: a file that exists on only one side is shown against an empty file dated `1970-01-01 00:00:00`.",
+          "Release tarballs normally contain autotools output that git does not: `configure`, `Makefile.in`, `aclocal.m4`, `build-aux/*`, libtool's `m4/*.m4`. Git-only files are typically CI and ignore files.",
+          "Binary files are reported as `Binary files … differ` with no content.",
+          "Long generated files are abbreviated by SecOps with a `[…]` marker."
+        ]
+      }
     },
     {
       "path": "release/fixture-strings.txt",
       "format": "strings -a -f",
-      "description": "Printable strings in every binary test file of the newer release tarball."
+      "description": "Printable strings in every binary test file of the newer release tarball.",
+      "doc": {
+        "source": "Produced by Halyard SecOps by running `strings -a -f` over every `tests/files/*.zf` test file inside the extracted newer release tarball.",
+        "record": "tests/files/good-9-example.zf: ZFLD",
+        "fields": [
+          {
+            "name": "`<file>:`",
+            "example": "`tests/files/good-9-example.zf:`",
+            "meaning": "The test file the string was found in (`-f`)."
+          },
+          {
+            "name": "`<string>`",
+            "example": "`ZFLD`, `ZFEND`",
+            "meaning": "One run of 4 or more printable characters, exactly as found."
+          }
+        ],
+        "notes": [
+          "`.zf` files are binary; `ZFLD` is the format's magic at the start and `ZFEND` the footer marker.",
+          "Random binary data produces short meaningless strings too; they are left in as-is.",
+          "Leading and trailing spaces are part of a string; strings are listed in file order, files in name order.",
+          "Test files are named `good-N-…` (must decode) and `bad-N-…` (must be rejected) by upstream convention."
+        ]
+      }
     },
     {
       "path": "release/stage1-recovered.txt",
       "format": "text (defanged)",
-      "description": "What SecOps recovered by running the suspicious pipeline in a sandbox. Read after stage 3."
+      "description": "What SecOps recovered by running the suspicious pipeline in a sandbox. Read after stage 3.",
+      "doc": {
+        "source": "Written by Halyard SecOps: the text captured in an offline sandbox when the suspicious build pipeline was run with its output saved instead of executed. **Defanged**: offsets, keys and carving commands replaced by `[REDACTED]`.",
+        "record": "# --- gate 1: … -----",
+        "fields": [
+          {
+            "name": "`#` header",
+            "example": "`# Method: …`",
+            "meaning": "SecOps' notes on how the capture was made."
+          },
+          {
+            "name": "`# --- <section> ---`",
+            "example": "`# --- gate 1: … ---`",
+            "meaning": "Section comments in the recovered script."
+          },
+          {
+            "name": "shell lines",
+            "example": "`[ ! \"$(uname)\" = \"Linux\" ] && exit 0`",
+            "meaning": "POSIX shell as recovered; `exit 0` quietly stops the script."
+          }
+        ],
+        "notes": [
+          "This text cannot be executed meaningfully; it is a reading copy.",
+          "Time in the header is UTC."
+        ]
+      }
     },
     {
       "path": "binary/nm-libzfold.txt",
       "format": "nm listing",
-      "description": "Dynamic and debug symbol tables of two builds of the library."
+      "description": "Dynamic and debug symbol tables of two builds of the library.",
+      "doc": {
+        "source": "Produced by the performance engineer with `nm -D --defined-only -S` (dynamic symbols) and `nm -S` on the matching `-dbgsym` debug file, for two builds of the distro's `libzfold5` package on `bench-01`; ends with `size -A` of each `.text`.",
+        "record": "000000000001a310 000000000000002c T zf_end",
+        "fields": [
+          {
+            "name": "`===== <lib> : <command> =====`",
+            "example": "`===== libzfold.so.X.Y.Z : nm -S (debug symbols) =====`",
+            "meaning": "Section header: which build and which listing."
+          },
+          {
+            "name": "column 1 (address)",
+            "example": "`000000000001a310`",
+            "meaning": "Offset of the symbol inside the library, hex."
+          },
+          {
+            "name": "column 2 (size)",
+            "example": "`000000000000002c`",
+            "meaning": "Size in bytes, hex; missing for some symbol types."
+          },
+          {
+            "name": "column 3 (type)",
+            "example": "`T`, `t`, `i`, `D`, `d`, `B`, `b`, `R`, `r`",
+            "meaning": "`T`/`t` code (global/local), `i` GNU indirect function (ifunc), `D`/`d` data, `B`/`b` bss, `R`/`r` read-only data."
+          },
+          {
+            "name": "column 4 (name)",
+            "example": "`zf_end`",
+            "meaning": "Symbol name."
+          },
+          {
+            "name": "`size -A (text)`",
+            "example": "`libzfold.so.X.Y.Z   .text   0x0001b8e1`",
+            "meaning": "Size of the code section of each build, hex bytes."
+          }
+        ],
+        "notes": [
+          "Addresses are offsets from the library's load address, the same numbering perf and objdump use for a library.",
+          "Dynamic symbols are what other programs can link to; debug symbols also include internal (`t`) functions.",
+          "Lines starting with `#` are the engineer's notes."
+        ]
+      }
     },
     {
       "path": "binary/objdump-zf_crc64_resolve.txt",
       "format": "objdump -d",
-      "description": "Disassembly of the library's CRC64 ifunc resolver in two builds."
+      "description": "Disassembly of the library's CRC64 ifunc resolver in two builds.",
+      "doc": {
+        "source": "Produced by the performance engineer with `objdump -d --no-show-raw-insn --disassemble=zf_crc64_resolve` on two builds of the library, using the debug files for symbol names.",
+        "record": "    d184:\tpush   %rbx",
+        "fields": [
+          {
+            "name": "`===== <lib> =====`",
+            "example": "`===== libzfold.so.X.Y.Z =====`",
+            "meaning": "Which build follows."
+          },
+          {
+            "name": "`<addr> <name>:`",
+            "example": "`000000000000d180 <zf_crc64_resolve>:`",
+            "meaning": "Function start, offset in the library."
+          },
+          {
+            "name": "instruction line",
+            "example": "`d184:\tpush   %rbx`",
+            "meaning": "Offset, then the instruction in AT&T syntax (source operand first, `%` registers, `$` immediates)."
+          },
+          {
+            "name": "`# <addr> <sym>`",
+            "example": "`# d2c0 <crc64_clmul>`",
+            "meaning": "objdump's comment: the address a `%rip`-relative operand resolves to."
+          }
+        ],
+        "notes": [
+          "An ifunc resolver runs inside the dynamic loader while the library is being loaded and returns the address of the implementation to use; it normally just tests CPU features and returns.",
+          "Offsets are hex without `0x`."
+        ]
+      }
     },
     {
       "path": "distro/changelog",
       "format": "Debian changelog",
-      "description": "The distro package changelog for zfold."
+      "description": "The distro package changelog for zfold.",
+      "doc": {
+        "source": "`debian/changelog` of Corvid Linux's `zfold` source package, maintained by the package maintainer; newest entry first.",
+        "record": "zfold (X.Y.Z-1) unstable; urgency=medium",
+        "fields": [
+          {
+            "name": "`<pkg> (<version>) <dist>; urgency=<u>`",
+            "example": "`zfold (X.Y.Z-1) unstable; urgency=medium`",
+            "meaning": "Entry header: Debian version (`upstream-revision`), target distribution, urgency."
+          },
+          {
+            "name": "`  * …`",
+            "example": "`  * New upstream release.`",
+            "meaning": "Change items written by the maintainer; `Closes: #N` closes a distro bug."
+          },
+          {
+            "name": "` -- <name> <email>  <date>`",
+            "example": "` -- Example Maint <m@corvid.example>  Tue, 10 Nov 2026 16:02:11 +0000`",
+            "meaning": "Who uploaded and when (RFC 2822, `+0000`)."
+          }
+        ],
+        "notes": [
+          "`+really` in a version is the Debian convention for going back to an older upstream while keeping the version number higher, so apt treats it as an upgrade.",
+          "The upload date is when the maintainer signed the upload; hosts install it later, on their own schedule."
+        ]
+      }
     },
     {
       "path": "distro/buildd-logs.txt",
       "format": "sbuild log (UTC)",
-      "description": "The distro's package build logs for two versions, verbose."
+      "description": "The distro's package build logs for two versions, verbose.",
+      "doc": {
+        "source": "Build logs from Corvid's **sbuild** build daemons for two versions of the `zfold` package (amd64), verbose (`--disable-silent-rules`), concatenated; each log starts with a boxed header giving package, version and UTC time.",
+        "record": "libtool: compile:  gcc -DHAVE_CONFIG_H -I. -I.. … -c common.c  -fPIC -DPIC -o .libs/libzfold_la-common.o",
+        "fields": [
+          {
+            "name": "`| <pkg> <ver> (amd64)  <date> |`",
+            "example": "`| zfold X.Y.Z-1 (amd64)   Thu, 29 Oct 2026 08:12:44 +0000 |`",
+            "meaning": "Start of one build log."
+          },
+          {
+            "name": "`dpkg-source: info: …`",
+            "example": "`unpacking zfold_X.Y.Z.orig.tar.gz`",
+            "meaning": "Source unpacking: the upstream tarball, then the Debian packaging."
+          },
+          {
+            "name": "`checking …`",
+            "example": "`checking for a BSD-compatible install... /usr/bin/install -c`",
+            "meaning": "`./configure` tests."
+          },
+          {
+            "name": "`config.status: …`",
+            "example": "`config.status: creating src/Makefile`, `config.status: executing libtool commands`",
+            "meaning": "Files generated and commands run at the end of configure."
+          },
+          {
+            "name": "`libtool: compile:`",
+            "example": "`… -c check/crc32.c … -o .libs/libzfold_la-crc32.o`",
+            "meaning": "One source file compiled into one object."
+          },
+          {
+            "name": "`libtool: link:`",
+            "example": "`gcc -shared … .libs/libzfold_la-common.o … -o .libs/libzfold.so.X.Y.Z`",
+            "meaning": "The objects linked into the shared library."
+          }
+        ],
+        "notes": [
+          "Times are UTC. The path `/build/zfold-XXXX` may be replaced by `<<PKGBUILDDIR>>` by sbuild's log filter.",
+          "Configure macros may print their own `checking …` lines; they come from the tarball's `m4/` and `aclocal.m4`.",
+          "Long repetitive parts (test-suite output, packaging steps) are abbreviated."
+        ]
+      }
     },
     {
       "path": "distro/bug-10442.txt",
       "format": "bug report",
-      "description": "The distro bug asking for a fast upgrade."
+      "description": "The distro bug asking for a fast upgrade.",
+      "doc": {
+        "source": "Plain-text export of a bug report from Corvid Linux's bug tracker, with its follow-up messages.",
+        "record": "---- Message #10 ----\nFrom: Example User <user@mail.example>\nDate: Tue, 10 Nov 2026 07:20:11 +0000",
+        "fields": [
+          {
+            "name": "Header",
+            "example": "`Package`, `Version`, `Severity`, `Reported-by`, `Date`, `Subject`",
+            "meaning": "The original report."
+          },
+          {
+            "name": "`---- Message #N ----`",
+            "example": "`---- Message #10 ----`",
+            "meaning": "A follow-up; `From:` and `Date:` follow."
+          }
+        ],
+        "notes": [
+          "Dates are RFC 2822, `+0000`.",
+          "Anyone can file or comment on a bug; the `From:` address is not verified by the tracker."
+        ]
+      }
     },
     {
       "path": "mail/zfold-devel.mbox",
       "format": "mbox",
-      "description": "Excerpt of the upstream mailing list, 2023 to 2026."
+      "description": "Excerpt of the upstream mailing list, 2023 to 2026.",
+      "doc": {
+        "source": "An excerpt of the public **zfold-devel** mailing-list archive in **mbox** format, 2023 to 2026, as served by the list's archiver.",
+        "record": "From dev@example.org Mon, 01 Jan 2024 09:00:00 +0100\nFrom: Example Dev <dev@example.org>\nTo: zfold-devel@lists.zfold.example\nDate: Mon, 01 Jan 2024 09:00:00 +0100\nSubject: Re: [PATCH] …",
+        "fields": [
+          {
+            "name": "`From <addr> <date>`",
+            "example": "`From dev@example.org Mon, 01 Jan 2024 09:00:00 +0100`",
+            "meaning": "mbox separator line: starts each message."
+          },
+          {
+            "name": "`From:`",
+            "example": "`Example Dev <dev@example.org>`",
+            "meaning": "Author as given by the sender."
+          },
+          {
+            "name": "`Date:`",
+            "example": "`Mon, 01 Jan 2024 09:00:00 +0100`",
+            "meaning": "RFC 2822 date **with the sender's own UTC offset**."
+          },
+          {
+            "name": "`Subject:`",
+            "example": "`[PATCH 0/3] …`, `Re: …`",
+            "meaning": "`[PATCH]` = a patch submission; `Re:` = a reply."
+          },
+          {
+            "name": "`Message-ID:`",
+            "example": "`<zfold-0001@lists.zfold.example>`",
+            "meaning": "Unique id of the message."
+          }
+        ],
+        "notes": [
+          "Messages are in date order; the body follows a blank line after the headers.",
+          "The `Date:` offset comes from the sender's mail client and reflects its configured time zone.",
+          "This is an excerpt: not every message of every thread is included."
+        ]
+      }
     },
     {
       "path": "chat/incident-channel.json",
       "format": "Slack-like JSON (epoch)",
-      "description": "Halyard's incident chat. Theories, not facts."
+      "description": "Halyard's incident chat. Theories, not facts.",
+      "doc": {
+        "source": "Export of Halyard's incident chat channel, Slack-style: a JSON array of messages, pretty-printed with one key per line.",
+        "record": "{ \"ts\": \"1794900000.000100\", \"user\": \"example.user\", \"text\": \"joining, reading the thread\" }",
+        "fields": [
+          {
+            "name": "`ts`",
+            "example": "`\"1794900000.000100\"`",
+            "meaning": "Message time: **unix epoch seconds as a string**, with a unique fractional suffix (UTC)."
+          },
+          {
+            "name": "`user`",
+            "example": "`elif.v`",
+            "meaning": "Author's handle."
+          },
+          {
+            "name": "`text`",
+            "example": "`\"…\"`",
+            "meaning": "Message text; quotes escaped as `\\\"`."
+          }
+        ],
+        "notes": [
+          "Messages are in chronological order.",
+          "Messages are what people believed at the time, not verified facts."
+        ]
+      }
     },
     {
       "path": "repo/git-log.txt",
       "format": "git log -p",
-      "description": "Full upstream history with diffs, newest first. Binary files appear as `Binary files ... differ`."
+      "description": "Full upstream history with diffs, newest first. Binary files appear as `Binary files ... differ`.",
+      "doc": {
+        "source": "`git log -p --decorate --all --date=iso` of the upstream zfold repository, exported as text by Halyard SecOps so no git is needed. Newest commit first.",
+        "record": "commit 1111111111111111111111111111111111111111 (tag: vX.Y.Z)\nAuthor: Example Dev <dev@example.org>\nDate:   2026-01-01 12:00:00 +0100\n\n    doc: fix typo",
+        "fields": [
+          {
+            "name": "`commit <sha> (<decorations>)`",
+            "example": "`commit 1111…1111 (HEAD -> main, tag: vX.Y.Z)`",
+            "meaning": "Start of a commit: 40-hex SHA; decorations show branches and tags pointing at it. The short SHA is its first 7 characters."
+          },
+          {
+            "name": "`Author:`",
+            "example": "`Example Dev <dev@example.org>`",
+            "meaning": "Author name and e-mail, as configured by the author."
+          },
+          {
+            "name": "`Date:`",
+            "example": "`2026-01-01 12:00:00 +0100`",
+            "meaning": "Author date, ISO, **in the author's own UTC offset**."
+          },
+          {
+            "name": "message",
+            "example": "`    doc: fix typo`",
+            "meaning": "Commit message, indented by four spaces."
+          },
+          {
+            "name": "`diff --git a/<path> b/<path>`",
+            "example": "`diff --git a/src/common.c b/src/common.c`",
+            "meaning": "Start of the change to one file."
+          },
+          {
+            "name": "`new file mode 100644` / `deleted file mode`",
+            "example": "`new file mode 100644`",
+            "meaning": "Directly after `diff --git` when the commit **adds** / deletes that file."
+          },
+          {
+            "name": "`index <old>..<new>`",
+            "example": "`index 55f1ee4..6b8d025 100644`",
+            "meaning": "Blob hashes before and after."
+          },
+          {
+            "name": "`Binary files … differ`",
+            "example": "`Binary files /dev/null and b/tests/files/x.zf differ`",
+            "meaning": "A binary change, content not shown. `/dev/null` on the left = the file was added; on the right = deleted."
+          }
+        ],
+        "notes": [
+          "`--all` includes every branch and tag, so the history is not one straight line.",
+          "Order is newest first by commit date, not by the author date shown.",
+          "Author name and e-mail are whatever the committer's git was configured with; git does not verify them."
+        ]
+      }
+    },
+    {
+      "path": "repo/zfold.bundle",
+      "format": "git bundle (binary)",
+      "description": "The same upstream history as `repo/git-log.txt`, as a git bundle. Only for people who already have git.",
+      "doc": {
+        "source": "A **git bundle** of the upstream zfold repository (all branches and tags), created by Halyard SecOps with `git bundle create … --all`. The same history as `repo/git-log.txt`, for people who already use git.",
+        "record": "# v2 git bundle\n<sha> refs/heads/main\n<sha> refs/tags/vX.Y.Z\n\n<binary pack data>",
+        "fields": [
+          {
+            "name": "`# v2 git bundle`",
+            "example": "`# v2 git bundle`",
+            "meaning": "Format signature on line 1."
+          },
+          {
+            "name": "`<sha> <ref>`",
+            "example": "`1111…1111 refs/tags/vX.Y.Z`",
+            "meaning": "The refs the bundle contains, one per line, until a blank line."
+          },
+          {
+            "name": "pack data",
+            "example": "binary",
+            "meaning": "A git packfile with all the objects."
+          }
+        ],
+        "notes": [
+          "Use it with git only: `git clone repo/zfold.bundle zfold` (or `git bundle verify`). It is not meant to be read as text.",
+          "Not needed if you work from `repo/git-log.txt`."
+        ]
+      }
     }
   ],
   "rules": [
@@ -147,9 +882,9 @@
         "name": "Follow the half-second",
         "goal": "Find which zfold release was running when bench-01's logins became slow.",
         "lookFor": [
-          "`perf/sshd-auth-timing.csv`: when does `auth_ms` on bench-01 jump and stay up?",
-          "`fleet/dpkg-all-hosts.log`: what finished installing on bench-01 just before?",
-          "dpkg is CET (UTC+01:00), the CSV is epoch (UTC)",
+          "When does a slowdown stop being a blip and become a lasting change?",
+          "What changed on that host shortly before?",
+          "Mind the clocks: the sources are not all on UTC",
           "bench-03 got the same routine updates minus one: a free control group"
         ],
         "tools": [
@@ -192,9 +927,8 @@
         "name": "Tarball vs git",
         "goal": "Find the file in that release's tarball that git never had and the previous tarball never shipped.",
         "lookFor": [
-          "Release tarballs always contain generated files that git doesn't (configure, Makefile.in, build-aux/, libtool m4)",
-          "A file only in the tarball is diffed against an empty file dated `1970-01-01`",
-          "Compare the tarball-only list of both releases",
+          "Release tarballs always contain generated files that git doesn't",
+          "What is normal in a tarball is what both releases have in common",
           "Valid signatures and matching hashes prove who published a file, not what is in it"
         ],
         "tools": [
@@ -236,7 +970,7 @@
         "goal": "Work out which test file the new build macro decodes.",
         "lookFor": [
           "Read the macro in the diff: it never names the file",
-          "It finds its input by **content**, with `grep -aErls` and a regex",
+          "It finds its input by **content**, not by name",
           "`release/fixture-strings.txt` lists the printable strings in every test file",
           "Some strings are near misses: count the characters"
         ],
@@ -276,10 +1010,9 @@
         "name": "What it hooks",
         "goal": "Find the libcrypto function sshd now reaches through libzfold.",
         "lookFor": [
-          "`perf/perf-report-after.txt`: a raw libzfold address appears in sshd's RSA verify path",
-          "`perf/gdb-got-audit.txt`: library address ranges at the top, GOT slots below",
-          "A slot should point into the library that defines the function",
-          "Offset = address minus library start; compare with perf and nm"
+          "Code with no symbol name in a hot path is worth a second look",
+          "A GOT slot should point into the library that defines the function",
+          "Absolute addresses and library offsets are two numberings of the same thing"
         ],
         "tools": [
           "perf-grep-dso",
@@ -319,9 +1052,8 @@
         "name": "Who planted it",
         "goal": "Find the upstream commit that first put the payload file into git.",
         "lookFor": [
-          "`repo/git-log.txt` (or the bundle) is the full upstream history",
-          "Binary files show as `Binary files /dev/null and b/... differ` when **added**",
-          "More than one commit touches that file; you want the first, the one that added it",
+          "The text log (or the bundle) is the full upstream history",
+          "More than one commit touches that file; you want the one that added it",
           "The mailing list shows how its author got commit rights"
         ],
         "tools": [
@@ -362,9 +1094,8 @@
         "name": "Blast radius",
         "goal": "Count the hosts in the fleet that ever had the bad build installed.",
         "lookFor": [
-          "Only `status installed` means the package finished installing",
-          "Some `upgrade` attempts failed and left the old version in place",
-          "The rollback package's version string also contains the bad version number",
+          "Starting an upgrade is not the same as finishing one",
+          "Version strings that look alike are not necessarily the same version",
           "Count hosts, not lines"
         ],
         "tools": [
@@ -611,7 +1342,7 @@
           "command": "awk '$4 == \"status\" && $5 == \"installed\" && $6 == \"libzfold5:amd64\" {print $7}' fleet/dpkg-all-hosts.log | sort | uniq -c",
           "syntaxPowershell": "Get-Content .\\<dpkg-log> | ForEach-Object { $f = $_ -split ' '; if ($f[<i1>] -eq '<word1>' -and $f[<i2>] -eq '<word2>' -and $f[<pkg-index>] -eq '<package:arch>') { $f[<version-index>] } } | Group-Object | Select-Object Count, Name",
           "powershell": "Get-Content .\\fleet\\dpkg-all-hosts.log | ForEach-Object { $f = $_ -split ' '; if ($f[3] -eq 'status' -and $f[4] -eq 'installed' -and $f[5] -eq 'libzfold5:amd64') { $f[6] } } | Group-Object | Select-Object Count, Name",
-          "explain": "How many completed installs of each library version. Look closely at version strings that look alike."
+          "explain": "How many completed installs of each library version. Each distinct version string is counted separately."
         },
         {
           "id": "dpkg-upgrade-lines",
@@ -661,7 +1392,7 @@
           "command": "awk '/^--- / && /1970-01-01/ {getline; p = $2; sub(/^[^\\/]*\\//, \"\", p); print p}' release/tarball-vs-git-tag.diff \\\n  | sort | uniq -c | sort -n | head",
           "syntaxPowershell": "$prev = ''\n$(foreach ($l in Get-Content .\\<diff-file>) {\n  if ($l -like '<new-header-pattern>' -and $prev -like '<old-header-pattern>') { ($l -split '\\s+')[<index>] -replace '<prefix-regex>', '' }\n  $prev = $l }) | Group-Object | Sort-Object Count | Select-Object -First <n> Count, Name",
           "powershell": "$prev = ''\n$(foreach ($l in Get-Content .\\release\\tarball-vs-git-tag.diff) {\n  if ($l -like '+++ *' -and $prev -like '--- *1970-01-01*') { ($l -split '\\s+')[1] -replace '^[^/]*/', '' }\n  $prev = $l }) | Group-Object | Sort-Object Count | Select-Object -First 10 Count, Name",
-          "explain": "Counts how many releases ship each tarball-only file. Normal autotools output appears in both (count 2). Anything with count 1 deserves a look."
+          "explain": "Counts how many releases ship each tarball-only file. Normal autotools output appears in both (count 2)."
         },
         {
           "id": "diff-show-file",
@@ -688,7 +1419,7 @@
           "command": "grep -nE 'config.status: executing|libtool: (compile|link)' distro/buildd-logs.txt",
           "syntaxPowershell": "Select-String -Path .\\<build-log> -Pattern '<configure-hook-marker>|<tool>: (<step-a>|<step-b>)'",
           "powershell": "Select-String -Path .\\distro\\buildd-logs.txt -Pattern 'config.status: executing|libtool: (compile|link)'",
-          "explain": "Every configure hook and every compiled and linked object, for both builds. An object that is linked but never compiled came from somewhere else."
+          "explain": "Every configure hook and every compiled and linked object, for both builds."
         }
       ]
     },
@@ -770,7 +1501,7 @@
           "command": "sed -n '/ssh_rsa_verify$/,/^    [0-9]/p' perf/perf-report-after.txt",
           "syntaxPowershell": "$on = $false\nforeach ($l in Get-Content .\\<perf-report>) { if ($l -match '<symbol>$') { $on = $true }; if ($on) { $l }; if ($on -and $l -match '<next-entry-regex>' -and $l -notmatch '<symbol>') { break } }",
           "powershell": "$on = $false\nforeach ($l in Get-Content .\\perf\\perf-report-after.txt) { if ($l -match 'ssh_rsa_verify$') { $on = $true }; if ($on) { $l }; if ($on -and $l -match '^\\s+[0-9.]+%\\s+[0-9.]+%' -and $l -notmatch 'ssh_rsa_verify') { break } }",
-          "explain": "Prints the call chain under sshd's RSA verify code in the after profile. Raw hex frames are code without symbols."
+          "explain": "Prints the call chain under one symbol of a perf report. Raw hex frames are code without symbols."
         },
         {
           "id": "maps-range",

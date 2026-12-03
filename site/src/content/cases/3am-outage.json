@@ -31,52 +31,484 @@
     {
       "path": "README_FIRST.txt",
       "format": "text",
-      "description": "Briefing notes from the on-call team, the file list and important notes on time formats. Start here."
+      "description": "Briefing notes from the on-call team, the file list and important notes on time formats. Start here.",
+      "doc": {
+        "source": "Written by the Shipfast on-call team for whoever owns the follow-up of INC-2291. Plain text: the story, **WHAT'S IN THE PACK** (one line per file), **HOW TO READ THE CODE HISTORY** and **TIPS**.",
+        "fields": [
+          {
+            "name": "WHAT'S IN THE PACK",
+            "example": "nginx/access.log  edge access log …",
+            "meaning": "What each file is and who produced it"
+          },
+          {
+            "name": "HOW TO READ THE CODE HISTORY",
+            "example": "git clone repo/shipfast-checkout.bundle …",
+            "meaning": "How the two repo files relate"
+          }
+        ],
+        "notes": [
+          "The sources do not share a clock: check each file's own notes for its time zone and format.",
+          "The night of the incident is 13 November 2026; Israel is UTC+02:00 in November."
+        ]
+      }
     },
     {
       "path": "nginx/access.log",
       "format": "nginx log (UTC)",
-      "description": "Every HTTP request through the edge proxy during the night, with status, timings, request id (`rid`) and customer id (`cid`)."
+      "description": "Every HTTP request through the edge proxy during the night, with status, timings, request id (`rid`) and customer id (`cid`).",
+      "doc": {
+        "source": "Access log of the edge nginx (`edge-01`) for `shipfast.example`, written by the platform team's `shipfast` `log_format` (see `nginx.conf.snippet`). Every request through the edge, health checks and static files included, for the whole night.",
+        "record": "77.137.223.230 - - [13/Nov/2026:00:00:00 +0000] \"GET /api/cart HTTP/1.1\" 200 105 \"https://shipfast.example/cart\" \"Mozilla/5.0 (Macintosh; …)\" rt=0.044 urt=0.044 rid=53044543cb483e46… cid=cus_7366",
+        "fields": [
+          {
+            "name": "$remote_addr",
+            "example": "77.137.223.230",
+            "meaning": "Client IP"
+          },
+          {
+            "name": "$remote_user",
+            "example": "-",
+            "meaning": "Always `-` (no basic auth)"
+          },
+          {
+            "name": "[$time_local]",
+            "example": "[13/Nov/2026:00:00:00 +0000]",
+            "meaning": "When the response **finished**, UTC, whole seconds"
+          },
+          {
+            "name": "\"$request\"",
+            "example": "\"GET /api/cart HTTP/1.1\"",
+            "meaning": "Method, path, protocol"
+          },
+          {
+            "name": "$status",
+            "example": "200",
+            "meaning": "Status returned to the client: the 3-digit number right after the quoted request"
+          },
+          {
+            "name": "$body_bytes_sent",
+            "example": "105",
+            "meaning": "Response body bytes"
+          },
+          {
+            "name": "\"$http_referer\" \"$http_user_agent\"",
+            "example": "\"https://shipfast.example/cart\" \"Mozilla/5.0 …\"",
+            "meaning": "Referer and user agent, quoted"
+          },
+          {
+            "name": "rt=",
+            "example": "rt=0.044",
+            "meaning": "`$request_time`: total seconds nginx spent on the request"
+          },
+          {
+            "name": "urt=",
+            "example": "urt=0.044",
+            "meaning": "`$upstream_response_time`: seconds the backend took; `-` when nginx answered itself (static, healthz)"
+          },
+          {
+            "name": "rid=",
+            "example": "rid=53044543cb483e46…",
+            "meaning": "`$request_id`, 32 hex; passed to the backend as `X-Request-Id`"
+          },
+          {
+            "name": "cid=",
+            "example": "\"cid=cus_7366\" / \"cid=-\"",
+            "meaning": "`X-Customer-Id` header from the web app, last field on the line; `-` = no header (anonymous visitor); `cus_synthetic` is our uptime monitor"
+          }
+        ],
+        "notes": [
+          "UTC (`+0000`). Lines are written when the response finishes, so the file is ordered by end time, not start time.",
+          "Split on whitespace: `$1` IP, `$4` `[time`, `$6` `\"METHOD`, `$7` path, `$9` status, `$NF` `cid=…`; the user agent contains spaces, so count fields from the left only up to `$9`.",
+          "A status code and a byte count can look the same: match the status by position, not by pattern.",
+          "`proxy_read_timeout` is 30 s: a backend that never answers gives a 504 about 30 s after the request started.",
+          "nginx does not retry a `POST` on another upstream; each POST line is one client attempt."
+        ]
+      }
     },
     {
       "path": "nginx/nginx.conf.snippet",
       "format": "nginx config",
-      "description": "The `log_format` definition and proxy timeouts, so you can tell what each field (and each timestamp) means."
+      "description": "The `log_format` definition and proxy timeouts, so you can tell what each field (and each timestamp) means.",
+      "doc": {
+        "source": "Excerpt of `/etc/nginx/conf.d/shipfast.conf` on `edge-01`, maintained by the platform team: the `log_format` and the proxy settings, included so the access log can be read.",
+        "fields": [
+          {
+            "name": "log_format shipfast",
+            "example": "'$remote_addr - $remote_user [$time_local] …'",
+            "meaning": "Field order of every access-log line"
+          },
+          {
+            "name": "upstream checkout_service",
+            "example": "server checkout-0…:8080;",
+            "meaning": "Backends for `/api/cart` and `/api/checkout`"
+          },
+          {
+            "name": "proxy_*_timeout",
+            "example": "proxy_read_timeout 30s;",
+            "meaning": "How long nginx waits for a backend before giving up"
+          },
+          {
+            "name": "location blocks",
+            "example": "location = /api/checkout { … }",
+            "meaning": "Which paths go to which upstream; `/static/` and `/healthz` are answered by nginx itself"
+          }
+        ],
+        "notes": [
+          "`$time_local` is rendered in the server zone (UTC) and marks the request END.",
+          "An excerpt: only the parts relevant to reading the log are included."
+        ]
+      }
     },
     {
       "path": "app/checkout-service.log",
       "format": "JSON lines",
-      "description": "Structured logs from the checkout service pods: request lifecycle, versions, warnings, restarts. Check the timestamp offset."
+      "description": "Structured logs from the checkout service pods: request lifecycle, versions, warnings, restarts. Check the timestamp offset.",
+      "doc": {
+        "source": "Application log of `checkout-service` (Node.js), written by the checkout team's logger to stdout and collected from **all** checkout pods into one file, sorted by time.",
+        "record": "{\"ts\":\"2026-11-13T02:00:00.158+02:00\",\"level\":\"info\",\"svc\":\"checkout\",\"pod\":\"checkout-5c8d7b-h7m2p\",\"version\":\"v2.13.4\",\"rid\":\"53044543…\",\"msg\":\"cart.get\",\"customer\":\"cus_7366\",\"items\":1}",
+        "fields": [
+          {
+            "name": "ts",
+            "example": "2026-11-13T02:00:00.158+02:00",
+            "meaning": "Local time (Asia/Jerusalem, UTC+02:00) with the offset written in; milliseconds"
+          },
+          {
+            "name": "level",
+            "example": "\"info\" / \"warn\"",
+            "meaning": "Log level"
+          },
+          {
+            "name": "svc",
+            "example": "checkout",
+            "meaning": "Always `checkout`"
+          },
+          {
+            "name": "pod",
+            "example": "checkout-5c8d7b-h7m2p",
+            "meaning": "`checkout-<replicaset hash>-<id>`: which pod wrote the line; a new release means new pod names"
+          },
+          {
+            "name": "version",
+            "example": "v2.13.4",
+            "meaning": "Release the pod is running"
+          },
+          {
+            "name": "rid",
+            "example": "53044543…",
+            "meaning": "Request id; the same value as `rid=` in the nginx log. Absent on lines not tied to a request"
+          },
+          {
+            "name": "msg",
+            "example": "\"cart.get\" / \"cart.add\" / \"checkout.start\" / \"checkout.done\" / \"eventloop.lag\" / \"server.start\" / \"server.shutdown\" / \"healthz.slow\"",
+            "meaning": "Event type"
+          },
+          {
+            "name": "order",
+            "example": "ORD-MV26QB",
+            "meaning": "Order id, on `checkout.*` lines; a resubmitted order keeps its id"
+          },
+          {
+            "name": "customer",
+            "example": "\"cus_5884\" / null",
+            "meaning": "Customer id (`null` for anonymous carts)"
+          },
+          {
+            "name": "items / sku / qty",
+            "example": "1 / SKU-67994 / 1",
+            "meaning": "Cart contents"
+          },
+          {
+            "name": "gift_message_len",
+            "example": "42",
+            "meaning": "On `checkout.start` only, when the order carries a gift message: its length in characters"
+          },
+          {
+            "name": "status",
+            "example": "paid",
+            "meaning": "Outcome, on `checkout.done`"
+          },
+          {
+            "name": "duration_ms",
+            "example": "386",
+            "meaning": "Handler time in ms (on some request lines and on `healthz.slow`)"
+          },
+          {
+            "name": "lag_ms",
+            "example": "111",
+            "meaning": "On `eventloop.lag`: how late Node's event loop ran a timer, ms"
+          },
+          {
+            "name": "port / node / pid",
+            "example": "8080 / v20.18.0 / 1",
+            "meaning": "On `server.start`: listen port, Node.js version, pid"
+          },
+          {
+            "name": "signal / reason",
+            "example": "SIGTERM / rolling-update",
+            "meaning": "On `server.shutdown`"
+          }
+        ],
+        "notes": [
+          "Times are **local** (+02:00), unlike nginx and Postgres: 02:00:00+02:00 is 00:00:00 UTC.",
+          "One flat JSON object per line; string values are quoted, numbers are not; keys appear in a fixed order.",
+          "A checkout logs `checkout.start` when the handler begins and `checkout.done` when it ends; both carry the same `rid` and `order`. Each submission is a new request with a new `rid`.",
+          "Node.js runs handlers on one thread: while one handler is busy, the pod logs nothing else, health checks included.",
+          "A key that does not apply to a message is absent, not `null` (except `customer`)."
+        ]
+      }
     },
     {
       "path": "metrics/checkout_metrics.csv",
       "format": "CSV (unix epoch)",
-      "description": "Checkout service metrics at 15-second resolution: pods ready, CPU, event-loop lag, p99 latency, RPS, error rate, restarts."
+      "description": "Checkout service metrics at 15-second resolution: pods ready, CPU, event-loop lag, p99 latency, RPS, error rate, restarts.",
+      "doc": {
+        "source": "Export of the checkout-service Grafana dashboard (Prometheus), one row every 15 s for the night, made by the platform team.",
+        "record": "1794528000,3,22.7,11.0,282,3.28,0.003,0",
+        "fields": [
+          {
+            "name": "ts_epoch",
+            "example": "1794528000",
+            "meaning": "Unix epoch seconds (UTC), start of the 15 s bucket"
+          },
+          {
+            "name": "pods_ready",
+            "example": "3",
+            "meaning": "Checkout pods passing readiness"
+          },
+          {
+            "name": "cpu_pct_max",
+            "example": "22.7",
+            "meaning": "Highest CPU % of any single pod (100 = one core)"
+          },
+          {
+            "name": "eventloop_lag_p99_ms",
+            "example": "11.0",
+            "meaning": "p99 Node event-loop lag across pods, ms"
+          },
+          {
+            "name": "http_p99_ms",
+            "example": "282",
+            "meaning": "p99 request latency seen by the service, ms"
+          },
+          {
+            "name": "rps",
+            "example": "3.28",
+            "meaning": "Requests per second to checkout"
+          },
+          {
+            "name": "error_rate",
+            "example": "0.003",
+            "meaning": "Share of requests that failed, as a fraction 0–1 (0.25 = 25 %)"
+          },
+          {
+            "name": "restarts_total",
+            "example": "0",
+            "meaning": "Cumulative container restarts across checkout pods since the window began"
+          }
+        ],
+        "notes": [
+          "Epoch is UTC: `date -u -d @1794528000`, or `epoch % 86400` for seconds since midnight UTC.",
+          "Metrics are scraped every 15 s, so they lag the access log by up to one bucket.",
+          "`restarts_total` only grows; take differences between rows to see when restarts happened."
+        ]
+      }
     },
     {
       "path": "db/postgresql-slow.log",
       "format": "Postgres log (UTC)",
-      "description": "Slow-query log and notable events from the primary database."
+      "description": "Slow-query log and notable events from the primary database.",
+      "doc": {
+        "source": "Log of the `shipfast` Postgres primary, owned by the DBA team, with `log_min_duration_statement = 500ms`, connection logging and checkpoint logging on.",
+        "record": "2026-11-13 00:14:26.093 UTC [4471] LOG:  duration: 691.047 ms  statement: UPDATE carts SET status = 'checked_out', … WHERE id = $1 AND customer_id = $2;",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-13 00:14:26.093 UTC",
+            "meaning": "When the line was logged (statement end), UTC"
+          },
+          {
+            "name": "[pid]",
+            "example": "[4471]",
+            "meaning": "Backend process id: one per connection (`[61]` is the checkpointer)"
+          },
+          {
+            "name": "duration:",
+            "example": "691.047 ms",
+            "meaning": "Statement run time, milliseconds"
+          },
+          {
+            "name": "statement:",
+            "example": "SELECT … WHERE id = $1",
+            "meaning": "The SQL, with `$n` placeholders instead of values"
+          },
+          {
+            "name": "connection received / authorized",
+            "example": "user=backup database=shipfast application_name=pg_dump",
+            "meaning": "A new session and which application opened it"
+          },
+          {
+            "name": "disconnection",
+            "example": "session time: 0:17:40.000",
+            "meaning": "Session end and its length"
+          },
+          {
+            "name": "checkpoint starting / complete",
+            "example": "write=41.385 s, sync=0.077 s",
+            "meaning": "Background writes of dirty buffers to disk"
+          }
+        ],
+        "notes": [
+          "UTC. Only statements slower than 500 ms are logged: a quiet log means no slow queries, not no traffic.",
+          "Values are never logged, only `$n` placeholders."
+        ]
+      }
     },
     {
       "path": "deploys/deploys.log",
       "format": "text (UTC ISO-8601)",
-      "description": "Deploys and rollbacks across all services for the last few days."
+      "description": "Deploys and rollbacks across all services for the last few days.",
+      "doc": {
+        "source": "Deploy history written by the CD pipeline (one line per deploy or rollback, all services), owned by the platform team. Covers the last few days.",
+        "record": "2026-11-10T07:14:52Z DEPLOY   service=web       version=v3.41.0  commit=76848f1 author=maya.r  status=success",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-10T07:14:52Z",
+            "meaning": "When the pipeline finished the rollout, UTC"
+          },
+          {
+            "name": "action",
+            "example": "\"DEPLOY\" / \"ROLLBACK\"",
+            "meaning": "A ROLLBACK deploys an earlier version again"
+          },
+          {
+            "name": "service=",
+            "example": "web",
+            "meaning": "Which service"
+          },
+          {
+            "name": "version=",
+            "example": "v3.41.0",
+            "meaning": "Release tag deployed"
+          },
+          {
+            "name": "commit=",
+            "example": "76848f1",
+            "meaning": "Short SHA (7 hex) of the commit that tag points to"
+          },
+          {
+            "name": "author=",
+            "example": "maya.r",
+            "meaning": "Who triggered it"
+          },
+          {
+            "name": "status=",
+            "example": "\"success\" / \"failed\"",
+            "meaning": "Outcome; a failed deploy left the previous version running"
+          },
+          {
+            "name": "reason=",
+            "example": "\"readiness timeout, auto-reverted\"",
+            "meaning": "Free text, only on failures and rollbacks"
+          }
+        ],
+        "notes": [
+          "UTC (`Z`).",
+          "A version stays live for its service until the next successful DEPLOY or ROLLBACK line for the same `service=`.",
+          "A rollout replaces pods one by one; for a minute or two old and new pods serve side by side."
+        ]
+      }
     },
     {
       "path": "slack/inc-checkout.json",
       "format": "Slack export (JSON)",
-      "description": "The incident channel, as exported. `ts` is epoch seconds stored as a string. Treat opinions in it as hypotheses, not facts."
+      "description": "The incident channel, as exported. `ts` is epoch seconds stored as a string. Treat opinions in it as hypotheses, not facts.",
+      "doc": {
+        "source": "Export of the `#inc-checkout` Slack channel from the night of the incident, made with Slack's export tool. A JSON array of messages, oldest first, pretty-printed one `\"key\": \"value\"` per line.",
+        "record": "{\"ts\": \"1794532581.341434\", \"user\": \"amir.t\", \"text\": \"ack. lookin\"}",
+        "fields": [
+          {
+            "name": "ts",
+            "example": "\"1794532581.341434\"",
+            "meaning": "Epoch seconds (UTC) **as a string**, with microseconds; also the message's unique id"
+          },
+          {
+            "name": "user",
+            "example": "amir.t / pagerbot",
+            "meaning": "Slack handle; `pagerbot` posts alerts"
+          },
+          {
+            "name": "text",
+            "example": "ack. lookin",
+            "meaning": "Message text; `\\n` is a line break, `:emoji:` codes are literal"
+          }
+        ],
+        "notes": [
+          "Convert `ts` with `date -u -d @1794532581` (drop the fraction); add two hours for Israel time.",
+          "Times people type inside messages are whatever clock they were reading.",
+          "A message is someone's reading of the situation at that moment, not evidence."
+        ]
+      }
     },
     {
       "path": "repo/shipfast-checkout.bundle",
       "format": "git bundle",
-      "description": "The full history of the checkout service repo, tags included. Clone it with `git clone shipfast-checkout.bundle`."
+      "description": "The full history of the checkout service repo, tags included. Clone it with `git clone shipfast-checkout.bundle`.",
+      "doc": {
+        "source": "A git bundle (`git bundle create --all`) of the `shipfast-checkout` repo, made by the checkout team: every branch, tag and commit in one binary file.",
+        "record": "# v2 git bundle\n<40-hex sha> refs/heads/main\n<40-hex sha> refs/tags/v2.13.0\n…",
+        "fields": [],
+        "notes": [
+          "Optional: `git clone repo/shipfast-checkout.bundle shipfast-checkout` gives a normal repo. Everything in it is also in `git-log.txt` as text.",
+          "The text header lists every ref with the full SHA it points to; the rest of the file is a binary packfile."
+        ]
+      }
     },
     {
       "path": "repo/git-log.txt",
       "format": "text (git log -p)",
-      "description": "The same repo history as plain text: every commit, tag and diff (`git log -p --decorate --all`). Use it if you don't have git."
+      "description": "The same repo history as plain text: every commit, tag and diff (`git log -p --decorate --all`). Use it if you don't have git.",
+      "doc": {
+        "source": "`git log -p --decorate --all` of the `shipfast-checkout` repo, exported as plain text by the checkout team. The whole history, newest commit first, each commit followed by its full diff.",
+        "record": "commit 0d2687a1f66b… (tag: v2.13.4)\nAuthor: Some One <some.one@shipfast.example>\nDate:   2026-11-11 11:58:02 +0200\n\n    fix(cart): …\n\ndiff --git a/src/… b/src/…",
+        "fields": [
+          {
+            "name": "commit",
+            "example": "commit 0d2687a1f66b… (tag: v2.13.4)",
+            "meaning": "Full 40-hex SHA; refs and tags in brackets"
+          },
+          {
+            "name": "Author",
+            "example": "Some One <some.one@shipfast.example>",
+            "meaning": "Who wrote it"
+          },
+          {
+            "name": "Date",
+            "example": "2026-11-11 11:58:02 +0200",
+            "meaning": "Author date (ISO) with offset"
+          },
+          {
+            "name": "message",
+            "example": "    fix(cart): …",
+            "meaning": "Indented 4 spaces; conventional-commit subject first"
+          },
+          {
+            "name": "diff --git a/<path> b/<path>",
+            "example": "diff --git a/src/routes/cart.ts b/src/routes/cart.ts",
+            "meaning": "One block per changed file"
+          },
+          {
+            "name": "@@ hunk",
+            "example": "@@ -12,6 +12,9 @@",
+            "meaning": "Line ranges; `-` lines removed, `+` lines added, space = context"
+          }
+        ],
+        "notes": [
+          "Newest first; a release is the tagged commit and everything below it.",
+          "The short SHA is the first 7 characters of the full one; the deploy log uses short SHAs.",
+          "Commit dates are the author's clock and say nothing about when the code was deployed."
+        ]
+      }
     }
   ],
   "rules": [
@@ -96,8 +528,8 @@
         "name": "When did it start?",
         "goal": "Find the exact UTC time of the first server error users saw.",
         "lookFor": [
-          "`nginx/access.log` is in UTC and logs when a request *ended*",
-          "The status is the 3-digit number right after the quoted request",
+          "Think about what an access-log timestamp marks, and when the user actually saw the error",
+          "A number that looks like a status is not always the status field",
           "Any 5xx counts, on any path",
           "Take the earliest timestamp, not just the first line you see"
         ],
@@ -138,7 +570,7 @@
         "name": "What changed?",
         "goal": "Identify the commit checkout was actually running when the errors began.",
         "lookFor": [
-          "`deploys/deploys.log` lists each release with its short commit",
+          "A release name and a commit are two names for the same thing: you need both sides",
           "Several services deployed that night; only one serves checkout",
           "Compare deploy times with your stage 1 answer",
           "Slack opinions are not evidence"
@@ -180,8 +612,8 @@
         "name": "What triggered it?",
         "goal": "Find the order whose checkout started but never finished.",
         "lookFor": [
-          "`app/checkout-service.log` is JSON lines in *local* time (+02:00)",
-          "Each checkout logs a start and, normally, a done",
+          "Put the app log and the edge log on the same clock first",
+          "A request that never finishes leaves only half of its story in the log",
           "Look just before the first errors, after converting time zones",
           "A frozen pod goes silent, then lags, then restarts"
         ],
@@ -264,7 +696,7 @@
         "name": "Why did it keep going?",
         "goal": "Count how many times the poison order was submitted in total.",
         "lookFor": [
-          "Every submission logs its own start line with a new request id",
+          "Think about who or what submits an order again after it fails",
           "Retries and repeat clicks land on different pods",
           "Count submissions, not every log line that mentions the order",
           "Include the first one"
@@ -305,10 +737,10 @@
         "name": "Blast radius",
         "goal": "Count the distinct real customers who got a 5xx on checkout.",
         "lookFor": [
-          "Only `POST /api/checkout` lines with a 500–599 status",
+          "Only failed checkout submissions count, not every 5xx in the file",
           "Use the whole file, not just the incident window",
-          "The customer is the `cid=` field at the end of each line",
-          "Drop `cid=-` and `cid=cus_synthetic`"
+          "A customer who failed many times is still one customer",
+          "Monitors and anonymous visitors are traffic, not customers"
         ],
         "tools": [
           "grep-regex",
@@ -669,7 +1101,7 @@
           "title": "All requests for one customer",
           "syntax": "grep '<customer-pattern>' <log-file> | awk '{print $<field>, $<field>, ...}'",
           "command": "grep 'cid=cus_4734$' nginx/access.log | awk '{print $4, $6, $7, $9, $(NF-2)}'",
-          "explain": "Retries from the same person line up here (`cus_4734` is one of the customers who got errors). `$(NF-2)` is `urt=`, how long the upstream took. Watch the timing between attempts.",
+          "explain": "Every request from one customer, in order: retries from the same person line up here (`cus_4734` is just an example ID; swap in any customer). `$(NF-2)` is `urt=`, how long the upstream took. Watch the timing between attempts.",
           "syntaxPowershell": "Select-String -Path <log-file> -Pattern '<customer-regex>' | ForEach-Object Line",
           "powershell": "Select-String -Path nginx\\access.log -Pattern 'cid=cus_4734$' | ForEach-Object Line"
         },

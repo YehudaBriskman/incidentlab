@@ -32,82 +32,1109 @@
     {
       "path": "README_FIRST.txt",
       "format": "טקסט",
-      "description": "תדריך ממובילת האירוע, רשימת הקבצים, הערות על אזורי זמן ומילון AWS קצר. מתחילים כאן."
+      "description": "תדריך ממובילת האירוע, רשימת הקבצים, הערות על אזורי זמן ומילון AWS קצר. מתחילים כאן.",
+      "doc": {
+        "source": "נכתב על ידי מובילת האירוע ב-19 בנובמבר 2026, כשחבילת הראיות של IR-0917 הורכבה. טקסט רגיל, כותרות עם קו תחתון של `---`.",
+        "fields": [
+          {
+            "name": "WHAT'S IN THE PACK",
+            "example": "`path   description`",
+            "meaning": "כל קובץ בחבילה עם תיאור של שורה אחת."
+          },
+          {
+            "name": "TIME ZONES AND FORMATS",
+            "example": "`waf/access.log   … -0500 = US Eastern`",
+            "meaning": "השעון ופורמט הזמן של כל מקור, והחלון שכל אחד מכסה."
+          },
+          {
+            "name": "GLOSSARY FOR THE AWS-CURIOUS",
+            "example": "`IMDS`, `ASIA...`, `AKIA...`, `Session`",
+            "meaning": "הגדרות קצרות למונחי AWS שמופיעים בחבילה."
+          },
+          {
+            "name": "TIPS",
+            "example": "`- …`",
+            "meaning": "עצות כלליות ממובילת האירוע."
+          }
+        ],
+        "notes": [
+          "הסיפור בראש הקובץ הוא מה שהצוות ידע בבוקר 19 בנובמבר, כולל התיאוריות מהערוץ; זה תדריך, לא ממצא.",
+          "כל כתובת IP, מזהה חשבון ומפתח בחבילה בדויים (טווחי תיעוד ומפתחות `EXAMPLE`)."
+        ]
+      }
     },
     {
       "path": "waf/access.log",
       "format": "לוג nginx (EST, -0500)",
-      "description": "כל בקשה שעברה דרך ה-WAF / reverse proxy: כתובת הלקוח, הבקשה, status, בתים, user agent, ה-`upstream=` ש-nginx התחבר אליו והחלטת ה-WAF."
+      "description": "כל בקשה שעברה דרך ה-WAF / reverse proxy: כתובת הלקוח, הבקשה, status, בתים, user agent, ה-`upstream=` ש-nginx התחבר אליו והחלטת ה-WAF.",
+      "doc": {
+        "source": "נכתב על ידי **nginx 1.26 + ModSecurity v3** על ה-WAF / reverse proxy בקצה, `edge-waf-01`, עם ה-`log_format edge` המותאם שמוגדר ב-`waf/edge-waf.conf`. שורה לכל בקשה שהגיעה לקצה, כולל בקשות שה-WAF חסם. נשלח ל-S3 כל 10 דקות על ידי ה-log shipper של צוות הפלטפורמה; הייצוא הזה מכסה את 17 בנובמבר 17:00 עד 18 בנובמבר 03:00 **בשעון החוף המזרחי**.",
+        "record": "192.0.2.50 - - [17/Nov/2026:17:19:08 -0500] \"GET / HTTP/1.1\" 200 19321 \"-\" \"Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) …\" host=edge.fernhill.example upstream=10.20.2.40:8080 rt=0.035 waf=pass rule=- rid=b4bc40ad8e7afe269a35a8df1ef620ba",
+        "fields": [
+          {
+            "name": "`$remote_addr`",
+            "example": "`192.0.2.50`",
+            "meaning": "כתובת ה-IP של הלקוח שפתח את חיבור ה-TCP לקצה."
+          },
+          {
+            "name": "`$remote_user`",
+            "example": "`-`",
+            "meaning": "משתמש basic-auth של HTTP; כאן תמיד `-`. ה-`-` שלפניו הוא placeholder קבוע."
+          },
+          {
+            "name": "`[$time_local]`",
+            "example": "`[17/Nov/2026:17:19:08 -0500]`",
+            "meaning": "מתי הבקשה **הסתיימה**, בשעון המכונה (America/New_York, `-0500` בנובמבר)."
+          },
+          {
+            "name": "`\"$request\"`",
+            "example": "`\"GET /api/v1/accounts/me HTTP/1.1\"`",
+            "meaning": "המתודה, ה-URI עם ה-query string בדיוק כפי שהלקוח שלח (עדיין בקידוד URL), והפרוטוקול."
+          },
+          {
+            "name": "`$status`",
+            "example": "`200`, `304`, `401`, `403`, `404`, `502`",
+            "meaning": "סטטוס ה-HTTP שנשלח ללקוח."
+          },
+          {
+            "name": "`$body_bytes_sent`",
+            "example": "`19321`",
+            "meaning": "בתים בגוף התשובה שנשלחו ללקוח, בלי headers."
+          },
+          {
+            "name": "`\"$http_referer\"`",
+            "example": "`\"-\"`, `\"https://edge.fernhill.example/\"`",
+            "meaning": "ה-header Referer, `\"-\"` אם אין."
+          },
+          {
+            "name": "`\"$http_user_agent\"`",
+            "example": "`\"Mozilla/5.0 (…)\"`, `\"curl/8.5.0\"`",
+            "meaning": "ה-header User-Agent כפי שהלקוח שלח; יש בו רווחים."
+          },
+          {
+            "name": "`host=`",
+            "example": "`host=edge.fernhill.example`",
+            "meaning": "ה-header Host של הבקשה."
+          },
+          {
+            "name": "`upstream=`",
+            "example": "`upstream=10.20.2.40:8080`, `upstream=-`",
+            "meaning": "ה-`ip:port` ש-nginx באמת התחבר אליו בבקשה הזו, אחרי פענוח היעד של הנתיב; `-` = nginx לא התחבר לשום דבר."
+          },
+          {
+            "name": "`rt=`",
+            "example": "`rt=0.035`",
+            "meaning": "זמן הבקשה ב**שניות**, מהבית הראשון של הלקוח ועד הבית האחרון שנשלח."
+          },
+          {
+            "name": "`waf=`",
+            "example": "`waf=pass` / `waf=block`",
+            "meaning": "ההחלטה של ModSecurity."
+          },
+          {
+            "name": "`rule=`",
+            "example": "`rule=-`, `rule=<id>`",
+            "meaning": "מזהה החוק שחסם את הבקשה (CRS או מותאם), `-` כשהיא עברה."
+          },
+          {
+            "name": "`rid=`",
+            "example": "`rid=b4bc40ad…`",
+            "meaning": "ה-`$request_id` של nginx, 32 תווי hex, ייחודי לכל בקשה."
+          }
+        ],
+        "notes": [
+          "הזמנים ב**שעון החוף המזרחי (UTC-05:00)**: מוסיפים חמש שעות כדי לקבל UTC, וזוכרים שערב מאוחר בניו יורק הוא כבר היום הבא ב-UTC.",
+          "השורות מסודרות לפי סיום הבקשות, שזה קרוב לסדר שבו הן התחילו אבל לא בדיוק.",
+          "ב-user agent יש רווחים, ולכן מספרי שדות לפי רווחים (`$1`, `$2`, …) אמינים רק עד ה-status וספירת הבתים; את שדות ה-`key=value` שאחריו התאימו לפי השם.",
+          "בקשה ש-ModSecurity חוסם מקבלת `403` מה-WAF עצמו ולעולם לא מועברת הלאה.",
+          "ה-URI נרשם כפי שהתקבל: תווים מקודדים (`%3A`, `%2F`) לא מפוענחים."
+        ]
+      }
     },
     {
       "path": "waf/edge-waf.conf",
       "format": "קונפיגורציית nginx",
-      "description": "ה-`log_format` של ה-WAF, חוקי ה-ModSecurity המותאמים שלו והנתיבים שלו. קראו אותו כדי להבין כל שדה בלוג."
+      "description": "ה-`log_format` של ה-WAF, חוקי ה-ModSecurity המותאמים שלו והנתיבים שלו. קראו אותו כדי להבין כל שדה בלוג.",
+      "doc": {
+        "source": "קונפיגורציית האתר של nginx ב-`edge-waf-01` (`/etc/nginx/conf.d/edge-waf.conf`), בבעלות צוות הפלטפורמה, יוצאה ב-19 בנובמבר 2026. המכונה מריצה nginx 1.26 עם ה-connector של ModSecurity v3 וה-OWASP Core Rule Set (CRS).",
+        "record": "log_format edge '$remote_addr - $remote_user [$time_local] \"$request\" $status $body_bytes_sent ' …;",
+        "fields": [
+          {
+            "name": "`log_format edge`",
+            "example": "`'$remote_addr - … rid=$request_id'`",
+            "meaning": "מגדיר כל שדה ב-`waf/access.log`, לפי הסדר. הערות ה-`#` שמתחתיו מסבירות את המשתנים המותאמים."
+          },
+          {
+            "name": "`modsecurity_rules`",
+            "example": "`Include …/crs/rules/*.conf`, `SecRule …`",
+            "meaning": "ה-includes של CRS, ואחריהם החוקים המותאמים של Fernhill. כל `SecRule` = המשתנה שנבדק, אופרטור, ואז פעולות (`id`, `phase`, `deny`, `status`, `msg`)."
+          },
+          {
+            "name": "`server { … }`",
+            "example": "`listen 443 ssl http2;`",
+            "meaning": "ה-virtual host של `edge.fernhill.example`."
+          },
+          {
+            "name": "`location … { proxy_pass …; }`",
+            "example": "`location /static/ { proxy_pass http://static_tier; }`",
+            "meaning": "נתיבים: איזו קידומת URI מועברת לאיזה upstream."
+          }
+        ],
+        "notes": [
+          "שעון המכונה הוא America/New_York, ולכן בלוג הגישה מופיע `-0500`.",
+          "אופרטורים של ModSecurity: `@contains X` הוא בדיקת תת-מחרוזת פשוטה על המשתנה שנבדק; `ARGS:u` הוא ערך הארגומנט `u` ב-query או בגוף; `REQUEST_HEADERS:Host` הוא ה-header Host. `phase:1` רץ על ה-headers של הבקשה, לפני שהיא מועברת הלאה.",
+          "`proxy_pass` עם משתנה (`$arg_…`) גורם ל-nginx לפענח את היעד בזמן הבקשה עם ה-`resolver` המוגדר.",
+          "התאמת `location` ב-nginx בוחרת את הקידומת התואמת הארוכה ביותר."
+        ]
+      }
     },
     {
       "path": "cloudtrail/111122223333_CloudTrail_us-east-1_20261117.jsonl",
       "format": "JSON lines (UTC)",
-      "description": "CloudTrail של 17 בנובמבר, מ-22:00Z עד חצות: אירוע לכל שורה, אירועי ניהול ואירועי data של S3."
+      "description": "CloudTrail של 17 בנובמבר, מ-22:00Z עד חצות: אירוע לכל שורה, אירועי ניהול ואירועי data של S3.",
+      "doc": {
+        "source": "נכתב על ידי **AWS CloudTrail** (trail של הארגון, חשבון `111122223333`, אזור `us-east-1`) ויוצא מה-SIEM של צוות האבטחה, שמשטח את קבצי ה-`{\"Records\":[…]}` הרגילים של CloudTrail ל**רשומת JSON אחת בכל שורה**. הקבצים מפוצלים לפי **יום UTC**; הקובץ הזה מכסה את 17 בנובמבר מ-22:00Z עד 24:00Z (תחילת חלון הייצוא). כוללים גם אירועי ניהול וגם אירועי data של S3.",
+        "record": "{\"eventVersion\":\"1.10\",\"userIdentity\":{\"type\":\"AssumedRole\",\"principalId\":\"AROAEXAMPLE…:i-0123456789abcdef0\",\"arn\":\"arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0\",\"accountId\":\"111122223333\",\"accessKeyId\":\"ASIAEXAMPLE000000000\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",…,\"userName\":\"example-app-role\"},…}},\"eventTime\":\"2026-11-17T22:05:00Z\",\"eventSource\":\"s3.amazonaws.com\",\"eventName\":\"GetObject\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"192.0.2.10\",\"userAgent\":\"aws-sdk-java/2.28.11 …\",\"requestParameters\":{\"bucketName\":\"example-bucket\",\"key\":\"reports/2026/11/17/daily.csv\"},\"responseElements\":null,\"additionalEventData\":{…,\"bytesTransferredOut\":1024},\"requestID\":\"…\",\"eventID\":\"…\",\"readOnly\":true,\"resources\":[{\"type\":\"AWS::S3::Object\",\"ARN\":\"arn:aws:s3:::example-bucket/reports/2026/11/17/daily.csv\"},…],\"eventType\":\"AwsApiCall\",\"managementEvent\":false,\"eventCategory\":\"Data\",…}",
+        "fields": [
+          {
+            "name": "`eventTime`",
+            "example": "`2026-11-17T22:05:00Z`",
+            "meaning": "מתי AWS קיבל את הקריאה, ב-**UTC**, בפורמט ISO-8601 עם `Z`."
+          },
+          {
+            "name": "`eventSource`",
+            "example": "`s3.amazonaws.com`, `ec2.amazonaws.com`, `sts.amazonaws.com`",
+            "meaning": "שירות ה-AWS שטיפל בקריאה."
+          },
+          {
+            "name": "`eventName`",
+            "example": "`GetObject`, `PutObject`, `DescribeInstances`",
+            "meaning": "שם **פעולת ה-API**. לא תמיד זהה למחרוזת של ה-action ב-IAM שמאשר אותה."
+          },
+          {
+            "name": "`eventType`",
+            "example": "`AwsApiCall`, `AwsConsoleSignIn`",
+            "meaning": "סוג הרשומה: קריאת API או כניסה לקונסולה."
+          },
+          {
+            "name": "`eventCategory` / `managementEvent`",
+            "example": "`Management` / `Data`; `true` / `false`",
+            "meaning": "אירועי ניהול קוראים או משנים קונפיגורציה; אירועי Data הם קריאות S3 ברמת האובייקט."
+          },
+          {
+            "name": "`readOnly`",
+            "example": "`true` / `false`",
+            "meaning": "**בוליאני** של JSON (בלי מירכאות). `false` אומר שהקריאה יכולה לשנות משהו."
+          },
+          {
+            "name": "`userIdentity.type`",
+            "example": "`AssumedRole`, `IAMUser`",
+            "meaning": "איזה סוג של principal חתם על הקריאה."
+          },
+          {
+            "name": "`userIdentity.arn`",
+            "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`",
+            "meaning": "מי קרא. ב-role מוּנח (assumed) הוא מסתיים ב**שם ה-session**."
+          },
+          {
+            "name": "`userIdentity.accessKeyId`",
+            "example": "`ASIA…` / `AKIA…`",
+            "meaning": "המפתח שחתם על הבקשה: `ASIA` = credentials זמניים (STS), `AKIA` = מפתח קבוע של משתמש IAM."
+          },
+          {
+            "name": "`userIdentity.sessionContext.sessionIssuer.userName`",
+            "example": "`example-app-role`",
+            "meaning": "ה-**role** שמאחורי ה-session, לא משנה איך ה-session נקרא."
+          },
+          {
+            "name": "`userIdentity.sessionContext.attributes.creationDate`",
+            "example": "`2026-11-17T17:57:40Z`",
+            "meaning": "מתי הונפקו ה-credentials הזמניים האלה (UTC)."
+          },
+          {
+            "name": "`userIdentity.sessionContext.ec2RoleDelivery`",
+            "example": "`1.0` / `2.0`",
+            "meaning": "מופיע כשה-credentials נמסרו על ידי שירות ה-metadata של EC2; הערך הוא גרסת ה-IMDS שמסרה אותם."
+          },
+          {
+            "name": "`sourceIPAddress`",
+            "example": "`192.0.2.10`, `10.30.9.9`, `ec2.amazonaws.com`",
+            "meaning": "מאיפה הגיעה הבקשה מנקודת המבט של AWS: IP ציבורי, IP פרטי (דרך VPC endpoint) או שם של שירות AWS."
+          },
+          {
+            "name": "`userAgent`",
+            "example": "`aws-sdk-go-v2/1.30.3 …`, `aws-cli/2.x …`, `console.amazonaws.com`",
+            "meaning": "ה-SDK או הכלי של הלקוח והגרסה שלו, כפי שהלקוח שלח."
+          },
+          {
+            "name": "`requestParameters`",
+            "example": "`{\"bucketName\":\"example-bucket\",\"key\":\"…\"}`",
+            "meaning": "הפרמטרים של הקריאה. ב-S3: `bucketName` ו-`key`. `null` כשאין."
+          },
+          {
+            "name": "`responseElements`",
+            "example": "`null`",
+            "meaning": "מה ה-API החזיר, כש-CloudTrail רושם את זה. `null` ברוב אירועי ה-data של S3."
+          },
+          {
+            "name": "`additionalEventData.bytesTransferredOut`",
+            "example": "`1024`",
+            "meaning": "כמה בתים AWS שלח בחזרה (אירועי data של S3)."
+          },
+          {
+            "name": "`errorCode` / `errorMessage`",
+            "example": "`AccessDenied`, `NoSuchKey`",
+            "meaning": "מופיעים **רק** כשהקריאה נכשלה או נדחתה. אם אין אותם, היא הצליחה."
+          },
+          {
+            "name": "`resources[].ARN`",
+            "example": "`arn:aws:s3:::example-bucket/reports/daily.csv`",
+            "meaning": "המשאבים שהקריאה נגעה בהם; לאובייקט, ה-ARN הוא `bucket/key`."
+          },
+          {
+            "name": "`requestID` / `eventID`",
+            "example": "`16255B9A…` / UUID",
+            "meaning": "מזהים ייחודיים; `requestID` תואם ל-request id בלוג הגישה של S3."
+          }
+        ],
+        "notes": [
+          "השורות מסודרות לפי `eventTime` בתוך הקובץ. כל הזמנים ב-UTC.",
+          "סדר המפתחות בתוך רשומה קבוע לפי הייצוא של ה-SIEM, כך שאפשר לחפש זוג `\"key\":\"value\"` שלם כטקסט רגיל. אובייקטים מקוננים שומרים על הסוגריים שלהם באותה שורה.",
+          "ב-**role של מכונת EC2**, שם ה-session בסוף `userIdentity.arn` הוא **ה-instance id**.",
+          "ה-credentials של role של מכונה מתחלפים אוטומטית כל כמה שעות, כך שמכונה אחת חותמת בכמה מפתחות `ASIA…` שונים במהלך יום.",
+          "רשומה שיש בה `errorCode` היא קריאה ש-AWS דחה או שנכשלה: ניסיון, לא תוצאה.",
+          "CloudTrail רושם את פעולת ה-API (`eventName`); IAM מאשר action (`s3:…`). ב-S3 כמה מהם שונים: בדקו ב-AWS Service Authorization Reference."
+        ]
+      }
     },
     {
       "path": "cloudtrail/111122223333_CloudTrail_us-east-1_20261118.jsonl",
       "format": "JSON lines (UTC)",
-      "description": "CloudTrail של 18 בנובמבר, מחצות עד 08:00Z. רוב הלילה קורה כאן."
+      "description": "CloudTrail של 18 בנובמבר, מחצות עד 08:00Z. רוב הלילה קורה כאן.",
+      "doc": {
+        "source": "נכתב על ידי **AWS CloudTrail** (trail של הארגון, חשבון `111122223333`, אזור `us-east-1`) ויוצא מה-SIEM של צוות האבטחה, שמשטח את קבצי ה-`{\"Records\":[…]}` הרגילים של CloudTrail ל**רשומת JSON אחת בכל שורה**. הקבצים מפוצלים לפי **יום UTC**; הקובץ הזה מכסה את 18 בנובמבר מ-00:00Z עד 08:00Z (סוף חלון הייצוא). כוללים גם אירועי ניהול וגם אירועי data של S3.",
+        "record": "{\"eventVersion\":\"1.10\",\"userIdentity\":{\"type\":\"AssumedRole\",\"principalId\":\"AROAEXAMPLE…:i-0123456789abcdef0\",\"arn\":\"arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0\",\"accountId\":\"111122223333\",\"accessKeyId\":\"ASIAEXAMPLE000000000\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",…,\"userName\":\"example-app-role\"},…}},\"eventTime\":\"2026-11-17T22:05:00Z\",\"eventSource\":\"s3.amazonaws.com\",\"eventName\":\"GetObject\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"192.0.2.10\",\"userAgent\":\"aws-sdk-java/2.28.11 …\",\"requestParameters\":{\"bucketName\":\"example-bucket\",\"key\":\"reports/2026/11/17/daily.csv\"},\"responseElements\":null,\"additionalEventData\":{…,\"bytesTransferredOut\":1024},\"requestID\":\"…\",\"eventID\":\"…\",\"readOnly\":true,\"resources\":[{\"type\":\"AWS::S3::Object\",\"ARN\":\"arn:aws:s3:::example-bucket/reports/2026/11/17/daily.csv\"},…],\"eventType\":\"AwsApiCall\",\"managementEvent\":false,\"eventCategory\":\"Data\",…}",
+        "fields": [
+          {
+            "name": "`eventTime`",
+            "example": "`2026-11-17T22:05:00Z`",
+            "meaning": "מתי AWS קיבל את הקריאה, ב-**UTC**, בפורמט ISO-8601 עם `Z`."
+          },
+          {
+            "name": "`eventSource`",
+            "example": "`s3.amazonaws.com`, `ec2.amazonaws.com`, `sts.amazonaws.com`",
+            "meaning": "שירות ה-AWS שטיפל בקריאה."
+          },
+          {
+            "name": "`eventName`",
+            "example": "`GetObject`, `PutObject`, `DescribeInstances`",
+            "meaning": "שם **פעולת ה-API**. לא תמיד זהה למחרוזת של ה-action ב-IAM שמאשר אותה."
+          },
+          {
+            "name": "`eventType`",
+            "example": "`AwsApiCall`, `AwsConsoleSignIn`",
+            "meaning": "סוג הרשומה: קריאת API או כניסה לקונסולה."
+          },
+          {
+            "name": "`eventCategory` / `managementEvent`",
+            "example": "`Management` / `Data`; `true` / `false`",
+            "meaning": "אירועי ניהול קוראים או משנים קונפיגורציה; אירועי Data הם קריאות S3 ברמת האובייקט."
+          },
+          {
+            "name": "`readOnly`",
+            "example": "`true` / `false`",
+            "meaning": "**בוליאני** של JSON (בלי מירכאות). `false` אומר שהקריאה יכולה לשנות משהו."
+          },
+          {
+            "name": "`userIdentity.type`",
+            "example": "`AssumedRole`, `IAMUser`",
+            "meaning": "איזה סוג של principal חתם על הקריאה."
+          },
+          {
+            "name": "`userIdentity.arn`",
+            "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`",
+            "meaning": "מי קרא. ב-role מוּנח (assumed) הוא מסתיים ב**שם ה-session**."
+          },
+          {
+            "name": "`userIdentity.accessKeyId`",
+            "example": "`ASIA…` / `AKIA…`",
+            "meaning": "המפתח שחתם על הבקשה: `ASIA` = credentials זמניים (STS), `AKIA` = מפתח קבוע של משתמש IAM."
+          },
+          {
+            "name": "`userIdentity.sessionContext.sessionIssuer.userName`",
+            "example": "`example-app-role`",
+            "meaning": "ה-**role** שמאחורי ה-session, לא משנה איך ה-session נקרא."
+          },
+          {
+            "name": "`userIdentity.sessionContext.attributes.creationDate`",
+            "example": "`2026-11-17T17:57:40Z`",
+            "meaning": "מתי הונפקו ה-credentials הזמניים האלה (UTC)."
+          },
+          {
+            "name": "`userIdentity.sessionContext.ec2RoleDelivery`",
+            "example": "`1.0` / `2.0`",
+            "meaning": "מופיע כשה-credentials נמסרו על ידי שירות ה-metadata של EC2; הערך הוא גרסת ה-IMDS שמסרה אותם."
+          },
+          {
+            "name": "`sourceIPAddress`",
+            "example": "`192.0.2.10`, `10.30.9.9`, `ec2.amazonaws.com`",
+            "meaning": "מאיפה הגיעה הבקשה מנקודת המבט של AWS: IP ציבורי, IP פרטי (דרך VPC endpoint) או שם של שירות AWS."
+          },
+          {
+            "name": "`userAgent`",
+            "example": "`aws-sdk-go-v2/1.30.3 …`, `aws-cli/2.x …`, `console.amazonaws.com`",
+            "meaning": "ה-SDK או הכלי של הלקוח והגרסה שלו, כפי שהלקוח שלח."
+          },
+          {
+            "name": "`requestParameters`",
+            "example": "`{\"bucketName\":\"example-bucket\",\"key\":\"…\"}`",
+            "meaning": "הפרמטרים של הקריאה. ב-S3: `bucketName` ו-`key`. `null` כשאין."
+          },
+          {
+            "name": "`responseElements`",
+            "example": "`null`",
+            "meaning": "מה ה-API החזיר, כש-CloudTrail רושם את זה. `null` ברוב אירועי ה-data של S3."
+          },
+          {
+            "name": "`additionalEventData.bytesTransferredOut`",
+            "example": "`1024`",
+            "meaning": "כמה בתים AWS שלח בחזרה (אירועי data של S3)."
+          },
+          {
+            "name": "`errorCode` / `errorMessage`",
+            "example": "`AccessDenied`, `NoSuchKey`",
+            "meaning": "מופיעים **רק** כשהקריאה נכשלה או נדחתה. אם אין אותם, היא הצליחה."
+          },
+          {
+            "name": "`resources[].ARN`",
+            "example": "`arn:aws:s3:::example-bucket/reports/daily.csv`",
+            "meaning": "המשאבים שהקריאה נגעה בהם; לאובייקט, ה-ARN הוא `bucket/key`."
+          },
+          {
+            "name": "`requestID` / `eventID`",
+            "example": "`16255B9A…` / UUID",
+            "meaning": "מזהים ייחודיים; `requestID` תואם ל-request id בלוג הגישה של S3."
+          }
+        ],
+        "notes": [
+          "השורות מסודרות לפי `eventTime` בתוך הקובץ. כל הזמנים ב-UTC.",
+          "סדר המפתחות בתוך רשומה קבוע לפי הייצוא של ה-SIEM, כך שאפשר לחפש זוג `\"key\":\"value\"` שלם כטקסט רגיל. אובייקטים מקוננים שומרים על הסוגריים שלהם באותה שורה.",
+          "ב-**role של מכונת EC2**, שם ה-session בסוף `userIdentity.arn` הוא **ה-instance id**.",
+          "ה-credentials של role של מכונה מתחלפים אוטומטית כל כמה שעות, כך שמכונה אחת חותמת בכמה מפתחות `ASIA…` שונים במהלך יום.",
+          "רשומה שיש בה `errorCode` היא קריאה ש-AWS דחה או שנכשלה: ניסיון, לא תוצאה.",
+          "CloudTrail רושם את פעולת ה-API (`eventName`); IAM מאשר action (`s3:…`). ב-S3 כמה מהם שונים: בדקו ב-AWS Service Authorization Reference."
+        ]
+      }
     },
     {
       "path": "s3-access-logs/fh-prod-customer-exports/2026-11-18.log",
       "format": "לוג גישה של S3 (UTC)",
-      "description": "לוג הגישה של שרת S3 עבור bucket ה-exports של prod, 18 בנובמבר: כתובת מרוחקת, requester, פעולה, key, status, בתים."
+      "description": "לוג הגישה של שרת S3 עבור bucket ה-exports של prod, 18 בנובמבר: כתובת מרוחקת, requester, פעולה, key, status, בתים.",
+      "doc": {
+        "source": "**S3 server access logging**, שצוות הפלטפורמה הפעיל על `fh-prod-customer-exports` ו-S3 מוסר ל-bucket הלוגים; ה-SIEM מחבר את האובייקטים שנמסרו לקובץ אחד לכל **יום UTC**. הקובץ הזה מכסה את 18 בנובמבר 00:00Z עד 24:00Z.",
+        "record": "b61ec819…53e9 example-bucket [18/Nov/2026:00:00:26 +0000] 10.30.9.9 arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0 D93A614CC6C13E26 REST.GET.OBJECT reports/daily.csv \"GET /reports/daily.csv HTTP/1.1\" 200 - 1024 1024 35 12 \"-\" \"aws-sdk-java/2.28.11 …\" - E0xN2E1d…= SigV4 TLS_AES_128_GCM_SHA256 AuthHeader example-bucket.s3.us-east-1.amazonaws.com TLSv1.3 - -",
+        "fields": [
+          {
+            "name": "column 1 (bucket owner)",
+            "example": "`b61ec819…53e9`",
+            "meaning": "ה-canonical user id של בעל ה-bucket."
+          },
+          {
+            "name": "column 2 (bucket)",
+            "example": "`example-bucket`",
+            "meaning": "שם ה-bucket."
+          },
+          {
+            "name": "columns 3–4 (time)",
+            "example": "`[18/Nov/2026:00:00:26 +0000]`",
+            "meaning": "מתי S3 קיבל את הבקשה, ב-**UTC** (`+0000`). הסוגריים מתפצלים לשתי עמודות מופרדות ברווח."
+          },
+          {
+            "name": "column 5 (remote IP)",
+            "example": "`10.30.9.9`, `192.0.2.10`",
+            "meaning": "הכתובת שממנה הגיעה הבקשה. כתובת פרטית אומרת שהבקשה עברה דרך VPC endpoint."
+          },
+          {
+            "name": "column 6 (requester)",
+            "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`, `-`",
+            "meaning": "מי חתם על הבקשה: ARN של IAM, או `-` לבקשה אנונימית."
+          },
+          {
+            "name": "column 7 (request id)",
+            "example": "`D93A614CC6C13E26`",
+            "meaning": "אותו ערך כמו `requestID` ב-CloudTrail."
+          },
+          {
+            "name": "column 8 (operation)",
+            "example": "`REST.GET.OBJECT`, `REST.PUT.OBJECT`",
+            "meaning": "קידומת `SOAP.`/`REST.`/שירות + פועל HTTP + סוג המשאב."
+          },
+          {
+            "name": "column 9 (key)",
+            "example": "`reports/daily.csv`, `-`",
+            "meaning": "מפתח האובייקט, בקידוד URL; `-` בפעולות ברמת ה-bucket."
+          },
+          {
+            "name": "\"Request-URI\"",
+            "example": "`\"GET /reports/daily.csv HTTP/1.1\"`",
+            "meaning": "שורת הבקשה, במירכאות (שלוש מילים מופרדות ברווח בפנים); `-` כשלא הייתה בקשת HTTP."
+          },
+          {
+            "name": "HTTP status",
+            "example": "`200`, `204`, `403`, `404`",
+            "meaning": "העמודה הראשונה אחרי שורת הבקשה שבמירכאות."
+          },
+          {
+            "name": "Error code",
+            "example": "`-`, `AccessDenied`, `NoSuchKey`",
+            "meaning": "קוד השגיאה של S3, `-` בהצלחה."
+          },
+          {
+            "name": "Bytes sent",
+            "example": "`1024`, `-`",
+            "meaning": "בתים בגוף התשובה, בלי headers; `-` כשאפס."
+          },
+          {
+            "name": "Object size",
+            "example": "`1024`",
+            "meaning": "הגודל הכולל של האובייקט."
+          },
+          {
+            "name": "Total time / Turn-around time",
+            "example": "`35` / `12`",
+            "meaning": "מילישניות: כל הבקשה / העיבוד של S3 עצמו."
+          },
+          {
+            "name": "\"Referer\" / \"User-Agent\"",
+            "example": "`\"-\"` / `\"aws-sdk-java/2.28.11 …\"`",
+            "meaning": "במירכאות; ב-user agent יש רווחים."
+          },
+          {
+            "name": "Version id, Host id, Signature version, Cipher suite, Authentication type, Host header, TLS version, Access point ARN, ACL required",
+            "example": "`-`, `E0xN…`, `SigV4`, `TLS_AES_128_GCM_SHA256`, `AuthHeader`, `example-bucket.s3.us-east-1.amazonaws.com`, `TLSv1.3`, `-`, `-`",
+            "meaning": "העמודות שבסוף, בסדר הזה. `-` אומר לא רלוונטי."
+          }
+        ],
+        "notes": [
+          "פורמט לוג הגישה הסטנדרטי של S3: מופרד ברווחים, עם שדות `[…]` ו-`\"…\"` שיש בתוכם רווחים. ספרו עמודות משמאל רק עד שורת הבקשה; אחרי ה-user agent ספרו מימין או התאימו עם regex.",
+          "כל הזמנים ב-UTC.",
+          "S3 מוסר את הלוגים האלה על בסיס best-effort: רשומות יכולות להגיע באיחור, והקובץ ממוין לפי זמן אחרי החיבור.",
+          "שורה לכל בקשה ש-S3 עיבד, כולל בקשות שהוא דחה (status שאינו 2xx עם קוד שגיאה).",
+          "בניגוד ל-CloudTrail, הלוג הזה מראה בקשות ברמת ה-bucket והאובייקט ל-bucket הזה בלבד."
+        ]
+      }
     },
     {
       "path": "s3-access-logs/fh-prod-customer-exports/2026-11-19.log",
       "format": "לוג גישה של S3 (UTC)",
-      "description": "אותו bucket ב-19 בנובמבר, עד 13:00Z."
+      "description": "אותו bucket ב-19 בנובמבר, עד 13:00Z.",
+      "doc": {
+        "source": "**S3 server access logging**, שצוות הפלטפורמה הפעיל על `fh-prod-customer-exports` ו-S3 מוסר ל-bucket הלוגים; ה-SIEM מחבר את האובייקטים שנמסרו לקובץ אחד לכל **יום UTC**. הקובץ הזה מכסה את 19 בנובמבר 00:00Z עד 13:00Z, כשהייצוא נלקח.",
+        "record": "b61ec819…53e9 example-bucket [18/Nov/2026:00:00:26 +0000] 10.30.9.9 arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0 D93A614CC6C13E26 REST.GET.OBJECT reports/daily.csv \"GET /reports/daily.csv HTTP/1.1\" 200 - 1024 1024 35 12 \"-\" \"aws-sdk-java/2.28.11 …\" - E0xN2E1d…= SigV4 TLS_AES_128_GCM_SHA256 AuthHeader example-bucket.s3.us-east-1.amazonaws.com TLSv1.3 - -",
+        "fields": [
+          {
+            "name": "column 1 (bucket owner)",
+            "example": "`b61ec819…53e9`",
+            "meaning": "ה-canonical user id של בעל ה-bucket."
+          },
+          {
+            "name": "column 2 (bucket)",
+            "example": "`example-bucket`",
+            "meaning": "שם ה-bucket."
+          },
+          {
+            "name": "columns 3–4 (time)",
+            "example": "`[18/Nov/2026:00:00:26 +0000]`",
+            "meaning": "מתי S3 קיבל את הבקשה, ב-**UTC** (`+0000`). הסוגריים מתפצלים לשתי עמודות מופרדות ברווח."
+          },
+          {
+            "name": "column 5 (remote IP)",
+            "example": "`10.30.9.9`, `192.0.2.10`",
+            "meaning": "הכתובת שממנה הגיעה הבקשה. כתובת פרטית אומרת שהבקשה עברה דרך VPC endpoint."
+          },
+          {
+            "name": "column 6 (requester)",
+            "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`, `-`",
+            "meaning": "מי חתם על הבקשה: ARN של IAM, או `-` לבקשה אנונימית."
+          },
+          {
+            "name": "column 7 (request id)",
+            "example": "`D93A614CC6C13E26`",
+            "meaning": "אותו ערך כמו `requestID` ב-CloudTrail."
+          },
+          {
+            "name": "column 8 (operation)",
+            "example": "`REST.GET.OBJECT`, `REST.PUT.OBJECT`",
+            "meaning": "קידומת `SOAP.`/`REST.`/שירות + פועל HTTP + סוג המשאב."
+          },
+          {
+            "name": "column 9 (key)",
+            "example": "`reports/daily.csv`, `-`",
+            "meaning": "מפתח האובייקט, בקידוד URL; `-` בפעולות ברמת ה-bucket."
+          },
+          {
+            "name": "\"Request-URI\"",
+            "example": "`\"GET /reports/daily.csv HTTP/1.1\"`",
+            "meaning": "שורת הבקשה, במירכאות (שלוש מילים מופרדות ברווח בפנים); `-` כשלא הייתה בקשת HTTP."
+          },
+          {
+            "name": "HTTP status",
+            "example": "`200`, `204`, `403`, `404`",
+            "meaning": "העמודה הראשונה אחרי שורת הבקשה שבמירכאות."
+          },
+          {
+            "name": "Error code",
+            "example": "`-`, `AccessDenied`, `NoSuchKey`",
+            "meaning": "קוד השגיאה של S3, `-` בהצלחה."
+          },
+          {
+            "name": "Bytes sent",
+            "example": "`1024`, `-`",
+            "meaning": "בתים בגוף התשובה, בלי headers; `-` כשאפס."
+          },
+          {
+            "name": "Object size",
+            "example": "`1024`",
+            "meaning": "הגודל הכולל של האובייקט."
+          },
+          {
+            "name": "Total time / Turn-around time",
+            "example": "`35` / `12`",
+            "meaning": "מילישניות: כל הבקשה / העיבוד של S3 עצמו."
+          },
+          {
+            "name": "\"Referer\" / \"User-Agent\"",
+            "example": "`\"-\"` / `\"aws-sdk-java/2.28.11 …\"`",
+            "meaning": "במירכאות; ב-user agent יש רווחים."
+          },
+          {
+            "name": "Version id, Host id, Signature version, Cipher suite, Authentication type, Host header, TLS version, Access point ARN, ACL required",
+            "example": "`-`, `E0xN…`, `SigV4`, `TLS_AES_128_GCM_SHA256`, `AuthHeader`, `example-bucket.s3.us-east-1.amazonaws.com`, `TLSv1.3`, `-`, `-`",
+            "meaning": "העמודות שבסוף, בסדר הזה. `-` אומר לא רלוונטי."
+          }
+        ],
+        "notes": [
+          "פורמט לוג הגישה הסטנדרטי של S3: מופרד ברווחים, עם שדות `[…]` ו-`\"…\"` שיש בתוכם רווחים. ספרו עמודות משמאל רק עד שורת הבקשה; אחרי ה-user agent ספרו מימין או התאימו עם regex.",
+          "כל הזמנים ב-UTC.",
+          "S3 מוסר את הלוגים האלה על בסיס best-effort: רשומות יכולות להגיע באיחור, והקובץ ממוין לפי זמן אחרי החיבור.",
+          "שורה לכל בקשה ש-S3 עיבד, כולל בקשות שהוא דחה (status שאינו 2xx עם קוד שגיאה).",
+          "בניגוד ל-CloudTrail, הלוג הזה מראה בקשות ברמת ה-bucket והאובייקט ל-bucket הזה בלבד."
+        ]
+      }
     },
     {
       "path": "vpc-flow-logs/eni-0c7d1e2f3a4b5c6d7.log",
       "format": "VPC flow log v2 (epoch)",
-      "description": "flow logs של ממשק הרשת של מכונת ה-WAF, אגרגציה של 10 דקות. `start`/`end` הם epoch seconds."
+      "description": "flow logs של ממשק הרשת של מכונת ה-WAF, אגרגציה של 10 דקות. `start`/`end` הם epoch seconds.",
+      "doc": {
+        "source": "**VPC Flow Logs** (פורמט v2) של ממשק הרשת של מכונת ה-WAF, שצוות הפלטפורמה הפעיל עם מרווח צבירה של **10 דקות** וה-SIEM ייצא. מכסה את אותו חלון כמו לוג ה-WAF (17 בנובמבר 22:00Z עד 18 בנובמבר 08:00Z).",
+        "record": "2 111122223333 eni-0c7d1e2f3a4b5c6d7 192.0.2.50 10.20.1.200 51514 443 6 12 3204 1794952800 1794953400 ACCEPT OK",
+        "fields": [
+          {
+            "name": "`version`",
+            "example": "`2`",
+            "meaning": "גרסת פורמט ה-flow log."
+          },
+          {
+            "name": "`account-id`",
+            "example": "`111122223333`",
+            "meaning": "חשבון ה-AWS של הממשק."
+          },
+          {
+            "name": "`interface-id`",
+            "example": "`eni-0c7d1e2f3a4b5c6d7`",
+            "meaning": "ממשק הרשת (ENI) שעליו נראתה התעבורה."
+          },
+          {
+            "name": "`srcaddr` / `dstaddr`",
+            "example": "`192.0.2.50` / `10.20.1.200`",
+            "meaning": "כתובות ה-IPv4 של המקור והיעד בכיוון הזה של התעבורה. המכונה מופיעה עם הכתובת **הפרטית** שלה."
+          },
+          {
+            "name": "`srcport` / `dstport`",
+            "example": "`51514` / `443`",
+            "meaning": "פורט מקור ופורט יעד."
+          },
+          {
+            "name": "`protocol`",
+            "example": "`6`, `17`, `1`",
+            "meaning": "מספר פרוטוקול של IANA: 6 TCP, 17 UDP, 1 ICMP."
+          },
+          {
+            "name": "`packets` / `bytes`",
+            "example": "`12` / `3204`",
+            "meaning": "חבילות ובתים בכיוון הזה במהלך מרווח הצבירה."
+          },
+          {
+            "name": "`start` / `end`",
+            "example": "`1794952800` / `1794953400`",
+            "meaning": "תחילת וסוף מרווח הצבירה, **שניות epoch (UTC)**."
+          },
+          {
+            "name": "`action`",
+            "example": "`ACCEPT` / `REJECT`",
+            "meaning": "האם ה-security group / NACL אישרו את התעבורה."
+          },
+          {
+            "name": "`log-status`",
+            "example": "`OK`, `NODATA`, `SKIPDATA`",
+            "meaning": "האם הרשומה שלמה."
+          }
+        ],
+        "notes": [
+          "שורה 1 היא הכותרת; אחריה רשומה אחת מופרדת ברווחים בכל שורה.",
+          "חיבור TCP מופיע כ**שתי** רשומות, אחת לכל כיוון: הצד שעונה על פורט מוכר (למשל 443) הוא השרת.",
+          "הזמנים בשניות epoch ב-UTC; הרשומות מקובצות לפי מרווח, לא לפי הזמן המדויק של כל חבילה.",
+          "הייצוא מסונן לתעבורה עם האינטרנט: תעבורה ל-endpoints של שירותי AWS ובתוך ה-VPC לא נכללת. תעבורה שלא יוצאת מהמכונה (למשל לכתובות link-local) אף פעם לא נרשמת ב-flow logs.",
+          "flow logs רושמים רק כתובות, פורטים ונפחים: בלי URLs, headers או תוכן."
+        ]
+      }
     },
     {
       "path": "ec2/describe-instances.json",
       "format": "JSON",
-      "description": "`aws ec2 describe-instances` למכונות ה-WAF וה-statements-api: כתובות, instance profiles, הגדרות metadata."
+      "description": "`aws ec2 describe-instances` למכונות ה-WAF וה-statements-api: כתובות, instance profiles, הגדרות metadata.",
+      "doc": {
+        "source": "הפלט של `aws ec2 describe-instances` עבור מכונות ה-WAF וה-statements-api, שהתורנית של הפלטפורמה הריצה ב-19 בנובמבר 2026 ושמרה כ-JSON מעוצב (מפתח בכל שורה).",
+        "record": "\"InstanceId\": \"i-0123456789abcdef0\", … \"MetadataOptions\": { \"HttpTokens\": \"required\", \"HttpPutResponseHopLimit\": 1, … }",
+        "fields": [
+          {
+            "name": "`Reservations[].Instances[]`",
+            "example": "`[{…}]`",
+            "meaning": "אובייקט לכל מכונה."
+          },
+          {
+            "name": "`InstanceId`",
+            "example": "`i-0123456789abcdef0`",
+            "meaning": "מזהה המכונה; גם שם ה-session ב-CloudTrail של ה-role של המכונה."
+          },
+          {
+            "name": "`PrivateIpAddress`",
+            "example": "`10.20.1.200`",
+            "meaning": "הכתובת הפרטית ב-VPC. מופיעה פעמיים: על המכונה ועל ממשק הרשת שלה."
+          },
+          {
+            "name": "`PublicIpAddress` / `Association.PublicIp`",
+            "example": "`192.0.2.60`",
+            "meaning": "הכתובת הציבורית שהמכונה משתמשת בה באינטרנט, אם יש."
+          },
+          {
+            "name": "`NetworkInterfaces[].NetworkInterfaceId`",
+            "example": "`eni-…`",
+            "meaning": "ה-ENI; תואם ל-`interface-id` ב-flow log."
+          },
+          {
+            "name": "`IamInstanceProfile.Arn`",
+            "example": "`arn:aws:iam::…:instance-profile/<name>`",
+            "meaning": "ה-instance profile, שנושא את ה-role של המכונה."
+          },
+          {
+            "name": "`MetadataOptions.HttpTokens`",
+            "example": "`optional` / `required`",
+            "meaning": "`required` = רק IMDSv2 (צריך session token); `optional` = גם בקשות GET פשוטות של IMDSv1 נענות."
+          },
+          {
+            "name": "`MetadataOptions.HttpPutResponseHopLimit`",
+            "example": "`1`, `2`",
+            "meaning": "ה-TTL של תשובות ה-token של IMDSv2: כמה קפיצות רשת token יכול לעבור."
+          },
+          {
+            "name": "`MetadataOptions.HttpEndpoint`",
+            "example": "`enabled` / `disabled`",
+            "meaning": "האם שירות ה-metadata עונה בכלל."
+          },
+          {
+            "name": "`Tags`",
+            "example": "`[{\"Key\":\"Name\",\"Value\":\"…\"}]`",
+            "meaning": "תגיות שם ובעלים."
+          }
+        ],
+        "notes": [
+          "זה המצב בזמן הייצוא (19 בנובמבר), לא בהכרח המצב בלילה של האירוע.",
+          "שירות ה-metadata של המכונה (IMDS) נמצא ב-`169.254.169.254`, ונגיש רק מהמכונה עצמה.",
+          "נתיבי IMDS: `/latest/meta-data/iam/security-credentials/` מחזיר את **שם** ה-role של המכונה; `/latest/meta-data/iam/security-credentials/<role-name>` מחזיר מסמך JSON עם `AccessKeyId` (`ASIA…`), `SecretAccessKey`, `Token` ו-`Expiration`.",
+          "ה-credentials של ה-role מ-IMDS מתחלפים אוטומטית לפני ה-`Expiration`."
+        ]
+      }
     },
     {
       "path": "iam/roles/fh-waf-edge-role.json",
       "format": "JSON",
-      "description": "ה-role של מכונת ה-WAF: trust policy, instance profile, policies מצורפות ו-inline."
+      "description": "ה-role של מכונת ה-WAF: trust policy, instance profile, policies מצורפות ו-inline.",
+      "doc": {
+        "source": "יוצא על ידי צוות פלטפורמת הענן ב-19 בנובמבר 2026, משילוב של `aws iam get-role`, `list-instance-profiles-for-role`, `list-attached-role-policies` ו-`get-role-policy` עבור ה-role של מכונת ה-WAF, `fh-waf-edge-role` למסמך JSON מעוצב אחד. ה-roles מנוהלים ב-Terraform.",
+        "fields": [
+          {
+            "name": "`Role.RoleName` / `Role.Arn`",
+            "example": "`example-app-role`",
+            "meaning": "השם וה-ARN של ה-role."
+          },
+          {
+            "name": "`Role.AssumeRolePolicyDocument`",
+            "example": "`Principal: {Service: ec2.amazonaws.com}`",
+            "meaning": "ה-trust policy: מי רשאי להניח את ה-role. `ec2.amazonaws.com` = מכונות EC2 דרך instance profile."
+          },
+          {
+            "name": "`Role.MaxSessionDuration`",
+            "example": "`3600`",
+            "meaning": "אורך session מקסימלי בשניות."
+          },
+          {
+            "name": "`Role.RoleLastUsed`",
+            "example": "`LastUsedDate`, `Region`",
+            "meaning": "מתי ה-role היה בשימוש לאחרונה (UTC), בזמן הייצוא."
+          },
+          {
+            "name": "`InstanceProfiles[]`",
+            "example": "`instance-profile/<name>`",
+            "meaning": "ה-instance profiles שנושאים את ה-role."
+          },
+          {
+            "name": "`AttachedManagedPolicies[]`",
+            "example": "`PolicyArn`",
+            "meaning": "managed policies שמוצמדות ל-role."
+          },
+          {
+            "name": "`RolePolicies[].PolicyDocument.Statement[]`",
+            "example": "`{Sid, Effect, Action, Resource, Condition}`",
+            "meaning": "ה-statements של ה-policy ה-inline."
+          },
+          {
+            "name": "`Sid`",
+            "example": "`ReadReports`",
+            "meaning": "מזהה statement חופשי שבחר מי שכתב את ה-policy."
+          },
+          {
+            "name": "`Effect`",
+            "example": "`Allow` / `Deny`",
+            "meaning": "האם ה-statement מתיר או אוסר."
+          },
+          {
+            "name": "`Action`",
+            "example": "`s3:GetObject`, `s3:List*`",
+            "meaning": "actions של IAM, מחרוזת או רשימה; `*` הוא wildcard."
+          },
+          {
+            "name": "`Resource`",
+            "example": "`arn:aws:s3:::example-bucket/*`",
+            "meaning": "ה-ARNs שה-statement חל עליהם; ARN של bucket ו-ARN של אובייקט (`bucket/*`) הם משאבים שונים."
+          },
+          {
+            "name": "`Condition`",
+            "example": "`{\"StringEquals\": {\"aws:SourceVpce\": \"vpce-…\"}}`",
+            "meaning": "תנאים נוספים; ה-statement חל רק כשכולם מתקיימים."
+          }
+        ],
+        "notes": [
+          "הערכת IAM: בקשה מותרת רק אם statement של `Allow` מתאים **גם** ל-action **וגם** למשאב (וגם ל-`Condition` שלו), ואף statement של `Deny` לא מתאים. `Deny` מפורש תמיד גובר, אבל רק על ה-actions והמשאבים שהוא מונה.",
+          "תבניות `Action` ו-`Resource` הן globs, לא תלויות רישיות ב-actions ותלויות רישיות במשאבים; `*` מתאים לכל רצף תווים.",
+          "actions ברמת bucket (למשל `s3:ListBucket`) נבדקים מול ה-ARN של ה-bucket, `arn:aws:s3:::bucket`; actions ברמת אובייקט מול `arn:aws:s3:::bucket/key`.",
+          "מסמכי ה-policy מוצגים כפי שהם שמורים עכשיו, לא כפי שהיו בזמן מוקדם יותר."
+        ]
+      }
     },
     {
       "path": "iam/roles/fh-statements-api-role.json",
       "format": "JSON",
-      "description": "ה-role של statements-api, להשוואה."
+      "description": "ה-role של statements-api, להשוואה.",
+      "doc": {
+        "source": "יוצא על ידי צוות פלטפורמת הענן ב-19 בנובמבר 2026, משילוב של `aws iam get-role`, `list-instance-profiles-for-role`, `list-attached-role-policies` ו-`get-role-policy` עבור ה-role של מכונת ה-statements-api, `fh-statements-api-role` למסמך JSON מעוצב אחד. ה-roles מנוהלים ב-Terraform.",
+        "fields": [
+          {
+            "name": "`Role.RoleName` / `Role.Arn`",
+            "example": "`example-app-role`",
+            "meaning": "השם וה-ARN של ה-role."
+          },
+          {
+            "name": "`Role.AssumeRolePolicyDocument`",
+            "example": "`Principal: {Service: ec2.amazonaws.com}`",
+            "meaning": "ה-trust policy: מי רשאי להניח את ה-role. `ec2.amazonaws.com` = מכונות EC2 דרך instance profile."
+          },
+          {
+            "name": "`Role.MaxSessionDuration`",
+            "example": "`3600`",
+            "meaning": "אורך session מקסימלי בשניות."
+          },
+          {
+            "name": "`Role.RoleLastUsed`",
+            "example": "`LastUsedDate`, `Region`",
+            "meaning": "מתי ה-role היה בשימוש לאחרונה (UTC), בזמן הייצוא."
+          },
+          {
+            "name": "`InstanceProfiles[]`",
+            "example": "`instance-profile/<name>`",
+            "meaning": "ה-instance profiles שנושאים את ה-role."
+          },
+          {
+            "name": "`AttachedManagedPolicies[]`",
+            "example": "`PolicyArn`",
+            "meaning": "managed policies שמוצמדות ל-role."
+          },
+          {
+            "name": "`RolePolicies[].PolicyDocument.Statement[]`",
+            "example": "`{Sid, Effect, Action, Resource, Condition}`",
+            "meaning": "ה-statements של ה-policy ה-inline."
+          },
+          {
+            "name": "`Sid`",
+            "example": "`ReadReports`",
+            "meaning": "מזהה statement חופשי שבחר מי שכתב את ה-policy."
+          },
+          {
+            "name": "`Effect`",
+            "example": "`Allow` / `Deny`",
+            "meaning": "האם ה-statement מתיר או אוסר."
+          },
+          {
+            "name": "`Action`",
+            "example": "`s3:GetObject`, `s3:List*`",
+            "meaning": "actions של IAM, מחרוזת או רשימה; `*` הוא wildcard."
+          },
+          {
+            "name": "`Resource`",
+            "example": "`arn:aws:s3:::example-bucket/*`",
+            "meaning": "ה-ARNs שה-statement חל עליהם; ARN של bucket ו-ARN של אובייקט (`bucket/*`) הם משאבים שונים."
+          },
+          {
+            "name": "`Condition`",
+            "example": "`{\"StringEquals\": {\"aws:SourceVpce\": \"vpce-…\"}}`",
+            "meaning": "תנאים נוספים; ה-statement חל רק כשכולם מתקיימים."
+          }
+        ],
+        "notes": [
+          "הערכת IAM: בקשה מותרת רק אם statement של `Allow` מתאים **גם** ל-action **וגם** למשאב (וגם ל-`Condition` שלו), ואף statement של `Deny` לא מתאים. `Deny` מפורש תמיד גובר, אבל רק על ה-actions והמשאבים שהוא מונה.",
+          "תבניות `Action` ו-`Resource` הן globs, לא תלויות רישיות ב-actions ותלויות רישיות במשאבים; `*` מתאים לכל רצף תווים.",
+          "actions ברמת bucket (למשל `s3:ListBucket`) נבדקים מול ה-ARN של ה-bucket, `arn:aws:s3:::bucket`; actions ברמת אובייקט מול `arn:aws:s3:::bucket/key`.",
+          "מסמכי ה-policy מוצגים כפי שהם שמורים עכשיו, לא כפי שהיו בזמן מוקדם יותר."
+        ]
+      }
     },
     {
       "path": "iam/access-keys.csv",
       "format": "CSV",
-      "description": "מפתחות גישה ארוכי טווח של משתמשי IAM, הסטטוס שלהם והשימוש האחרון."
+      "description": "מפתחות גישה ארוכי טווח של משתמשי IAM, הסטטוס שלהם והשימוש האחרון.",
+      "doc": {
+        "source": "דוח credentials שצוות פלטפורמת הענן מפיק מ-`aws iam list-access-keys` + `get-access-key-last-used` לכל משתמש IAM, יוצא ב-19 בנובמבר 2026. CSV עם שורת כותרת; שורות `#` הן הערות.",
+        "record": "example-ci,AKIAEXAMPLE00000000,Active,2025-01-20T10:02:11Z,2025-01-20T10:02:11Z,2026-11-10T08:00:00Z,s3,GitHub Actions deploys",
+        "fields": [
+          {
+            "name": "`user`",
+            "example": "`example-ci`",
+            "meaning": "משתמש ה-IAM שהמפתח שלו."
+          },
+          {
+            "name": "`access_key_id`",
+            "example": "`AKIAEXAMPLE00000000`",
+            "meaning": "מזהה מפתח קבוע (תמיד `AKIA…`)."
+          },
+          {
+            "name": "`status`",
+            "example": "`Active` / `Inactive`",
+            "meaning": "מפתח `Inactive` נדחה על ידי AWS (`InvalidClientTokenId`)."
+          },
+          {
+            "name": "`created_utc`",
+            "example": "`2025-01-20T10:02:11Z`",
+            "meaning": "מתי המפתח נוצר, UTC."
+          },
+          {
+            "name": "`status_changed_utc`",
+            "example": "`2025-01-20T10:02:11Z`",
+            "meaning": "שינוי הסטטוס האחרון, UTC (שווה ל-`created_utc` אם לא השתנה)."
+          },
+          {
+            "name": "`last_used_utc` / `last_used_service`",
+            "example": "`2026-11-10T08:00:00Z` / `s3`",
+            "meaning": "השימוש ה**מוצלח** האחרון והשירות שבו נעשה, מנתוני access-key-last-used של IAM."
+          },
+          {
+            "name": "`note`",
+            "example": "`GitHub Actions deploys`",
+            "meaning": "טקסט חופשי של צוות הפלטפורמה."
+          }
+        ],
+        "notes": [
+          "רק למשתמשי IAM יש מפתחות קבועים. credentials של role (`ASIA…`) מונפקים על ידי STS לפי דרישה ולא מופיעים בדוח הזה.",
+          "נתוני השימוש האחרון מתעדכנים ב-AWS באיחור של עד כמה שעות ומתעלמים מקריאות שנכשלו.",
+          "עמודת `note` היא האחרונה, ולכן פסיקים בה יכולים להופיע רק בסוף השורה."
+        ]
+      }
     },
     {
       "path": "guardduty/findings.json",
       "format": "JSON (UTC)",
-      "description": "ייצוא ממצאי GuardDuty. ממצאים פעילים בלבד."
+      "description": "ייצוא ממצאי GuardDuty. ממצאים פעילים בלבד.",
+      "doc": {
+        "source": "ייצוא של ממצאי **Amazon GuardDuty** מה-detector ב-`us-east-1`, שצוות האבטחה לקח עם `aws guardduty get-findings` ב-19 בנובמבר 2026 13:20Z, עם הקריטריון `service.archived = false`.",
+        "record": "{ \"Type\": \"Recon:EC2/PortProbeUnprotectedPort\", \"Severity\": 2.0, \"CreatedAt\": \"2026-11-18T03:00:00.000Z\", \"Resource\": { \"ResourceType\": \"Instance\", … }, \"Service\": { \"Action\": { \"ActionType\": \"PORT_PROBE\", … }, \"Count\": 14, … } }",
+        "fields": [
+          {
+            "name": "`Type`",
+            "example": "`Recon:EC2/PortProbeUnprotectedPort`",
+            "meaning": "סוג הממצא: `ThreatPurpose:ResourceType/ThreatFamily.Detail`."
+          },
+          {
+            "name": "`Severity`",
+            "example": "`2.0`, `5.0`, `8.0`",
+            "meaning": "נמוך 1.0–3.9, בינוני 4.0–6.9, גבוה 7.0–8.9."
+          },
+          {
+            "name": "`Title` / `Description`",
+            "example": "`Unprotected port on EC2 instance … is being probed.`",
+            "meaning": "סיכום קריא."
+          },
+          {
+            "name": "`CreatedAt` / `UpdatedAt`",
+            "example": "`2026-11-18T01:16:02.114Z`",
+            "meaning": "מתי GuardDuty יצר / עדכן לאחרונה את הממצא, UTC."
+          },
+          {
+            "name": "`Resource.ResourceType`",
+            "example": "`AccessKey`, `Instance`",
+            "meaning": "על מה הממצא."
+          },
+          {
+            "name": "`Resource.AccessKeyDetails`",
+            "example": "`AccessKeyId`, `UserName`, `UserType`",
+            "meaning": "בממצאים על מפתחות: המפתח וה-principal שלו. ב-role, `UserName` הוא שם ה-role."
+          },
+          {
+            "name": "`Resource.InstanceDetails`",
+            "example": "`InstanceId`, `NetworkInterfaces[]`, `Tags`",
+            "meaning": "בממצאים על מכונות: המכונה."
+          },
+          {
+            "name": "`Service.Action.ActionType`",
+            "example": "`AWS_API_CALL`, `PORT_PROBE`",
+            "meaning": "איזה סוג פעילות הפעיל את הממצא."
+          },
+          {
+            "name": "`Service.Action.AwsApiCallAction`",
+            "example": "`Api`, `ServiceName`, `ErrorCode`, `RemoteIpDetails`",
+            "meaning": "קריאת ה-API שמאחורי הממצא ומאיפה היא הגיעה (IP, ASN, מדינה)."
+          },
+          {
+            "name": "`Service.Count` / `EventFirstSeen` / `EventLastSeen`",
+            "example": "`3` / `…Z`",
+            "meaning": "כמה פעמים הפעילות נראתה, והפעם הראשונה והאחרונה (UTC)."
+          },
+          {
+            "name": "`Service.Archived`",
+            "example": "`false`",
+            "meaning": "ממצאים בארכיון מוסתרים מהתצוגה הרגילה."
+          }
+        ],
+        "notes": [
+          "בייצוא הזה יש רק ממצאים **פעילים** (לא בארכיון). ממצא שהתאים לחוק השתקה עובר לארכיון אוטומטית ולא מופיע כאן.",
+          "GuardDuty מנתח אירועי ניהול של CloudTrail, אירועי data של S3, VPC flow logs ולוגי DNS על עותק משלו; הוא גלאי, לא לוג.",
+          "כל הזמנים ב-UTC עם מילישניות."
+        ]
+      }
     },
     {
       "path": "guardduty/suppression-rules.json",
       "format": "JSON",
-      "description": "חוקי השתקה של GuardDuty (פילטרים שמעבירים ממצאים לארכיון אוטומטית)."
+      "description": "חוקי השתקה של GuardDuty (פילטרים שמעבירים ממצאים לארכיון אוטומטית).",
+      "doc": {
+        "source": "הפילטרים של GuardDuty ב-detector של `us-east-1`, שצוות האבטחה ייצא ב-19 בנובמבר 2026 עם `aws guardduty list-filters` + `get-filter`.",
+        "fields": [
+          {
+            "name": "`Name` / `Description`",
+            "example": "`suppress-example-noise`",
+            "meaning": "שם החוק וההצדקה של מי שכתב אותו."
+          },
+          {
+            "name": "`Action`",
+            "example": "`ARCHIVE` / `NOOP`",
+            "meaning": "`ARCHIVE` = ממצאים תואמים עוברים לארכיון ברגע שהם נוצרים (חוק השתקה)."
+          },
+          {
+            "name": "`Rank`",
+            "example": "`1`",
+            "meaning": "הסדר שבו הפילטרים מופעלים."
+          },
+          {
+            "name": "`FindingCriteria.Criterion`",
+            "example": "`{\"type\": {\"Eq\": [\"…\"]}}`",
+            "meaning": "תכונות הממצא והערכים להתאמה. כל הקריטריונים צריכים להתאים; `Eq` מונה ערכים מותרים."
+          },
+          {
+            "name": "`CreatedAt`",
+            "example": "`2025-04-22T09:00:12Z`",
+            "meaning": "מתי החוק נוצר, UTC."
+          }
+        ],
+        "notes": [
+          "חוק השתקה לא מונע מ-GuardDuty לזהות: הממצאים עדיין נוצרים, ואז עוברים לארכיון בשקט, כך שאף אחד לא מקבל התראה.",
+          "שמות הקריטריונים הם נתיבים עם נקודות בתוך הממצא (למשל `resource.instanceDetails.tags.value`)."
+        ]
+      }
     },
     {
       "path": "slack/inc-prod-exports.json",
       "format": "ייצוא Slack (JSON)",
-      "description": "ערוץ האירוע ב-19 בנובמבר. `ts` הוא epoch seconds כמחרוזת. תיאוריות, לא עובדות."
+      "description": "ערוץ האירוע ב-19 בנובמבר. `ts` הוא epoch seconds כמחרוזת. תיאוריות, לא עובדות.",
+      "doc": {
+        "source": "ייצוא Slack של ערוץ האירוע `#inc-prod-exports` ל-19 בנובמבר 2026, שמובילת האירוע לקחה. מערך JSON של הודעות, מעוצב עם מפתח בכל שורה.",
+        "record": "{ \"ts\": \"1795089900.104729\", \"user\": \"example.user\", \"text\": \"joining, looking at the dashboards now\" }",
+        "fields": [
+          {
+            "name": "`ts`",
+            "example": "`\"1795089900.104729\"`",
+            "meaning": "זמן ההודעה: **שניות epoch כמחרוזת**, עם סיומת מיקרו-שניות שהופכת אותו לייחודי (UTC)."
+          },
+          {
+            "name": "`user`",
+            "example": "`maya.k`",
+            "meaning": "שם המשתמש ב-Slack של הכותב."
+          },
+          {
+            "name": "`text`",
+            "example": "`\"…\"`",
+            "meaning": "טקסט ההודעה כפי שהוקלד; מירכאות מסומנות כ-`\\\"`."
+          }
+        ],
+        "notes": [
+          "ההודעות מסודרות לפי זמן.",
+          "זמנים שאנשים מזכירים בתוך `text` הם בשעון שהיה להם בראש, בדרך כלל ניו יורק; רק `ts` מחייב.",
+          "הודעות בערוץ הן מה שאנשים האמינו באותו רגע, לא עובדות מאומתות."
+        ]
+      }
     },
     {
       "path": "tickets/CHG-4471.txt",
       "format": "טקסט (EST)",
-      "description": "כרטיס השינוי של ניקוי ה-staging ביום שלישי בערב."
+      "description": "כרטיס השינוי של ניקוי ה-staging ביום שלישי בערב.",
+      "doc": {
+        "source": "ייצוא טקסט של בקשת שינוי ממערכת ניהול השינויים של Fernhill. ממולא על ידי מבקש השינוי; המאשר ויומן העבודה הם חלק מאותה רשומה.",
+        "record": "17:27  logged in via SSO (PlatformAdmin), from home",
+        "fields": [
+          {
+            "name": "Header",
+            "example": "`Title`, `Requester`, `Approver`, `Window`, `Risk`, `Systems`",
+            "meaning": "מה השינוי, מי ביקש ואישר, ומתי מותר היה לבצע אותו."
+          },
+          {
+            "name": "Plan",
+            "example": "`1. …`",
+            "meaning": "הצעדים הממוספרים שמבקש השינוי התחייב אליהם."
+          },
+          {
+            "name": "Rollback",
+            "example": "`Step 1: …`",
+            "meaning": "איך מבטלים כל צעד."
+          },
+          {
+            "name": "Work log (EST)",
+            "example": "`HH:MM  text`",
+            "meaning": "מה שמבקש השינוי אומר שעשה, עם זמנים שהוקלדו ביד."
+          }
+        ],
+        "notes": [
+          "כל הזמנים ב**שעון החוף המזרחי (EST, UTC-05:00)** כפי שאנשים כתבו אותם, ברמת דקה; מוסיפים חמש שעות כדי לקבל UTC.",
+          "יומן העבודה הוא הדיווח של מבקש השינוי עצמו: דיווח עצמי, לא משהו שמערכת הפיקה."
+        ]
+      }
     }
   ],
   "rules": [
@@ -127,9 +1154,9 @@
         "name": "הדרך פנימה",
         "goal": "מצאו את כתובת הלקוח שהבקשה שלה דרך ה-WAF קיבלה תשובה מוצלחת משירות ה-metadata של המכונה.",
         "lookFor": [
-          "ב-`waf/access.log` יש שדה `upstream=`: לאן nginx באמת התחבר",
-          "שירות ה-metadata יושב ב-169.254.169.254, אבל אפשר לכתוב כתובת ביותר מדרך אחת",
-          "בקשות שנחסמו (`waf=block`, 403) לא הגיעו אליו",
+          "מה הלקוח ביקש ולאן nginx באמת התחבר נרשמים בנפרד",
+          "לכתובת IPv4 יש יותר מכתיב תקין אחד; חיפוש מחרוזת מכיר רק אחד",
+          "בקשה שנחסמה לא הגיעה לשום upstream",
           "רק 200 נחשב הצלחה"
         ],
         "tools": [
@@ -170,9 +1197,8 @@
         "name": "מתי המפתחות נגנבו?",
         "goal": "מצאו את זמן ה-UTC של הבקשה הראשונה שהחזירה את ה-credentials הזמניים של ה-role.",
         "lookFor": [
-          "`.../iam/security-credentials/` לבד רק מחזיר את שם ה-role",
-          "המפתחות מגיעים מ-`.../security-credentials/<role-name>`",
-          "ה-WAF רושם בשעון החוף המזרחי של ארה\"ב (-0500)",
+          "לא כל תשובה משירות ה-metadata מכילה credentials: מה כל תשובה באמת החזירה?",
+          "באיזה שעון ה-WAF רושם, ואיזה תאריך זה ב-UTC?",
           "ערב מאוחר בניו יורק הוא כבר היום הבא ב-UTC"
         ],
         "tools": [
@@ -213,10 +1239,10 @@
         "name": "באילו ידיים?",
         "goal": "מצאו את מזהה ה-access key הזמני שמישהו שאינו מכונת ה-WAF השתמש בו.",
         "lookFor": [
-          "ב-role של מכונת EC2, שם ה-session ב-CloudTrail הוא ה-instance id",
+          "מי חתם על קריאה ומאיפה היא הגיעה הן שתי שאלות שונות",
           "ה-credentials של role מתחלפים: המכונה עצמה משתמשת בכמה מפתחות במהלך הלילה",
-          "ב-`ec2/describe-instances.json` יש את הכתובות של המכונה עצמה",
-          "אותו role, אותו מפתח, `sourceIPAddress` ו-`userAgent` שונים"
+          "דעו מאיפה הבעלים הלגיטימי של ה-role קורא בדרך כלל",
+          "מפתח אחד, שני מתקשרים שונים מאוד"
         ],
         "tools": [
           "ct-pretty",
@@ -256,9 +1282,9 @@
         "name": "מה נלקח?",
         "goal": "ספרו את האובייקטים הייחודיים שה-credentials הגנובים הורידו בהצלחה.",
         "lookFor": [
-          "רק אירועי `GetObject` בלי `errorCode`",
+          "קריאה שנדחתה היא ניסיון, לא הורדה",
           "ספרו אובייקטים (bucket + key), לא קריאות: חלק מהקבצים הורדו פעמיים",
-          "סננו לפי המקום שממנו הגיעה הקריאה, לא רק לפי המפתח: המכונה השתמשה באותו מפתח",
+          "המפתח לבדו לא מפריד בין הגנב למכונה",
           "כל bucket נחשב, לא רק prod"
         ],
         "tools": [
@@ -300,7 +1326,7 @@
         "goal": "מצאו את קריאת ה-API שבאמת גרמה לאובייקטים של prod להיעלם.",
         "lookFor": [
           "לוג הגישה של S3 מראה *איך* האובייקטים נעלמו ומי היה ה-requester",
-          "היו ניסיונות `Delete*` על prod: האם מישהו מהם הצליח?",
+          "ניסיון מחיקה הוא לא מחיקה מוצלחת",
           "יש קריאות API שמשנות את מה ש-S3 יעשה אחר כך, לא עכשיו",
           "ניקוי ה-staging קרה על buckets אחרים"
         ],
@@ -592,7 +1618,7 @@
           "syntax": "awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"<field>\"], substr(f[\"<field>\"], 1, <length>); split(\"\", f)}' <cloudtrail-files> | sort | uniq -c | sort -rn | head -<count>",
           "syntaxPowershell": "Get-Content <cloudtrail-files> | ConvertFrom-Json | ForEach-Object { '{0} {1}' -f $_.<field>, $_.<field>.Substring(0, [Math]::Min(<length>, $_.<field>.Length)) } | Group-Object | Sort-Object Count -Descending | Select-Object -First <count> Count, Name",
           "command": "awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"sourceIPAddress\"], substr(f[\"userAgent\"], 1, 40); split(\"\", f)}' cloudtrail/*.jsonl | sort | uniq -c | sort -rn | head -20",
-          "explain": "ה-`userAgent` מגלה את ה-SDK או הכלי (`substr` משאיר את 40 התווים הראשונים). שירות שכתוב ב-Go לא מתחיל פתאום להשתמש ב-CLI של Python.",
+          "explain": "ה-`userAgent` מגלה את ה-SDK או הכלי (`substr` משאיר את 40 התווים הראשונים). ה-SDK והגרסה של שירות כמעט אף פעם לא משתנים בין לילה.",
           "powershell": "Get-Content cloudtrail\\*.jsonl | ConvertFrom-Json | ForEach-Object { '{0} {1}' -f $_.sourceIPAddress, $_.userAgent.Substring(0, [Math]::Min(40, $_.userAgent.Length)) } | Group-Object | Sort-Object Count -Descending | Select-Object -First 20 Count, Name"
         },
         {
@@ -610,7 +1636,7 @@
           "syntax": "grep -h -v -e '\"<field>\":\"<value>\"' -e '\"<field>\":\"<other-value>\"' <cloudtrail-files> | awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"<field>\"], f[\"<field>\"], f[\"<field>\"]; split(\"\", f)}' | head",
           "syntaxPowershell": "Get-Content <cloudtrail-files> | ConvertFrom-Json | Where-Object { $_.<field> -notin @('<value>', '<other-value>') } | Select-Object -First <count> <field>, <field>, <field>",
           "command": "grep -h -v -e '\"sourceIPAddress\":\"10.20.1.15\"' -e '\"sourceIPAddress\":\"198.51.100.20\"' cloudtrail/*.jsonl | awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"eventTime\"], f[\"eventName\"], f[\"sourceIPAddress\"]; split(\"\", f)}' | head",
-          "explain": "הורידו את הכתובות שאתם יודעים להסביר (כאן: הכתובת הפרטית והציבורית של מכונת ה-WAF עצמה) ותראו מה נשאר. המירכאות הופכות כל תבנית למדויקת: `10.20.1.15` לא יוריד גם את `10.20.1.150`.",
+          "explain": "הורידו את הכתובות שאתם יודעים להסביר (כתובות שכבר הסברתם) ותראו מה נשאר. המירכאות הופכות כל תבנית למדויקת: `10.20.1.15` לא יוריד גם את `10.20.1.150`.",
           "powershell": "Get-Content cloudtrail\\*.jsonl | ConvertFrom-Json | Where-Object { $_.sourceIPAddress -notin @('10.20.1.15', '198.51.100.20') } | Select-Object -First 10 eventTime, eventName, sourceIPAddress"
         },
         {
@@ -660,7 +1686,7 @@
           "syntax": "awk '{print $<operation-field>}' <s3-access-logs> | sort | uniq -c | sort -rn",
           "syntaxPowershell": "Get-Content <s3-access-logs> | ForEach-Object { ($_ -split ' ')[<operation-index>] } | Group-Object | Sort-Object Count -Descending | Select-Object Count, Name",
           "command": "awk '{print $8}' s3-access-logs/*/*.log | sort | uniq -c | sort -rn",
-          "explain": "`REST.GET.OBJECT`, `REST.PUT.OBJECT`, ... ופעולות ש-S3 מבצע בעצמו. אילו מופיעות רק ביום אחד?",
+          "explain": "היסטוגרמה של עמודת הפעולה (`REST.GET.OBJECT`, `REST.PUT.OBJECT`, ...). השוו את התמהיל בין הקבצים.",
           "powershell": "Get-Content s3-access-logs\\*\\*.log | ForEach-Object { ($_ -split ' ')[7] } | Group-Object | Sort-Object Count -Descending | Select-Object Count, Name"
         },
         {
@@ -833,7 +1859,7 @@
           "syntax": "grep -h -F '\"<field>\":\"<value>\"' <cloudtrail-files> | grep -o '\"<field>\":\"[^\"]*\"' | sort -u",
           "syntaxPowershell": "Get-Content <cloudtrail-files> | ConvertFrom-Json | Where-Object { $_.<field> -eq '<value>' } | Select-Object -ExpandProperty <field> -Unique",
           "command": "grep -h -F '\"eventSource\":\"s3.amazonaws.com\"' cloudtrail/*.jsonl | grep -o '\"eventName\":\"[^\"]*\"' | sort -u",
-          "explain": "CloudTrail רושם את **פעולת ה-API**; IAM מאשר **action**, וב-S3 הם לא תמיד זהים. `ListObjects` (V2) דורש `s3:ListBucket`; `ListBuckets` דורש `s3:ListAllMyBuckets`; לכמה APIs של קונפיגורציית bucket יש שמות action משלהם. בדקו כל אחד ב-AWS Service Authorization Reference של Amazon S3.",
+          "explain": "CloudTrail רושם את **פעולת ה-API**; IAM מאשר **action**, וב-S3 הם לא תמיד זהים. `ListObjects` (V2) דורש `s3:ListBucket`; `ListBuckets` דורש `s3:ListAllMyBuckets`; גם APIs אחרים שונים. בדקו כל אחד ב-AWS Service Authorization Reference של Amazon S3.",
           "powershell": "Get-Content cloudtrail\\*.jsonl | ConvertFrom-Json | Where-Object { $_.eventSource -eq 's3.amazonaws.com' } | Select-Object -ExpandProperty eventName -Unique"
         },
         {

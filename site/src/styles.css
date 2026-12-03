@@ -1388,6 +1388,21 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
   margin: var(--space-1) 0 0; font-size: var(--type-kpi-size); line-height: var(--type-kpi-lh); font-weight: var(--type-kpi-weight);
   letter-spacing: var(--type-kpi-track); font-variant-numeric: tabular-nums;
 }
+/* an evidence file's documentation (#311) */
+.ev-doc { display: grid; gap: var(--space-3); }
+.ev-doc-source { margin: 0; }
+.ev-doc-label { margin: 0 0 var(--space-1); color: var(--text-2); font-size: var(--type-label-size); text-transform: var(--label-case); letter-spacing: var(--type-label-track); }
+.ev-doc-record { margin: 0; }
+.ev-doc-record pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ev-doc-fields th, .ev-doc-fields td { vertical-align: top; }
+.ev-doc-fields { table-layout: fixed; }
+.ev-doc-fields col.ev-doc-c1 { inline-size: 28%; }
+.ev-doc-fields col.ev-doc-c2 { inline-size: 30%; }
+.ev-doc-name, .ev-doc-example { overflow-wrap: anywhere; }
+/* the docs sheet is a reading surface: wider than the default sheet, still inside the viewport */
+.ov-sheet.ex-doc-sheet { --sheet-size: 44rem; }
+.ev-doc-notes { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }
+.ev-doc-details { margin-block-start: var(--space-1); }
 .table-wrap { overflow-x: auto; border: 1px solid var(--edge-subtle); border-radius: var(--radius-card); }
 .stats-table { width: 100%; border-collapse: collapse; font-size: var(--type-small-size); }
 .stats-table th, .stats-table td { padding: var(--space-3) var(--space-3); text-align: start; border-bottom: 1px solid var(--edge-subtle); vertical-align: middle; }

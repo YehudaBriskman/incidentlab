@@ -34,142 +34,1226 @@
     {
       "path": "README_FIRST.txt",
       "format": "text",
-      "description": "Briefing, file list and the time-zone table. Start here."
+      "description": "Briefing, file list and the time-zone table. Start here.",
+      "doc": {
+        "source": "Written by the platform on-call who collected the pack, the morning after INC-4127. Plain text, three sections: the story so far, **WHAT'S IN THE PACK** (one line per file and the command that produced it) and **TIME ZONES AND FORMATS**.",
+        "fields": [
+          {
+            "name": "WHAT'S IN THE PACK",
+            "example": "kubectl/get-pods-A.txt  every pod …",
+            "meaning": "Which command produced each file, and roughly when"
+          },
+          {
+            "name": "TIME ZONES AND FORMATS",
+            "example": "Node journals: UTC …",
+            "meaning": "The clock and timestamp format of every source"
+          }
+        ],
+        "notes": [
+          "The pack uses at least four clocks: UTC, local UTC+02:00 (Asia/Jerusalem), relative ages and unix epoch seconds.",
+          "Kubernetes keeps events for one hour; anything older survives only in the node journals."
+        ]
+      }
     },
     {
       "path": "chat/inc-4127-pricing-api.txt",
       "format": "chat (local time)",
-      "description": "Export of the incident channel. Busy people, competing theories."
+      "description": "Export of the incident channel. Busy people, competing theories.",
+      "doc": {
+        "source": "Export of the Slack channel `#inc-4127-pricing-api`, made by the incident commander when the channel was archived. Humans and bots (`alertmanager`) in one stream, oldest first.",
+        "record": "[2026-11-17 10:05:10] <dalia.m> status page updated: prices not loading in app and web. ETA?",
+        "fields": [
+          {
+            "name": "[YYYY-MM-DD HH:MM:SS]",
+            "example": "[2026-11-17 10:05:10]",
+            "meaning": "When the message was posted, local time"
+          },
+          {
+            "name": "<user>",
+            "example": "<dalia.m>",
+            "meaning": "Slack handle of the author; `<alertmanager>` is the alert bot"
+          },
+          {
+            "name": "text",
+            "example": "status page updated: …",
+            "meaning": "The message, one line per message"
+          }
+        ],
+        "notes": [
+          "Times are Asia/Jerusalem local time (UTC+02:00) with no zone in the line: subtract two hours for UTC.",
+          "Times people quote inside a message are whatever clock they were looking at, which may not be local time.",
+          "A chat message is someone's reading of the evidence at that moment, not evidence itself."
+        ]
+      }
     },
     {
       "path": "flux/flux-controllers.log",
       "format": "JSON lines (UTC)",
-      "description": "source-, kustomize- and helm-controller logs: what Flux fetched, applied and upgraded, with git revisions."
+      "description": "source-, kustomize- and helm-controller logs: what Flux fetched, applied and upgraded, with git revisions.",
+      "doc": {
+        "source": "Logs of the three Flux CD controllers in `flux-system` (source-, kustomize- and helm-controller), merged into one file by the platform team and sorted by time. Flux watches the `platform-gitops` repo on branch `main`.",
+        "record": "{\"level\":\"info\",\"ts\":\"2026-11-17T07:00:21.300Z\",\"msg\":\"server-side apply completed\",\"controller\":\"kustomization\",…,\"name\":\"apps-shop\",…,\"output\":{},\"revision\":\"main@sha1:<40 hex>\"}",
+        "fields": [
+          {
+            "name": "ts",
+            "example": "2026-11-17T07:00:21.300Z",
+            "meaning": "When the controller logged the line, UTC"
+          },
+          {
+            "name": "level",
+            "example": "\"info\" / \"error\"",
+            "meaning": "Log level"
+          },
+          {
+            "name": "controller",
+            "example": "\"gitrepository\" / \"kustomization\" / \"helmrelease\"",
+            "meaning": "Which controller wrote it: source-, kustomize- or helm-controller"
+          },
+          {
+            "name": "msg",
+            "example": "\"no changes since last reconcilation: …\" / \"server-side apply completed\" / \"running 'upgrade' action with timeout of 5m0s\"",
+            "meaning": "What happened in this reconcile"
+          },
+          {
+            "name": "name / namespace",
+            "example": "\"apps-shop\" / \"flux-system\"",
+            "meaning": "The Flux object being reconciled (a GitRepository, Kustomization or HelmRelease)"
+          },
+          {
+            "name": "revision",
+            "example": "main@sha1:3f1c…",
+            "meaning": "The git branch and full 40-character commit SHA this reconcile worked from"
+          },
+          {
+            "name": "output",
+            "example": "{\"Deployment/shop/cart-api\":\"configured\"}",
+            "meaning": "kustomize-controller only: every object the apply changed (`configured`, `created`, `unchanged`); `{}` means nothing changed"
+          },
+          {
+            "name": "reconcileID",
+            "example": "1d80aff9-…",
+            "meaning": "Unique id of one reconcile run"
+          }
+        ],
+        "notes": [
+          "One JSON object per line, UTC timestamps with `Z`.",
+          "The chain is: source-controller fetches a commit (`stored artifact for commit '<subject>'`), kustomize-controller applies the manifests of that `revision`, and helm-controller upgrades a HelmRelease whose values or chart changed.",
+          "helm-controller lines carry no `revision`; they name the HelmRelease (`shop/<release>`) and say why it is out of sync.",
+          "`revision` holds the full SHA; git's short SHA is its first 7 characters.",
+          "Idle polls log `no changes since last reconcilation` every few minutes (the typo is Flux's own)."
+        ]
+      }
     },
     {
       "path": "gitops/apps/shop/pricing-api/service.yaml",
       "format": "YAML",
-      "description": "The pricing-api Service manifest. It lives next to the HelmRelease, not inside the chart."
+      "description": "The pricing-api Service manifest. It lives next to the HelmRelease, not inside the chart.",
+      "doc": {
+        "source": "The pricing-api Service manifest as committed in `platform-gitops`. Plain YAML applied by Flux (Kustomization `apps-shop`), owned by the shop team. It is **not** rendered by the Helm chart; the chart's own Service is disabled.",
+        "fields": [
+          {
+            "name": "metadata.labels",
+            "example": "app: cart-api",
+            "meaning": "Labels on the Service object itself; they do not select anything"
+          },
+          {
+            "name": "spec.selector",
+            "example": "app: cart-api\ntier: backend",
+            "meaning": "Pods must carry every one of these labels to become endpoints"
+          },
+          {
+            "name": "spec.ports[].targetPort",
+            "example": "http",
+            "meaning": "The container port by name; the pod must expose a port with that name"
+          }
+        ],
+        "notes": [
+          "`kubectl describe svc` prints the same selector as one comma-separated `key=value` list.",
+          "A selector matches labels exactly: key and value, case-sensitive."
+        ]
+      }
     },
     {
       "path": "gitops/git-log-p.txt",
       "format": "git log -p (+0200)",
-      "description": "Recent history of the platform-gitops repo, with full diffs."
+      "description": "Recent history of the platform-gitops repo, with full diffs.",
+      "doc": {
+        "source": "`git log -p` of the `platform-gitops` repo (branch `main`), recent history only, exported by the platform team. Newest commit first; each commit is followed by its full diff.",
+        "record": "commit 3f1c9a2…  (HEAD -> main, origin/main)\nAuthor: Some One <some.one@lumenmart.example>\nDate:   Mon Nov 16 16:02:11 2026 +0200\n\n    cart-api: bump replicas\n\ndiff --git a/apps/shop/cart-api/helmrelease.yaml b/…",
+        "fields": [
+          {
+            "name": "commit",
+            "example": "commit 3f1c9a2… (HEAD -> main)",
+            "meaning": "Full 40-character SHA, then any refs in brackets"
+          },
+          {
+            "name": "Author",
+            "example": "Some One <some.one@lumenmart.example>",
+            "meaning": "Who wrote the commit"
+          },
+          {
+            "name": "Date",
+            "example": "Mon Nov 16 16:02:11 2026 +0200",
+            "meaning": "Author date with its UTC offset"
+          },
+          {
+            "name": "message",
+            "example": "    cart-api: bump replicas",
+            "meaning": "Indented 4 spaces; first line is the subject"
+          },
+          {
+            "name": "diff --git",
+            "example": "diff --git a/apps/… b/apps/…",
+            "meaning": "One block per changed file; `-` lines were removed, `+` lines added"
+          }
+        ],
+        "notes": [
+          "Dates are the author's clock (+0200); the time Flux applied a commit is in the Flux log, in UTC.",
+          "The short SHA git and the UI show is the first 7 characters of the full one.",
+          "`helmrelease.yaml` files hold Helm values under `spec.values`; `helm get values` shows what the cluster actually received."
+        ]
+      }
     },
     {
       "path": "helm/history-pricing-api.txt",
       "format": "helm (local time, no zone)",
-      "description": "`helm history` of the pricing-api release, from the on-call laptop."
+      "description": "`helm history` of the pricing-api release, from the on-call laptop.",
+      "doc": {
+        "source": "`helm -n shop history pricing-api`, run by on-call from their laptop. Helm keeps one revision per install/upgrade/rollback of the release; in this cluster Flux's helm-controller runs the upgrades.",
+        "record": "10      \tFri Nov  6 11:20:05 2026\tsuperseded\tpricing-api-2.7.4\t4.12.1     \tUpgrade complete",
+        "fields": [
+          {
+            "name": "REVISION",
+            "example": "10",
+            "meaning": "Release revision number, increases by one per upgrade"
+          },
+          {
+            "name": "UPDATED",
+            "example": "Fri Nov  6 11:20:05 2026",
+            "meaning": "When that upgrade started, in the laptop's local time with no zone"
+          },
+          {
+            "name": "STATUS",
+            "example": "\"deployed\" / \"superseded\" / \"failed\"",
+            "meaning": "`deployed` is the current one; `superseded` was replaced by a later revision"
+          },
+          {
+            "name": "CHART",
+            "example": "pricing-api-2.7.4",
+            "meaning": "Chart name and chart version"
+          },
+          {
+            "name": "APP VERSION",
+            "example": "4.12.1",
+            "meaning": "The application version the chart declares (the image tag)"
+          },
+          {
+            "name": "DESCRIPTION",
+            "example": "Upgrade complete",
+            "meaning": "Outcome, or the error for a failed upgrade"
+          }
+        ],
+        "notes": [
+          "Columns are tab-separated and padded.",
+          "UPDATED is Asia/Jerusalem local time (UTC+02:00) and shows no zone: subtract two hours for UTC.",
+          "A revision is live from its UPDATED time until the next successful revision; a `failed` revision may never have fully replaced the previous one."
+        ]
+      }
     },
     {
       "path": "helm/values-rev13.yaml",
       "format": "YAML",
-      "description": "`helm get values --revision 13`."
+      "description": "`helm get values --revision 13`.",
+      "doc": {
+        "source": "`helm -n shop get values pricing-api --revision 13`: the user-supplied values Helm stored for that revision (what Flux passed from the HelmRelease), not the chart defaults.",
+        "fields": [
+          {
+            "name": "resources.limits / requests",
+            "example": "memory: 2Gi\ncpu: \"1\"",
+            "meaning": "Container resources; Kubernetes quantities (`Mi`/`Gi` are binary, `500m` CPU is half a core)"
+          },
+          {
+            "name": "javaOpts",
+            "example": "-Xms256m -Xmx512m …",
+            "meaning": "JVM flags passed to the container"
+          },
+          {
+            "name": "probes",
+            "example": "liveness: initialDelaySeconds: 60",
+            "meaning": "Probe timings as this chart version names them"
+          },
+          {
+            "name": "extraPodLabels / podLabels",
+            "example": "tier: backend",
+            "meaning": "Labels added to every pod, under the key the chart version expects"
+          },
+          {
+            "name": "autoscaling",
+            "example": "minReplicas: 2",
+            "meaning": "HPA settings rendered by the chart"
+          }
+        ],
+        "notes": [
+          "Keys are sorted alphabetically, so two revisions can be compared with a plain `diff`.",
+          "Only values someone set appear here; a key the chart does not read is silently ignored by Helm.",
+          "Different chart versions may expect the same setting under different key names."
+        ]
+      }
     },
     {
       "path": "helm/values-rev14.yaml",
       "format": "YAML",
-      "description": "`helm get values --revision 14`."
+      "description": "`helm get values --revision 14`.",
+      "doc": {
+        "source": "`helm -n shop get values pricing-api --revision 14`: the user-supplied values Helm stored for revision 14. Same command and layout as `values-rev13.yaml`.",
+        "fields": [],
+        "notes": [
+          "Keys are sorted alphabetically: `diff -u values-rev13.yaml values-rev14.yaml` lines up the two revisions.",
+          "Only user-supplied values: whatever the chart fills in by default is not shown.",
+          "Check the chart version in `helm history` for each revision before reading key names."
+        ]
+      }
     },
     {
       "path": "ingress/ingress-nginx-controller.log",
       "format": "nginx log (UTC)",
-      "description": "Ingress controller log: access lines for the shop APIs plus controller warnings."
+      "description": "Ingress controller log: access lines for the shop APIs plus controller warnings.",
+      "doc": {
+        "source": "stdout of both `ingress-nginx-controller` pods (namespace `ingress-nginx`), collected by the platform team. Two kinds of line are interleaved: nginx access-log lines in ingress-nginx's default `upstreaminfo` format, and klog lines from the controller itself.",
+        "record": "203.0.113.10 - - [17/Nov/2026:07:30:00 +0000] \"GET /api/v1/catalog/items/1234 HTTP/1.1\" 200 488 \"https://shop.lumenmart.example/\" \"Mozilla/5.0 …\" 555 0.033 [shop-catalog-api-80] [] 10.244.2.11:8080 488 0.032 200 63118a6f…",
+        "fields": [
+          {
+            "name": "$remote_addr",
+            "example": "203.0.113.10",
+            "meaning": "Client IP"
+          },
+          {
+            "name": "[$time_local]",
+            "example": "[17/Nov/2026:07:30:00 +0000]",
+            "meaning": "When the request finished, UTC"
+          },
+          {
+            "name": "\"$request\"",
+            "example": "\"GET /api/v1/catalog/items/1234 HTTP/1.1\"",
+            "meaning": "Method, path with query, protocol"
+          },
+          {
+            "name": "$status",
+            "example": "200",
+            "meaning": "Status the ingress returned to the client (first number after the request)"
+          },
+          {
+            "name": "$body_bytes_sent",
+            "example": "488",
+            "meaning": "Response body size in bytes"
+          },
+          {
+            "name": "\"$http_referer\" \"$http_user_agent\"",
+            "example": "\"https://shop…/\" \"Lumenmart-iOS/6.31.0 …\"",
+            "meaning": "Referer and user agent, quoted"
+          },
+          {
+            "name": "$request_length",
+            "example": "555",
+            "meaning": "Request size in bytes, including headers"
+          },
+          {
+            "name": "$request_time",
+            "example": "0.033",
+            "meaning": "Total seconds the ingress spent on the request"
+          },
+          {
+            "name": "[$proxy_upstream_name]",
+            "example": "[shop-catalog-api-80]",
+            "meaning": "Backend as `<namespace>-<service>-<port>`"
+          },
+          {
+            "name": "[$proxy_alternative_upstream_name]",
+            "example": "[]",
+            "meaning": "Canary backend, empty here"
+          },
+          {
+            "name": "$upstream_addr",
+            "example": "10.244.2.11:8080",
+            "meaning": "Pod IP:port that answered; empty or `-` when no pod was tried"
+          },
+          {
+            "name": "$upstream_response_length",
+            "example": "488",
+            "meaning": "Bytes the pod returned"
+          },
+          {
+            "name": "$upstream_response_time",
+            "example": "0.032",
+            "meaning": "Seconds the pod took"
+          },
+          {
+            "name": "$upstream_status",
+            "example": "200",
+            "meaning": "Status the pod returned (last number but one)"
+          },
+          {
+            "name": "$req_id",
+            "example": "63118a6f…",
+            "meaning": "32-hex request id"
+          }
+        ],
+        "notes": [
+          "Access lines are UTC (`+0000`) and in time order; `$time_local` is when the response finished.",
+          "Controller lines start with a klog prefix `W1117 07:55:37.122000       7 controller.go:…]` (I/W/E = info/warning/error, `MMDD`, UTC).",
+          "Several numbers on an access line look alike: a `503` can be a status, a byte count or a request length. Count fields from the quoted request, not by pattern.",
+          "When the ingress answers itself (no backend available), the upstream fields are empty or `-`."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-hpa-pricing-api.txt",
       "format": "kubectl",
-      "description": "The pricing-api HorizontalPodAutoscaler: metrics, conditions and scaling events."
+      "description": "The pricing-api HorizontalPodAutoscaler: metrics, conditions and scaling events.",
+      "doc": {
+        "source": "`kubectl -n shop describe hpa pricing-api`, run once by on-call during the incident. The HorizontalPodAutoscaler is rendered by the pricing-api Helm chart.",
+        "fields": [
+          {
+            "name": "Metrics",
+            "example": "resource cpu on pods (as a percentage of request): 42% / 70%",
+            "meaning": "Current vs target; CPU utilisation is measured against the pods' **requests**, not limits; `<unknown>` means no metrics"
+          },
+          {
+            "name": "Min replicas / Max replicas",
+            "example": "2 / 6",
+            "meaning": "Bounds the HPA may scale between"
+          },
+          {
+            "name": "Behavior",
+            "example": "Scale Up: Stabilization Window: 0 seconds",
+            "meaning": "How fast it may scale up and down"
+          },
+          {
+            "name": "Deployment pods",
+            "example": "4 current / 4 desired",
+            "meaning": "Replica count now and what the HPA wants"
+          },
+          {
+            "name": "Conditions",
+            "example": "ScalingActive  False  FailedGetResourceMetric",
+            "meaning": "Whether it can compute a recommendation, and why not"
+          },
+          {
+            "name": "Events",
+            "example": "Normal SuccessfulRescale 24m … New size: 6",
+            "meaning": "Recent rescales, relative ages"
+          }
+        ],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "`kubectl describe` prints absolute times in the laptop's zone, written with the offset: `Tue, 17 Nov 2026 09:54:01 +0200` is 07:54:01 UTC. Its `Events:` table uses relative ages instead.",
+          "Pods without metrics yet (starting, not Ready) are left out of the utilisation average."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-nodes.txt",
       "format": "kubectl (times +0200)",
-      "description": "All three worker nodes during the incident: conditions, taints, pods, requests and node events."
+      "description": "All three worker nodes during the incident: conditions, taints, pods, requests and node events.",
+      "doc": {
+        "source": "`kubectl describe nodes` for the three worker nodes of `prod-eu1`, run once by on-call during the incident. One block per node, separated by a blank line.",
+        "fields": [
+          {
+            "name": "Taints",
+            "example": "node.kubernetes.io/disk-pressure:NoSchedule",
+            "meaning": "Taints the kubelet or an admin put on the node; `<none>` if none"
+          },
+          {
+            "name": "Conditions",
+            "example": "DiskPressure  False  … KubeletHasNoDiskPressure",
+            "meaning": "Type, Status, LastHeartbeatTime, LastTransitionTime, Reason, Message"
+          },
+          {
+            "name": "LastTransitionTime",
+            "example": "Mon, 14 Sep 2026 10:00:41 +0200",
+            "meaning": "When that condition last changed status (laptop time, +0200)"
+          },
+          {
+            "name": "Capacity / Allocatable",
+            "example": "memory: 8148Mi",
+            "meaning": "Node size, and what is left for pods after system reservations"
+          },
+          {
+            "name": "Non-terminated Pods",
+            "example": "shop  cart-api-…  250m (6%) …",
+            "meaning": "Each pod's CPU/memory requests and limits on this node"
+          },
+          {
+            "name": "Allocated resources",
+            "example": "memory  3270Mi (45%)  6258Mi (87%)",
+            "meaning": "Sum of requests and of limits vs Allocatable; limits may exceed 100 % (overcommit)"
+          },
+          {
+            "name": "Events",
+            "example": "Normal NodeReady 3m kubelet …",
+            "meaning": "Node events from the kubelet, relative ages"
+          }
+        ],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "`kubectl describe` prints absolute times in the laptop's zone, written with the offset: `Tue, 17 Nov 2026 09:54:01 +0200` is 07:54:01 UTC. Its `Events:` table uses relative ages instead.",
+          "The scheduler places pods by their requests; the kubelet's memory pressure and eviction are driven by actual usage.",
+          "A node `Events:` table only covers the last hour."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-pod-pricing-api-6d5b8c7f9-bq9tz.txt",
       "format": "kubectl (times +0200)",
-      "description": "`kubectl describe pod pricing-api-6d5b8c7f9-bq9tz` during the incident."
+      "description": "`kubectl describe pod pricing-api-6d5b8c7f9-bq9tz` during the incident.",
+      "doc": {
+        "source": "`kubectl -n shop describe pod <pod>` for one pricing-api pod, run once by on-call during the incident.",
+        "fields": [
+          {
+            "name": "Node",
+            "example": "prod-eu1-general-…/10.20.0.12",
+            "meaning": "Node the pod is scheduled on, with the node IP"
+          },
+          {
+            "name": "Start Time",
+            "example": "Tue, 17 Nov 2026 09:54:01 +0200",
+            "meaning": "When the pod object started (laptop time)"
+          },
+          {
+            "name": "Labels",
+            "example": "tier=backend",
+            "meaning": "One `key=value` per line"
+          },
+          {
+            "name": "Container ID",
+            "example": "containerd://d28ad5…",
+            "meaning": "ID of the **current** container; each restart gets a new one"
+          },
+          {
+            "name": "State / Last State",
+            "example": "Terminated  Reason: Error  Exit Code: 143",
+            "meaning": "Current state and the **previous** termination only: reason, exit code, start and finish"
+          },
+          {
+            "name": "Exit Code",
+            "example": "\"137\" / \"143\"",
+            "meaning": "128 + signal: 137 = SIGKILL, 143 = SIGTERM"
+          },
+          {
+            "name": "Restart Count",
+            "example": "3",
+            "meaning": "Restarts of this container for any reason"
+          },
+          {
+            "name": "Limits / Requests",
+            "example": "memory: 2Gi",
+            "meaning": "Resources from the pod spec"
+          },
+          {
+            "name": "Liveness / Readiness",
+            "example": "http-get … delay=30s timeout=1s period=10s #failure=3",
+            "meaning": "Probe settings as the kubelet runs them"
+          },
+          {
+            "name": "Environment",
+            "example": "JAVA_TOOL_OPTIONS: -Xmx512m …",
+            "meaning": "Environment variables of the container"
+          },
+          {
+            "name": "Events",
+            "example": "Warning BackOff 2m (x5 over 9m) kubelet …",
+            "meaning": "Pod events, relative ages; `(xN over T)` merges repeats"
+          }
+        ],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "`kubectl describe` prints absolute times in the laptop's zone, written with the offset: `Tue, 17 Nov 2026 09:54:01 +0200` is 07:54:01 UTC. Its `Events:` table uses relative ages instead.",
+          "`Last State` keeps only the most recent termination; earlier ones are gone from this view.",
+          "Reason `OOMKilled` means the kernel killed the container's process for exceeding the container's memory limit."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-pod-pricing-api-6d5b8c7f9-f2lsv.txt",
       "format": "kubectl (times +0200)",
-      "description": "`kubectl describe pod pricing-api-6d5b8c7f9-f2lsv` during the incident."
+      "description": "`kubectl describe pod pricing-api-6d5b8c7f9-f2lsv` during the incident.",
+      "doc": {
+        "source": "`kubectl -n shop describe pod <pod>` for a second pricing-api pod, run by on-call during the incident. Same layout as the other describe-pod file.",
+        "fields": [],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "`kubectl describe` prints absolute times in the laptop's zone, written with the offset: `Tue, 17 Nov 2026 09:54:01 +0200` is 07:54:01 UTC. Its `Events:` table uses relative ages instead.",
+          "`Last State` keeps only the most recent termination; `Restart Count` counts restarts for every reason.",
+          "Exit code 137 = killed by SIGKILL (OOM killer or kubelet after the grace period), 143 = SIGTERM."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-svc-pricing-api.txt",
       "format": "kubectl",
-      "description": "`describe svc pricing-api`, plus every Service in shop with its selector."
+      "description": "`describe svc pricing-api`, plus every Service in shop with its selector.",
+      "doc": {
+        "source": "Two commands run by on-call during the incident: `kubectl -n shop describe svc pricing-api` and `kubectl -n shop get svc -o wide` (every Service in `shop`).",
+        "fields": [
+          {
+            "name": "Labels",
+            "example": "kustomize.toolkit.fluxcd.io/name=apps-shop",
+            "meaning": "Labels on the Service object; the `kustomize.toolkit.fluxcd.io/*` ones mean Flux applied it"
+          },
+          {
+            "name": "Selector",
+            "example": "app=cart-api,tier=backend",
+            "meaning": "Comma-separated `key=value` pairs; a pod must carry all of them"
+          },
+          {
+            "name": "TargetPort",
+            "example": "http/TCP",
+            "meaning": "Named container port traffic goes to"
+          },
+          {
+            "name": "Endpoints",
+            "example": "10.244.2.9:8080,10.244.3.12:8080",
+            "meaning": "Ready pod IPs currently selected; empty means none"
+          },
+          {
+            "name": "SELECTOR (get svc)",
+            "example": "app=catalog-api,tier=backend",
+            "meaning": "Every Service's selector in one table"
+          }
+        ],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "A pod becomes an endpoint only if it carries every selector label **and** is Ready."
+        ]
+      }
     },
     {
       "path": "kubectl/get-endpoints-pricing-api.txt",
       "format": "kubectl",
-      "description": "Endpoints and EndpointSlices of the pricing-api Service at three moments."
+      "description": "Endpoints and EndpointSlices of the pricing-api Service at three moments.",
+      "doc": {
+        "source": "`kubectl -n shop get endpoints pricing-api` and `get endpointslices -l kubernetes.io/service-name=pricing-api`, run by on-call at three moments (before, during and after the incident). Each block has its own `date -u`.",
+        "record": "pricing-api   10.244.1.20:8080,10.244.2.30:8080 + 2 more...   200d",
+        "fields": [
+          {
+            "name": "ENDPOINTS",
+            "example": "10.244.1.20:8080,… + 2 more...",
+            "meaning": "Ready pod IP:port pairs behind the Service; `<none>` when no pod is selected"
+          },
+          {
+            "name": "AGE",
+            "example": "200d",
+            "meaning": "Age of the Endpoints object (it lives as long as the Service), not of its addresses"
+          },
+          {
+            "name": "PORTS (EndpointSlice)",
+            "example": "8080 / <unset>",
+            "meaning": "Resolved target port; `<unset>` when the slice is empty"
+          }
+        ],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "kubectl truncates long lists to the first three addresses plus `+ N more...`."
+        ]
+      }
     },
     {
       "path": "kubectl/get-events-A-wide.txt",
       "format": "kubectl (relative ages)",
-      "description": "`kubectl get events -A -o wide` exactly as on-call ran it: default order, ages relative to the capture time."
+      "description": "`kubectl get events -A -o wide` exactly as on-call ran it: default order, ages relative to the capture time.",
+      "doc": {
+        "source": "`kubectl get events -A -o wide`, run once by on-call near the end of the incident. Text twin of `get-events-A.json`, in kubectl's default (not time-sorted) order.",
+        "record": "shop   3m8s   Normal   Pulled   pod/cart-api-6c9d7f5b8-abcde   spec.containers{cart-api}   kubelet, prod-eu1-general-…   Container image \"…\" already present on machine",
+        "fields": [
+          {
+            "name": "NAMESPACE",
+            "example": "shop",
+            "meaning": "Namespace of the event (`default` for node events)"
+          },
+          {
+            "name": "LAST SEEN",
+            "example": "3m8s",
+            "meaning": "Age of the most recent occurrence, relative to `date -u`"
+          },
+          {
+            "name": "TYPE",
+            "example": "\"Normal\" / \"Warning\"",
+            "meaning": "Severity"
+          },
+          {
+            "name": "REASON",
+            "example": "\"Pulled\" / \"BackOff\" / \"Unhealthy\"",
+            "meaning": "Short machine-readable cause"
+          },
+          {
+            "name": "OBJECT",
+            "example": "pod/cart-api-…",
+            "meaning": "`kind/name` the event is about"
+          },
+          {
+            "name": "SUBOBJECT",
+            "example": "spec.containers{cart-api}",
+            "meaning": "Part of the object, e.g. one container"
+          },
+          {
+            "name": "SOURCE",
+            "example": "kubelet, prod-eu1-general-…",
+            "meaning": "Component that reported it and, for the kubelet, which node"
+          },
+          {
+            "name": "MESSAGE",
+            "example": "Container image … already present",
+            "meaning": "Human text"
+          }
+        ],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "Ages (`AGE`, `LAST SEEN`, `21s ago`) are relative to that `date -u`. kubectl rounds them: under 10 minutes you get minutes and seconds (`3m8s`), above that whole minutes (`47m`), above a day days and hours (`6d22h`).",
+          "Rows are **not** sorted by time. `-o wide` adds SUBOBJECT and SOURCE but no absolute time and no repeat count; both are in the JSON twin.",
+          "Events are kept for one hour; older ones are gone."
+        ]
+      }
     },
     {
       "path": "kubectl/get-events-A.json",
       "format": "JSON (UTC)",
-      "description": "The same events as `-o json`, with absolute first/last timestamps and counts."
+      "description": "The same events as `-o json`, with absolute first/last timestamps and counts.",
+      "doc": {
+        "source": "`kubectl get events -A -o json`, run by on-call at the same moment as the `-o wide` text file: the same events with absolute UTC timestamps. Pretty-printed, keys sorted, one `\"key\": value` per line.",
+        "record": "{\"apiVersion\": \"v1\", \"count\": 3, \"firstTimestamp\": \"2026-11-17T07:40:02Z\", \"involvedObject\": {\"kind\": \"Pod\", \"name\": \"cart-api-…\", \"namespace\": \"shop\", …}, \"kind\": \"Event\", \"lastTimestamp\": \"2026-11-17T07:44:10Z\", \"message\": \"…\", \"reason\": \"Pulled\", \"source\": {\"component\": \"kubelet\", \"host\": \"prod-eu1-general-…\"}, \"type\": \"Normal\"}",
+        "fields": [
+          {
+            "name": "items[]",
+            "example": "344 objects",
+            "meaning": "One Event object each"
+          },
+          {
+            "name": "firstTimestamp / lastTimestamp",
+            "example": "2026-11-17T07:40:02Z",
+            "meaning": "First and most recent occurrence, UTC"
+          },
+          {
+            "name": "count",
+            "example": "3",
+            "meaning": "How many times the same event repeated; repeats are merged into one object"
+          },
+          {
+            "name": "involvedObject.kind / .name / .namespace",
+            "example": "Pod / cart-api-… / shop",
+            "meaning": "What the event is about"
+          },
+          {
+            "name": "reason",
+            "example": "\"Pulled\" / \"Killing\" / \"SystemOOM\"",
+            "meaning": "Short cause; the same set as REASON in the text file"
+          },
+          {
+            "name": "message",
+            "example": "Stopping container cart-api",
+            "meaning": "Human text"
+          },
+          {
+            "name": "source.component / source.host",
+            "example": "kubelet / prod-eu1-general-…",
+            "meaning": "Reporter and its node"
+          },
+          {
+            "name": "type",
+            "example": "\"Normal\" / \"Warning\"",
+            "meaning": "Severity; the last key of each event"
+          },
+          {
+            "name": "metadata.name",
+            "example": "<object>.18e8c610e3287b00",
+            "meaning": "Event object's own name (not the pod)"
+          }
+        ],
+        "notes": [
+          "All times are UTC with `Z`. Items are in kubectl's default order, not sorted by time.",
+          "Keys are sorted alphabetically, so `involvedObject.name` is the first `name` in each event and `type` the last key.",
+          "Counting objects is not counting occurrences: add up `count`.",
+          "Kubernetes keeps events for one hour; the kubelet does not emit an event for every container death."
+        ]
+      }
     },
     {
       "path": "kubectl/get-pods-A.txt",
       "format": "kubectl (relative ages)",
-      "description": "Every pod in the cluster, near the end of the incident."
+      "description": "Every pod in the cluster, near the end of the incident.",
+      "doc": {
+        "source": "`kubectl get pods -A -o wide`: every pod in the cluster, run once by on-call near the end of the incident.",
+        "record": "kube-system   coredns-5d78c9869d-abcde   1/1   Running   0   64d   10.244.1.2   prod-eu1-general-…   <none>   <none>",
+        "fields": [
+          {
+            "name": "NAMESPACE / NAME",
+            "example": "kube-system / coredns-…",
+            "meaning": "Pod identity"
+          },
+          {
+            "name": "READY",
+            "example": "1/1",
+            "meaning": "Ready containers / total containers"
+          },
+          {
+            "name": "STATUS",
+            "example": "\"Running\" / \"CrashLoopBackOff\" / \"Evicted\" / \"Completed\"",
+            "meaning": "Pod phase or the most telling container reason"
+          },
+          {
+            "name": "RESTARTS",
+            "example": "2 (21s ago)",
+            "meaning": "Restarts of the pod's containers, for any reason, and how long ago the last one was"
+          },
+          {
+            "name": "AGE",
+            "example": "64d",
+            "meaning": "Age of the pod object"
+          },
+          {
+            "name": "IP / NODE",
+            "example": "10.244.1.2 / prod-eu1-general-…",
+            "meaning": "Pod IP and node; an evicted pod keeps the node it ran on but loses its IP (`<none>`)"
+          }
+        ],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "Ages (`AGE`, `LAST SEEN`, `21s ago`) are relative to that `date -u`. kubectl rounds them: under 10 minutes you get minutes and seconds (`3m8s`), above that whole minutes (`47m`), above a day days and hours (`6d22h`).",
+          "An `Evicted` pod stays listed (0/1) until it is deleted; its reason is on the pod (`kubectl describe pod`) and in the events, not here."
+        ]
+      }
     },
     {
       "path": "kubectl/get-pods-shop-labels.txt",
       "format": "kubectl",
-      "description": "shop pods with their labels, plus the pricing-api Deployment selector."
+      "description": "shop pods with their labels, plus the pricing-api Deployment selector.",
+      "doc": {
+        "source": "`kubectl -n shop get pods --show-labels` plus the pricing-api Deployment's `.spec.selector.matchLabels` (jsonpath), run once by on-call during the incident.",
+        "record": "cart-api-6c9d7f5b8-abcde   1/1   Running   0   6d23h   app=cart-api,pod-template-hash=6c9d7f5b8,tier=backend",
+        "fields": [
+          {
+            "name": "LABELS",
+            "example": "app=cart-api,pod-template-hash=6c9d7f5b8,tier=backend",
+            "meaning": "All labels of the pod, comma-separated, sorted by key"
+          },
+          {
+            "name": "pod-template-hash",
+            "example": "6c9d7f5b8",
+            "meaning": "Added by the Deployment; same hash = same ReplicaSet / pod template"
+          },
+          {
+            "name": "matchLabels",
+            "example": "{\"app.kubernetes.io/name\":\"cart-api\"}",
+            "meaning": "Labels the Deployment uses to own its pods (independent of any Service selector)"
+          }
+        ],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "Ages (`AGE`, `LAST SEEN`, `21s ago`) are relative to that `date -u`. kubectl rounds them: under 10 minutes you get minutes and seconds (`3m8s`), above that whole minutes (`47m`), above a day days and hours (`6d22h`).",
+          "The Deployment's selector and a Service's selector are separate things and need not match each other."
+        ]
+      }
     },
     {
       "path": "kubectl/get-pods-shop-snapshots.txt",
       "format": "kubectl (relative ages)",
-      "description": "`kubectl -n shop get pods -o wide`, run seven times, from just before the deploy until after the fix."
+      "description": "`kubectl -n shop get pods -o wide`, run seven times, from just before the deploy until after the fix.",
+      "doc": {
+        "source": "`kubectl -n shop get pods -o wide`, run seven times by on-call during the incident. Each run is one block with its own `date -u`.",
+        "record": "cart-api-6c9d7f5b8-abcde   1/1   Running   0   6d22h   10.244.2.9   prod-eu1-general-…   <none>   <none>",
+        "fields": [
+          {
+            "name": "NAME",
+            "example": "cart-api-6c9d7f5b8-abcde",
+            "meaning": "`<deployment>-<pod-template-hash>-<random>`"
+          },
+          {
+            "name": "READY",
+            "example": "1/1",
+            "meaning": "Ready containers / total"
+          },
+          {
+            "name": "STATUS",
+            "example": "\"Running\" / \"OOMKilled\" / \"CrashLoopBackOff\" / \"Pending\"",
+            "meaning": "What kubectl considers most telling right now; `OOMKilled` or `Error` shows only briefly after a death"
+          },
+          {
+            "name": "RESTARTS",
+            "example": "1 (21s ago)",
+            "meaning": "Total restarts (any reason) and age of the last one"
+          },
+          {
+            "name": "AGE",
+            "example": "3m8s",
+            "meaning": "Age of the pod"
+          },
+          {
+            "name": "NODE",
+            "example": "prod-eu1-general-…",
+            "meaning": "Where it runs"
+          }
+        ],
+        "notes": [
+          "The block starts with the `$ date -u` on-call ran just before the command: that is the UTC moment the output describes.",
+          "Ages (`AGE`, `LAST SEEN`, `21s ago`) are relative to that `date -u`. kubectl rounds them: under 10 minutes you get minutes and seconds (`3m8s`), above that whole minutes (`47m`), above a day days and hours (`6d22h`).",
+          "A snapshot shows only what was true at that instant; something that happened between two snapshots appears only through counters and ages."
+        ]
+      }
     },
     {
       "path": "logs/pricing-api-6d5b8c7f9-bq9tz.log",
       "format": "Spring Boot log (UTC)",
-      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-bq9tz`: the current container."
+      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-bq9tz`: the current container.",
+      "doc": {
+        "source": "`kubectl -n shop logs <pod>`: stdout of the **current** pricing-api container in that pod, as Spring Boot (Java 21) writes it. Owned by the pricing team.",
+        "record": "2026-11-17T08:37:30.568Z  INFO 1 --- [pricing-api] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-17T08:37:30.568Z",
+            "meaning": "UTC, millisecond precision"
+          },
+          {
+            "name": "level",
+            "example": "\"INFO\" / \"WARN\" / \"ERROR\"",
+            "meaning": "Log level"
+          },
+          {
+            "name": "pid",
+            "example": "1",
+            "meaning": "JVM process id inside the container (always 1)"
+          },
+          {
+            "name": "[app] [thread]",
+            "example": "[pricing-api] [ catalog-loader]",
+            "meaning": "Application name and thread"
+          },
+          {
+            "name": "logger",
+            "example": "c.l.pricing.catalog.CatalogCache",
+            "meaning": "Abbreviated class name"
+          },
+          {
+            "name": "runtime: line",
+            "example": "availableProcessors=2 maxHeap=512m cgroupMemoryLimitBytes=2147483648",
+            "meaning": "Logged once at startup: CPUs the JVM sees, its max heap, and the container memory limit in **bytes**"
+          },
+          {
+            "name": "heapUsed",
+            "example": "heapUsed=282m",
+            "meaning": "Java heap in use at that moment, MiB"
+          }
+        ],
+        "notes": [
+          "Times are UTC (`Z`).",
+          "`maxHeap` is only the Java heap; the process also uses metaspace, threads and native memory on top of it.",
+          "A new container starts a new log; the previous container's output is in the matching `.previous.log`."
+        ]
+      }
     },
     {
       "path": "logs/pricing-api-6d5b8c7f9-bq9tz.previous.log",
       "format": "Spring Boot log (UTC)",
-      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-bq9tz --previous`: the previous (terminated) container."
+      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-bq9tz --previous`: the previous (terminated) container.",
+      "doc": {
+        "source": "`kubectl -n shop logs <pod> --previous`: stdout of the container that ran in that pod **before** the current one. Same Spring Boot format as the current log.",
+        "record": "2026-11-17T08:32:03.165Z  INFO 1 --- [pricing-api] [      metrics-1] c.l.pricing.metrics.TrafficReporter      : quote requests last 60s: 0, heapUsed=654m",
+        "fields": [],
+        "notes": [
+          "Times are UTC (`Z`).",
+          "Only the single previous container is kept; older ones are gone.",
+          "A process killed with SIGKILL logs nothing on its way out: the log simply stops. A graceful SIGTERM usually logs a shutdown."
+        ]
+      }
     },
     {
       "path": "logs/pricing-api-6d5b8c7f9-f2lsv.previous.log",
       "format": "Spring Boot log (UTC)",
-      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-f2lsv --previous`: the previous (terminated) container."
+      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-f2lsv --previous`: the previous (terminated) container.",
+      "doc": {
+        "source": "`kubectl -n shop logs <pod> --previous` for another pricing-api pod: the container before the current one. Same Spring Boot format.",
+        "fields": [],
+        "notes": [
+          "Times are UTC (`Z`).",
+          "A log that ends without a shutdown line was killed, not stopped."
+        ]
+      }
     },
     {
       "path": "metrics/hpa-pricing-api.csv",
       "format": "CSV (epoch)",
-      "description": "HPA status every 15 s: replicas, ready pods, CPU utilization as a percentage of request."
+      "description": "HPA status every 15 s: replicas, ready pods, CPU utilization as a percentage of request.",
+      "doc": {
+        "source": "Export from the platform Prometheus (kube-state-metrics and metrics-server via the HPA status) for the pricing-api HPA, one row every 15 s.",
+        "record": "1794900600,4,4,4,42,4",
+        "fields": [
+          {
+            "name": "ts_epoch",
+            "example": "1794900600",
+            "meaning": "Unix epoch seconds (UTC)"
+          },
+          {
+            "name": "spec_replicas",
+            "example": "4",
+            "meaning": "Replicas the Deployment is set to"
+          },
+          {
+            "name": "desired_replicas",
+            "example": "4",
+            "meaning": "What the HPA currently wants"
+          },
+          {
+            "name": "ready_pods",
+            "example": "4",
+            "meaning": "Pods Ready at that moment"
+          },
+          {
+            "name": "cpu_utilization_pct",
+            "example": "42",
+            "meaning": "Average CPU as % of **requests**, over pods that have metrics"
+          },
+          {
+            "name": "pods_with_metrics",
+            "example": "4",
+            "meaning": "How many pods that average covers"
+          }
+        ],
+        "notes": [
+          "Convert `ts_epoch` with `date -u -d @<epoch>`; one day is 86400 seconds.",
+          "A percentage of requests can exceed 100 when the request is small."
+        ]
+      }
     },
     {
       "path": "metrics/node-memory.csv",
       "format": "CSV (epoch)",
-      "description": "Memory working set and available memory per node every 15 s, with the eviction threshold."
+      "description": "Memory working set and available memory per node every 15 s, with the eviction threshold.",
+      "doc": {
+        "source": "Export from the platform Prometheus (cAdvisor / kubelet summary) for the three worker nodes, one row per node every 15 s.",
+        "record": "1794900600,prod-eu1-general-6b4f-xxxx,5060,2875,500",
+        "fields": [
+          {
+            "name": "ts_epoch",
+            "example": "1794900600",
+            "meaning": "Unix epoch seconds (UTC); three rows share each timestamp"
+          },
+          {
+            "name": "node",
+            "example": "prod-eu1-general-…",
+            "meaning": "Node name"
+          },
+          {
+            "name": "memory_working_set_mib",
+            "example": "5060",
+            "meaning": "Memory in use that cannot be reclaimed easily, MiB"
+          },
+          {
+            "name": "memory_available_mib",
+            "example": "2875",
+            "meaning": "What the kubelet considers available, MiB"
+          },
+          {
+            "name": "eviction_threshold_mib",
+            "example": "500",
+            "meaning": "The kubelet's hard eviction threshold `memory.available<…`, MiB"
+          }
+        ],
+        "notes": [
+          "The kubelet starts evicting pods when `memory_available_mib` drops below `eviction_threshold_mib`.",
+          "All memory values are MiB (1024×1024 bytes)."
+        ]
+      }
     },
     {
       "path": "nodes/prod-eu1-general-6b4f-k2m9.journal.log",
       "format": "syslog + klog (UTC)",
-      "description": "Kernel, kubelet and containerd journal of node `prod-eu1-general-6b4f-k2m9`."
+      "description": "Kernel, kubelet and containerd journal of node `prod-eu1-general-6b4f-k2m9`.",
+      "doc": {
+        "source": "`journalctl -k -u kubelet -u containerd` (plus systemd and chronyd) from one worker node, exported by the platform team. One file per node; each covers the same window. Kernel, kubelet and containerd lines are interleaved in time order.",
+        "record": "Nov 17 03:04:12 prod-eu1-general-6b4f-xxxx kubelet[2231]: I1117 03:04:12.681119    2231 image_gc_manager.go:383] \"Image garbage collection succeeded\"",
+        "fields": [
+          {
+            "name": "syslog prefix",
+            "example": "Nov 17 03:04:12 <node> kubelet[2231]:",
+            "meaning": "UTC time (no year, no zone), host, process[pid]"
+          },
+          {
+            "name": "klog prefix",
+            "example": "I1117 03:04:12.681119    2231 kubelet.go:2563]",
+            "meaning": "Level I/W/E, `MMDD`, UTC time with µs, pid, source file:line"
+          },
+          {
+            "name": "kubelet structured fields",
+            "example": "pod=\"ns/name\" probe=\"readiness\"",
+            "meaning": "`key=\"value\"` pairs after the quoted message"
+          },
+          {
+            "name": "SyncLoop (PLEG) event",
+            "example": "event={\"ID\":\"<pod uid>\",\"Type\":\"ContainerDied\",\"Data\":\"<container id>\"}",
+            "meaning": "Pod lifecycle event: `ContainerStarted` / `ContainerDied`, with the pod UID and the 64-hex container ID"
+          },
+          {
+            "name": "kernel: <proc> invoked oom-killer",
+            "example": "envoy invoked oom-killer: gfp_mask=…, oom_score_adj=999",
+            "meaning": "First line of a kernel OOM report"
+          },
+          {
+            "name": "kernel: memory: usage …kB, limit …kB",
+            "example": "memory: usage 409600kB, limit 409600kB, failcnt 12",
+            "meaning": "The cgroup's memory usage and limit, in KiB"
+          },
+          {
+            "name": "kernel: oom-kill:constraint=…",
+            "example": "…,oom_memcg=/kubepods.slice/…-pod<uid>.slice/cri-containerd-<container id>.scope,task=envoy,pid=4127",
+            "meaning": "Which cgroup was over its limit: pod UID (with `_` for `-`) and container ID"
+          },
+          {
+            "name": "kernel: Memory cgroup out of memory: Killed process",
+            "example": "Killed process 4127 (envoy) total-vm:…kB, anon-rss:…kB",
+            "meaning": "The process the kernel killed: pid, name and memory, KiB"
+          },
+          {
+            "name": "eviction_manager",
+            "example": "\"Eviction manager: attempting to reclaim\" resourceName=\"ephemeral-storage\"",
+            "meaning": "Kubelet node-pressure eviction: which resource, ranking, which pod"
+          }
+        ],
+        "notes": [
+          "All times are UTC. The syslog prefix has no year or zone; lines sort correctly within one day.",
+          "A kernel OOM kill is a block of lines in the same second: `invoked oom-killer`, `memory:`, `swap:`, `oom-kill:`, `Killed process`. One block = one kill.",
+          "The kernel knows cgroups, container IDs and process names, never pod names; the kubelet's PLEG lines name the pod and carry the same container ID.",
+          "The process name is the binary (`java`, `envoy`…), shared by every workload built on it.",
+          "Kernel memory figures are in kB, which here means KiB (1024 bytes).",
+          "Each node only logs what happened on that node."
+        ]
+      }
     },
     {
       "path": "nodes/prod-eu1-general-6b4f-r7tq.journal.log",
       "format": "syslog + klog (UTC)",
-      "description": "Kernel, kubelet and containerd journal of node `prod-eu1-general-6b4f-r7tq`."
+      "description": "Kernel, kubelet and containerd journal of node `prod-eu1-general-6b4f-r7tq`.",
+      "doc": {
+        "source": "`journalctl -k -u kubelet -u containerd` (plus systemd and chronyd) from one worker node, exported by the platform team. One file per node; each covers the same window. Kernel, kubelet and containerd lines are interleaved in time order.",
+        "record": "Nov 17 03:04:12 prod-eu1-general-6b4f-xxxx kubelet[2231]: I1117 03:04:12.681119    2231 image_gc_manager.go:383] \"Image garbage collection succeeded\"",
+        "fields": [
+          {
+            "name": "syslog prefix",
+            "example": "Nov 17 03:04:12 <node> kubelet[2231]:",
+            "meaning": "UTC time (no year, no zone), host, process[pid]"
+          },
+          {
+            "name": "klog prefix",
+            "example": "I1117 03:04:12.681119    2231 kubelet.go:2563]",
+            "meaning": "Level I/W/E, `MMDD`, UTC time with µs, pid, source file:line"
+          },
+          {
+            "name": "kubelet structured fields",
+            "example": "pod=\"ns/name\" probe=\"readiness\"",
+            "meaning": "`key=\"value\"` pairs after the quoted message"
+          },
+          {
+            "name": "SyncLoop (PLEG) event",
+            "example": "event={\"ID\":\"<pod uid>\",\"Type\":\"ContainerDied\",\"Data\":\"<container id>\"}",
+            "meaning": "Pod lifecycle event: `ContainerStarted` / `ContainerDied`, with the pod UID and the 64-hex container ID"
+          },
+          {
+            "name": "kernel: <proc> invoked oom-killer",
+            "example": "envoy invoked oom-killer: gfp_mask=…, oom_score_adj=999",
+            "meaning": "First line of a kernel OOM report"
+          },
+          {
+            "name": "kernel: memory: usage …kB, limit …kB",
+            "example": "memory: usage 409600kB, limit 409600kB, failcnt 12",
+            "meaning": "The cgroup's memory usage and limit, in KiB"
+          },
+          {
+            "name": "kernel: oom-kill:constraint=…",
+            "example": "…,oom_memcg=/kubepods.slice/…-pod<uid>.slice/cri-containerd-<container id>.scope,task=envoy,pid=4127",
+            "meaning": "Which cgroup was over its limit: pod UID (with `_` for `-`) and container ID"
+          },
+          {
+            "name": "kernel: Memory cgroup out of memory: Killed process",
+            "example": "Killed process 4127 (envoy) total-vm:…kB, anon-rss:…kB",
+            "meaning": "The process the kernel killed: pid, name and memory, KiB"
+          },
+          {
+            "name": "eviction_manager",
+            "example": "\"Eviction manager: attempting to reclaim\" resourceName=\"ephemeral-storage\"",
+            "meaning": "Kubelet node-pressure eviction: which resource, ranking, which pod"
+          }
+        ],
+        "notes": [
+          "All times are UTC. The syslog prefix has no year or zone; lines sort correctly within one day.",
+          "A kernel OOM kill is a block of lines in the same second: `invoked oom-killer`, `memory:`, `swap:`, `oom-kill:`, `Killed process`. One block = one kill.",
+          "The kernel knows cgroups, container IDs and process names, never pod names; the kubelet's PLEG lines name the pod and carry the same container ID.",
+          "The process name is the binary (`java`, `envoy`…), shared by every workload built on it.",
+          "Kernel memory figures are in kB, which here means KiB (1024 bytes).",
+          "Each node only logs what happened on that node."
+        ]
+      }
     },
     {
       "path": "nodes/prod-eu1-general-6b4f-w3zx.journal.log",
       "format": "syslog + klog (UTC)",
-      "description": "Kernel, kubelet and containerd journal of node `prod-eu1-general-6b4f-w3zx`."
+      "description": "Kernel, kubelet and containerd journal of node `prod-eu1-general-6b4f-w3zx`.",
+      "doc": {
+        "source": "`journalctl -k -u kubelet -u containerd` (plus systemd and chronyd) from one worker node, exported by the platform team. One file per node; each covers the same window. Kernel, kubelet and containerd lines are interleaved in time order.",
+        "record": "Nov 17 03:04:12 prod-eu1-general-6b4f-xxxx kubelet[2231]: I1117 03:04:12.681119    2231 image_gc_manager.go:383] \"Image garbage collection succeeded\"",
+        "fields": [
+          {
+            "name": "syslog prefix",
+            "example": "Nov 17 03:04:12 <node> kubelet[2231]:",
+            "meaning": "UTC time (no year, no zone), host, process[pid]"
+          },
+          {
+            "name": "klog prefix",
+            "example": "I1117 03:04:12.681119    2231 kubelet.go:2563]",
+            "meaning": "Level I/W/E, `MMDD`, UTC time with µs, pid, source file:line"
+          },
+          {
+            "name": "kubelet structured fields",
+            "example": "pod=\"ns/name\" probe=\"readiness\"",
+            "meaning": "`key=\"value\"` pairs after the quoted message"
+          },
+          {
+            "name": "SyncLoop (PLEG) event",
+            "example": "event={\"ID\":\"<pod uid>\",\"Type\":\"ContainerDied\",\"Data\":\"<container id>\"}",
+            "meaning": "Pod lifecycle event: `ContainerStarted` / `ContainerDied`, with the pod UID and the 64-hex container ID"
+          },
+          {
+            "name": "kernel: <proc> invoked oom-killer",
+            "example": "envoy invoked oom-killer: gfp_mask=…, oom_score_adj=999",
+            "meaning": "First line of a kernel OOM report"
+          },
+          {
+            "name": "kernel: memory: usage …kB, limit …kB",
+            "example": "memory: usage 409600kB, limit 409600kB, failcnt 12",
+            "meaning": "The cgroup's memory usage and limit, in KiB"
+          },
+          {
+            "name": "kernel: oom-kill:constraint=…",
+            "example": "…,oom_memcg=/kubepods.slice/…-pod<uid>.slice/cri-containerd-<container id>.scope,task=envoy,pid=4127",
+            "meaning": "Which cgroup was over its limit: pod UID (with `_` for `-`) and container ID"
+          },
+          {
+            "name": "kernel: Memory cgroup out of memory: Killed process",
+            "example": "Killed process 4127 (envoy) total-vm:…kB, anon-rss:…kB",
+            "meaning": "The process the kernel killed: pid, name and memory, KiB"
+          },
+          {
+            "name": "eviction_manager",
+            "example": "\"Eviction manager: attempting to reclaim\" resourceName=\"ephemeral-storage\"",
+            "meaning": "Kubelet node-pressure eviction: which resource, ranking, which pod"
+          }
+        ],
+        "notes": [
+          "All times are UTC. The syslog prefix has no year or zone; lines sort correctly within one day.",
+          "A kernel OOM kill is a block of lines in the same second: `invoked oom-killer`, `memory:`, `swap:`, `oom-kill:`, `Killed process`. One block = one kill.",
+          "The kernel knows cgroups, container IDs and process names, never pod names; the kubelet's PLEG lines name the pod and carry the same container ID.",
+          "The process name is the binary (`java`, `envoy`…), shared by every workload built on it.",
+          "Kernel memory figures are in kB, which here means KiB (1024 bytes).",
+          "Each node only logs what happened on that node."
+        ]
+      }
     }
   ],
   "rules": [
@@ -192,7 +1276,7 @@
           "Kubernetes has no `OOMKilled` event: the kernel kills, the kubelet only notices afterwards",
           "Each node has its own journal (UTC): compare all three",
           "A kernel `oom-kill:` line names a container ID, not a pod",
-          "`describe` keeps only the *last* termination, and `get pods` ages are relative"
+          "Each kubectl view remembers only part of the story: think about what each one forgets"
         ],
         "tools": [
           "journal-oom",
@@ -232,9 +1316,9 @@
         "name": "What changed?",
         "goal": "Identify the GitOps commit behind the Helm revision that was running when the OOM kills began.",
         "lookFor": [
-          "`helm history` prints the laptop's local time (UTC+02:00) with no zone",
+          "Put every source on one clock before you compare them",
           "Which revision was live at your stage 1 time?",
-          "Flux logs (UTC) tie every apply to a `main@sha1:` revision",
+          "Flux is the bridge between a git commit and a Helm upgrade",
           "The image tag never changed. So what did?"
         ],
         "tools": [
@@ -276,7 +1360,7 @@
         "goal": "Find the memory limit the OOM-killed containers were actually running with.",
         "lookFor": [
           "Limits and Requests are different numbers, and only one of them gets you OOM-killed",
-          "The kernel prints the cgroup's usage and limit in kB on every OOM kill",
+          "The kernel and the JVM each see the limit from their own side",
           "Compare the JVM's `-Xmx` with the container's limit"
         ],
         "tools": [
@@ -357,7 +1441,7 @@
         "goal": "Name the other team's pod that the kubelet evicted when a node ran out of memory.",
         "lookFor": [
           "One node reported a `MemoryPressure` condition",
-          "`kubectl get pods -A` shows more than one `Evicted` pod: check *why* and *where* each one was evicted",
+          "Not every eviction in the cluster has the same cause: an eviction records why and where",
           "The eviction message says which resource ran low",
           "The scheduler packs pods by their requests, but memory pressure comes from what they actually use"
         ],
@@ -401,7 +1485,7 @@
           "RESTARTS counts every restart: OOM kills **and** liveness-probe kills",
           "Not every OOM kill in the journals belongs to pricing-api",
           "Look at all three nodes",
-          "Each kill is one kernel `oom-kill:` line with a container ID"
+          "Count kills, not restarts and not log lines"
         ],
         "tools": [
           "journal-oom",
@@ -682,7 +1766,7 @@
           "title": "Read one commit's diff",
           "command": "sed -n '/^commit 0599684/,/^commit /p' gitops/git-log-p.txt",
           "syntax": "sed -n '/^commit <sha-prefix>/,/^commit /p' <git-log-file>",
-          "explain": "Prints from that commit's header to the next one. `0599684` is the newest commit (the fix); replace it with the start of any SHA from the list above.",
+          "explain": "Prints from that commit's header to the next one. `0599684` is just the newest commit; replace it with the start of any SHA from the list above.",
           "powershell": "$l = Get-Content gitops\\git-log-p.txt; $i = ($l | Select-String '^commit 0599684').LineNumber; $l[($i - 1)..($i + 80)]",
           "syntaxPowershell": "$l = Get-Content <git-log-file>; $i = ($l | Select-String '^commit <sha-prefix>').LineNumber; $l[($i - 1)..($i + <n>)]"
         },

@@ -50,6 +50,7 @@ import {
 import type { EvidenceFile, PatternPreset } from "../explorer/files";
 import type { SortSpec, WorkerErrorCode, WorkerResponse } from "../explorer/protocol";
 import { T } from "../i18n/strings-tools";
+import { evidenceDoc } from "../components/evidenceDoc";
 import {
   ANALYZE_TABS,
   DEFAULT_PANEL,
@@ -322,6 +323,12 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
   const fileFormat = h("span", { class: "ex-format" });
   // The picked file's description, as a muted line in the pane's title bar (it used to live only in a tooltip).
   const fileDesc = h("p", { class: "ex-file-desc", dir: "auto", hidden: true });
+  // The picked file's documentation (#311), in an end Sheet: what writes it and what each field means.
+  const docBtn = h("button", { class: "btn btn-sm btn-secondary ex-doc-btn", type: "button", hidden: true, title: T().docBtnHint }, T().docBtn);
+  docBtn.addEventListener("click", () => {
+    if (file === null || file.doc === null) return;
+    openSheet({ side: "end", title: T().docTitle(file.path), body: evidenceDoc(file.doc), className: "ex-doc-sheet", returnFocus: () => docBtn });
+  });
   const countEl = h("p", { class: "ex-count" });
   // Step 1 is the quick filter in the toolbar above the log; steps 2..n live under Analyze, Filters (#280).
   const quick = h("div", { class: "ex-quick" });
@@ -410,7 +417,7 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
   // title (the page's one h1) and the way back belong to the workspace (#281).
   const head = h("div", { class: "ex-head" },
     filesBtn,
-    h("div", { class: "ex-head-main" }, h("div", { class: "ex-head-title" }, title, fileFormat), fileDesc),
+    h("div", { class: "ex-head-main" }, h("div", { class: "ex-head-title" }, title, fileFormat, docBtn), fileDesc),
     countEl,
     h("div", { class: "ex-actions" }, matchNav, h("label", { class: "ex-toggle", for: "ex-wrap" }, wrapCb, T().exWrap), moreBtn));
 
@@ -817,6 +824,7 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
     fileDesc.textContent = f.description;
     fileDesc.title = f.description; // one ellipsed line in the title bar; the whole text on hover (and always to screen readers)
     fileDesc.hidden = f.description === "";
+    docBtn.hidden = f.doc === null;
     csvHeader = [];
     jsonBar.hidden = f.mode !== "json";
     count = 0;

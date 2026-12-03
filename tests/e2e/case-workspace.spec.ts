@@ -72,6 +72,8 @@ test("switching tabs keeps the Explorer's file and filters, the Commands search 
   await expect(ui.count(page)).toHaveText(LOADED, { timeout: 60_000 });
   await ui.quick(page).fill("error");
   await expect(page).toHaveURL(/tab=evidence&f=app%2Fmanifest-sync\.log&q=ci%3Aerror/);
+  // the count reads "filtering…" until the worker answers: wait for the filtered count before keeping it
+  await expect(ui.count(page)).toHaveText(/ of [\d,]+ lines?/, { timeout: 60_000 });
   const filtered = await ui.count(page).textContent();
   await page.locator(".ex-viewport").evaluate((el) => (el.scrollTop = 300));
 
