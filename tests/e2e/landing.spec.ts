@@ -23,13 +23,16 @@ test("a visitor on #/ sees the landing: one h1, one primary, every section and t
   await page.goto("/#/");
   const main = page.locator("#app");
   await expect(main.getByRole("heading", { level: 1 })).toHaveCount(1);
-  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Debug realistic production outages, from evidence to root cause.");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText("Find the line.");
   await expect(page).toHaveTitle("IncidentLab: real incidents, real evidence, your RCA");
   await expect(page.locator(".app-frame .btn-primary:visible")).toHaveCount(1);
   await expect(page.locator(".lp-hero .btn-primary")).toHaveText("Play now, no sign-up");
-  await expect(page.locator(".lp-hero").getByRole("link", { name: "Create account" })).toHaveAttribute("href", "#/signup");
+  await expect(page.locator(".lp-hero").getByRole("link", { name: "Set up a class" })).toHaveAttribute("href", "#/classes");
   await expect(page.locator(".lp-hero").getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "#/login");
-  for (const name of ["How it works", "The cases", "What you'll practise", "For teachers and classes"]) {
+  // the story's scenes (#331), in order
+  const scenes = ["Thousands of ordinary lines. One that isn't.", "How a case works", "Read the evidence your way", "For instructors", "The cases", "Find the line."];
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText(scenes);
+  for (const name of scenes) {
     await expect(main.getByRole("heading", { level: 2, name })).toBeVisible();
   }
   // the cases come from the catalog, the start-here case first, each with difficulty, time and stages
@@ -38,6 +41,16 @@ test("a visitor on #/ sees the landing: one h1, one primary, every section and t
   await expect(cards.first()).toContainText(/Easy|Medium|Hard/);
   await expect(cards.first()).toContainText(/min/);
   await expect(page.locator(".lp-teach").getByRole("link", { name: "Set up a class" })).toHaveAttribute("href", "#/classes");
+  // the close: Play now again (secondary), Create account and Sign in
+  const closing = page.locator(".lp-closing");
+  await expect(closing.getByRole("button", { name: "Play now, no sign-up" })).not.toHaveClass(/btn-primary/);
+  await expect(closing.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "#/signup");
+  await expect(closing.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "#/login");
+  // every picture is decorative inside a captioned figure
+  for (const fig of await page.locator(".lp-fig").all()) {
+    await expect(fig.locator(":scope > [aria-hidden=true]")).toHaveCount(1);
+    await expect(fig.locator("figcaption")).not.toBeEmpty();
+  }
   const foot = page.locator(".lp-foot");
   await expect(foot).toContainText("Free · No email · Nothing to install");
   await expect(foot.getByRole("link", { name: "About" })).toHaveAttribute("href", "#/about");
@@ -68,8 +81,9 @@ test("signed in, the landing's one primary goes to the dashboard, and Play now i
   const hero = page.locator(".lp-hero");
   await expect(hero.locator(".btn-primary")).toHaveText("Go to your dashboard");
   await expect(page.locator(".app-frame .btn-primary:visible")).toHaveCount(1);
-  await expect(hero.getByRole("button", { name: "Play now" })).not.toHaveClass(/btn-primary/);
-  await expect(hero.getByRole("link", { name: "Create account" })).toHaveCount(0);
+  await expect(hero.getByRole("link", { name: "Set up a class" })).not.toHaveClass(/btn-primary/);
+  await expect(hero.getByRole("link", { name: "Sign in" })).toHaveCount(0);
+  await expect(page.locator(".lp-closing").getByRole("link", { name: "Go to your dashboard" })).toBeVisible();
   await expect(page.locator(".nav-head .logo")).toHaveAttribute("href", "#/home");
   await hero.getByRole("link", { name: "Go to your dashboard" }).click();
   await expect(page).toHaveURL(/#\/home$/);
@@ -100,7 +114,7 @@ test("the static hero is the landing's first paint and the app's hero takes its 
     const context = await browser.newContext({ javaScriptEnabled: js, viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
     await page.goto("/");
-    const h1 = page.getByRole("heading", { level: 1, name: /debug realistic production outages/i });
+    const h1 = page.getByRole("heading", { level: 1, name: "Find the line." });
     await expect(h1).toBeVisible();
     if (js) await expect(page.locator(".boot-view")).toHaveCount(0); // the app's own hero replaced it
     const placed: Placed = { h1: await h1.boundingBox(), playTop: (await page.locator(".lp-hero .btn-primary:visible").boundingBox())?.y ?? null };
@@ -144,6 +158,33 @@ test("the landing spends only CDN-cached public reads", async ({ page }) => {
   const landing = calls.filter((c) => !c.startsWith("/api/session ") && !c.startsWith("/api/me "));
   expect(landing.length).toBeGreaterThan(0);
   for (const call of landing) expect(call, call).toMatch(/public/);
+});
+
+test("with reduced motion the story is static and final: every scene shown, the line already lit", async ({ browser }) => {
+  for (const motion of ["os", "setting"] as const) {
+    const context = await browser.newContext({ reducedMotion: motion === "os" ? "reduce" : "no-preference" });
+    const page = await context.newPage();
+    await page.addInitScript((m) => {
+      localStorage.setItem("il.lang", "en");
+      if (m === "setting") localStorage.setItem("il.settings", JSON.stringify({ reducedMotion: "reduce" }));
+    }, motion);
+    await page.goto("/#/");
+    await expect(page.locator(".lp-case:not(.is-skeleton)").first()).toBeVisible();
+    const state = await page.evaluate(() => {
+      const op = (sel: string): number[] => [...document.querySelectorAll(sel)].map((el) => Number(getComputedStyle(el).opacity));
+      const scene = document.querySelector<HTMLElement>(".lp-scene");
+      const scroller = document.querySelector<HTMLElement>(".app-content");
+      return {
+        hidden: [...op(".lp-rv"), ...op(".lp-row-lit"), ...op(".lp-line-cap")].filter((o) => o < 1).length,
+        waiting: document.querySelectorAll(".is-waiting").length,
+        animations: document.querySelector(".landing")?.getAnimations({ subtree: true }).filter((a) => !(a.effect?.getComputedTiming().activeDuration === 0)).length ?? -1,
+        tall: (scene?.offsetHeight ?? 0) > (scroller?.clientHeight ?? 0),
+        sticky: scene === null ? "" : getComputedStyle(scene.querySelector(".lp-scene-stick") as Element).position,
+      };
+    });
+    expect(state, motion).toEqual({ hidden: 0, waiting: 0, animations: 0, tall: false, sticky: "static" });
+    await context.close();
+  }
 });
 
 test.describe("the visitor's landing stands on its own (#295)", () => {

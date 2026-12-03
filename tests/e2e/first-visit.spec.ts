@@ -32,7 +32,8 @@ test("index.html has the static hero with an h1 before any script runs", async (
   const html = await res.text();
   const app = html.slice(html.indexOf('id="app"'));
   expect(app).toMatch(/<h1 id="lp-h1" class="lp-title">/);
-  expect(app).toContain("Debug realistic production outages, from evidence to root cause.");
+  expect(app).toContain("Find the line.");
+  expect(app).toContain('href="#/classes"');
   expect(app).toContain('href="#/play"');
   expect(app).toContain("Free · No email · Nothing to install");
   expect(html).toContain('<link rel="canonical" href="https://incidentlab-3am-outage.netlify.app/" />');
@@ -43,7 +44,7 @@ test("without JavaScript the hero still shows, with its call to action", async (
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: /debug realistic production outages/i })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Find the line." })).toBeVisible();
   await expect(page.getByRole("link", { name: "Play now, no sign-up" })).toBeVisible();
   await context.close();
 });
