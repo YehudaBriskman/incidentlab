@@ -56,8 +56,6 @@ const en = {
   toLeaderboard: "Leaderboard",
 
   // home: signed out
-  heroTitle: "Debug realistic production outages, from evidence to root cause.",
-  heroSub: "Hands-on incident puzzles for engineers and student cohorts: logs, metrics, chat and a git repo, one question at a time.",
   ctaCreate: "Create account",
   ctaSignIn: "Sign in",
   // #223: guest play is the one primary action on the landing; it lands in the start-here case

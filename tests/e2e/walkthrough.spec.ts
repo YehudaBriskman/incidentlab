@@ -64,6 +64,9 @@ test("player walkthrough: sign up to first solved stage, then admin sign-in", as
   await test.step("no approval wait: saving the code leads home, to today's incident", async () => {
     await ui.codeSaved(page).click();
     await expect(page).toHaveURL(/#\/home$/); // the dashboard (#279)
+    // A form sign-up opens the first-run welcome (#332) over the dashboard; skip it.
+    await page.getByRole("dialog").getByRole("button", { name: /^(skip|דילוג)$/i }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.goto("/#/home");
     await expect(ui.todayCard(page)).toBeVisible();
     await expect(ui.todayCard(page)).toContainText(/ghost in the network/i);

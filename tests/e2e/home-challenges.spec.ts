@@ -131,7 +131,7 @@ test("signed out: today's case says Play, and the landing offers guest play and 
   // Play now (#223) on the landing (#279) starts a guest and lands in a case; back on home the guest sees the upgrade card
   await page.goto("/#/");
   const intro = page.locator(".lp-hero");
-  await expect(intro.getByRole("link", { name: "Create account" })).toBeVisible();
+  await expect(page.locator(".lp-closing").getByRole("link", { name: "Create account" })).toHaveAttribute("href", "#/signup");
   await intro.getByRole("button", { name: "Play now, no sign-up" }).click();
   await expect(page).toHaveURL(/#\/case\//);
   await page.goto("/#/home");
