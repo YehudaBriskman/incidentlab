@@ -363,9 +363,9 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 .status-pill.is-guest { --pill-fg: var(--text-2); --pill-bg: transparent; }
 .status-pill.is-class-active { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); }
 .status-pill.is-class-archived { --pill-fg: var(--text-2); --pill-bg: transparent; }
-.status-pill.is-event-live { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); }
-.status-pill.is-event-upcoming { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); }
-.status-pill.is-event-none, .status-pill.is-event-open, .status-pill.is-event-ended { --pill-fg: var(--text-2); --pill-bg: transparent; }
+/* The status map (B-07, as the class list): live = info; upcoming, open, ended and none stay neutral. */
+.status-pill.is-event-live { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); }
+.status-pill.is-event-none, .status-pill.is-event-upcoming, .status-pill.is-event-open, .status-pill.is-event-ended { --pill-fg: var(--text-2); --pill-bg: transparent; }
 .owner-class-row.is-archived .owner-class-link { color: var(--text-2); }
 .owner-class-link { font-weight: 600; overflow-wrap: anywhere; }
 .owner-class-table .is-full { color: var(--warning-fg); font-weight: 600; }
@@ -524,9 +524,10 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 .adm-ev-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; font-size: var(--type-prose-size); }
 .adm-ev-clock { margin: var(--space-2) 0 0; }
 .adm-ev-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--text-2); margin-inline-end: var(--space-1); }
-.adm-ev-dot.is-live { background: var(--success-fg); box-shadow: 0 0 0 3px var(--success-bg); }
-.adm-ev-dot.is-soon { background: var(--info-fg); }
-.adm-ev-dot.is-over { background: var(--danger-fg); }
+/* B-07: live = info (filled, with a halo); soon = an info ring; idle and a normally ended event stay neutral. */
+.adm-ev-dot.is-live { background: var(--info-fg); box-shadow: 0 0 0 3px var(--info-bg); }
+.adm-ev-dot.is-soon { background: transparent; box-shadow: inset 0 0 0 2px var(--info-fg); }
+.adm-ev-dot.is-over { background: var(--text-3); }
 .adm-ev-quick { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .adm-ev-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .adm-ev-form .sched-field { min-width: 0; grid-template-columns: minmax(0, 1fr); }

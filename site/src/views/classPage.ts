@@ -198,7 +198,7 @@ function drawEvent(c: ClassDetail, admin: boolean): HTMLElement {
   const drawPhase = (): void => {
     const phase = eventPhase(live, serverNow());
     const [cls, label] =
-      phase.kind === "before" ? ["chip pill-info", TC().eventUpcoming] : phase.kind === "running" ? ["chip pill-success", TC().eventLive] : phase.kind === "over" ? ["chip chip-muted", TC().eventOver] : ["chip", ""];
+      phase.kind === "before" ? ["chip", TC().eventUpcoming] : phase.kind === "running" ? ["chip pill-info", TC().eventLive] : phase.kind === "over" ? ["chip chip-muted", TC().eventOver] : ["chip", ""];
     phaseEl.className = cls;
     phaseEl.textContent = label;
     phaseEl.hidden = label === "";
