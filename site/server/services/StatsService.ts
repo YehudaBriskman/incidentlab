@@ -32,6 +32,11 @@ const NO_HINT_STAGES_FOR_BADGE = 5;
 type Achievement = UserStats["achievements"][number];
 
 const stagesOf = (record: ProgressRecord): StageProgress[] => QUESTION_ORDER.map((q) => record.stages[q]).filter((s) => s !== undefined);
+/**
+ * Help bought on a stage, counted like hints: its hint texts plus the Explorer tip, which is billed on the same
+ * breakdown line and ends the clean bonus (audit C-05).
+ */
+const helpOf = (stage: StageProgress): number => stage.hintsRevealed + (stage.tipRevealed ? 1 : 0);
 const earliest = (values: readonly (string | null | undefined)[]): string | null =>
   values.filter((v): v is string => typeof v === "string").sort()[0] ?? null;
 
@@ -112,7 +117,7 @@ export class StatsService {
       maxScore,
       solved: stages.filter((st) => st.status === "solved").length,
       revealed: stages.filter((st) => st.status === "revealed").length,
-      hintsUsed: stages.reduce((s, st) => s + st.hintsRevealed, 0),
+      hintsUsed: stages.reduce((s, st) => s + helpOf(st), 0),
       commandsRevealed: stages.reduce((s, st) => s + st.commandsRevealed, 0),
       wrongAttempts: stages.reduce((s, st) => s + st.wrongAttempts, 0),
       firstBloods: stages.filter((st) => (st.breakdown?.firstBlood ?? 0) > 0).length,
@@ -167,15 +172,17 @@ export class StatsService {
     const completed = records.filter((r) => r.completedAt !== null);
     const isSpeedrun = (r: ProgressRecord): boolean => {
       const est = this.secrets.cases[r.caseId]?.estMinutes;
-      return est !== undefined && r.setupDoneAt !== null && r.completedAt !== null && Date.parse(r.completedAt) - Date.parse(r.setupDoneAt) <= est * 60_000;
+      // Finished by solving, not by revealing the answers (audit C-04).
+      const solvedAll = stagesOf(r).every((s) => s.status === "solved");
+      return est !== undefined && solvedAll && r.setupDoneAt !== null && r.completedAt !== null && Date.parse(r.completedAt) - Date.parse(r.setupDoneAt) <= est * 60_000;
     };
-    const isCleanCase = (r: ProgressRecord): boolean => stagesOf(r).every((s) => s.status === "solved" && s.hintsRevealed === 0 && s.commandsRevealed === 0);
+    const isCleanCase = (r: ProgressRecord): boolean => stagesOf(r).every((s) => s.status === "solved" && helpOf(s) === 0 && s.commandsRevealed === 0);
 
     add("first-blood", earliest(allStages.filter((s) => (s.breakdown?.firstBlood ?? 0) > 0).map((s) => s.finishedAt)));
     add("clean-case", earliest(completed.filter(isCleanCase).map((r) => r.completedAt)));
     add("speedrun", earliest(completed.filter(isSpeedrun).map((r) => r.completedAt)));
     const noHintSolves = allStages
-      .filter((s) => s.status === "solved" && s.hintsRevealed === 0)
+      .filter((s) => s.status === "solved" && helpOf(s) === 0)
       .map((s) => s.finishedAt)
       .filter((v): v is string => v !== null)
       .sort();
@@ -213,7 +220,7 @@ export class StatsService {
       stagesRevealed: sum((c) => c.revealed),
       hintsUsed: sum((c) => c.hintsUsed),
       commandsRevealed: sum((c) => c.commandsRevealed),
-      stagesNoHints: records.flatMap(stagesOf).filter((s) => s.status === "solved" && s.hintsRevealed === 0).length,
+      stagesNoHints: records.flatMap(stagesOf).filter((s) => s.status === "solved" && helpOf(s) === 0).length,
       wrongAttempts: wrong,
       accuracy: solved + wrong === 0 ? null : Math.round((solved / (solved + wrong)) * 1000) / 1000,
       achievements: this.achievements(records, streak.reachedAt),
@@ -419,7 +426,7 @@ export class StatsService {
               solved: stages.filter((s) => s.status === "solved").length,
               revealed: stages.filter((s) => s.status === "revealed").length,
               avgWrong: round1(average(stages.map((s) => s.wrongAttempts))) ?? 0,
-              avgHints: round1(average(stages.map((s) => s.hintsRevealed))) ?? 0,
+              avgHints: round1(average(stages.map(helpOf))) ?? 0,
             },
           ];
         }),

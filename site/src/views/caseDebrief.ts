@@ -104,7 +104,7 @@ function caseElapsed(player: ProgressView): string {
 }
 
 function totalHints(player: ProgressView): number {
-  return QUESTION_ORDER.reduce((n, id) => n + (player.stages[id]?.hintsRevealed ?? 0), 0);
+  return QUESTION_ORDER.reduce((n, id) => n + (player.stages[id]?.hintsRevealed ?? 0) + (player.stages[id]?.tipRevealed === true ? 1 : 0), 0);
 }
 
 /** The copied share text (plain; the clipboard can't carry isolation). */
