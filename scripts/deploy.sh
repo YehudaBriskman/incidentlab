@@ -15,22 +15,73 @@
 #   3. after deploying, checks for pending data migrations and applies them only with --migrate
 #      (the new code reads old and new shapes, so deploying first is safe).
 #
-# Usage: ./scripts/deploy.sh [--migrate] [--accept-answer-changes]
+# Releases only (#313, docs/RELEASING.md): it deploys a checked-out release tag (HEAD exactly at a vX.Y.Z tag, the
+# tree clean) and refuses anything else. The tag goes into the build stamp (<meta name="build"> "vX.Y.Z (sha)"), into
+# the site's INCIDENTLAB_BUILD / INCIDENTLAB_DEPLOYED_AT (GET /api/version, the admin overview), into the backup's
+# reason (pre-deploy-vX.Y.Z), and into ~/.incidentlab-deploys.log ("<tag> <iso time>"). Roll back by deploying the
+# previous tag: git checkout vX.Y.Z && ./scripts/deploy.sh
+#   --allow-untagged  emergencies only: deploys an untagged or dirty tree with a loud warning, recorded as UNTAGGED
+#                     in the deploy log and the backup's reason.
+#   --dry-run         checks the tag and the tree, prints what it would deploy, and stops: no build, no Netlify.
+#
+# Usage: ./scripts/deploy.sh [--migrate] [--accept-answer-changes] [--allow-untagged] [--dry-run]
 set -euo pipefail
 
 RUN_MIGRATIONS=0
 ACCEPT_ANSWER_CHANGES=0
+ALLOW_UNTAGGED=0
+DRY_RUN=0
 for arg in "$@"; do
   case "$arg" in
     --migrate) RUN_MIGRATIONS=1 ;;
     --accept-answer-changes) ACCEPT_ANSWER_CHANGES=1 ;;
-    -h|--help) sed -n 2,20p "$0"; exit 0 ;;
+    --allow-untagged) ALLOW_UNTAGGED=1 ;;
+    --dry-run) DRY_RUN=1 ;;
+    -h|--help) sed -n 2,30p "$0"; exit 0 ;;
     *) echo "Unknown argument: $arg" >&2; exit 2 ;;
   esac
 done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
+
+# --- 0. releases only (#313): HEAD must be exactly a vX.Y.Z tag, on a clean tree ---
+DEPLOY_LOG="$HOME/.incidentlab-deploys.log"
+BUILD_SHA="$(git rev-parse --short=12 HEAD)"
+TREE_DIRTY="$(git status --porcelain)"
+TAG="$(git tag --points-at HEAD --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1 || true)"
+problem=""
+if [[ -z "$TAG" ]]; then
+  problem="HEAD ($BUILD_SHA) is not a release tag. Cut one with ./scripts/release.sh, then: git checkout vX.Y.Z"
+elif [[ -n "$TREE_DIRTY" ]]; then
+  problem="the working tree has uncommitted changes, so it is not $TAG as released"
+elif [[ "v$(node -p 'require("./site/package.json").version')" != "$TAG" ]]; then
+  problem="site/package.json's version does not match $TAG"
+fi
+if [[ -n "$problem" ]]; then
+  if [[ "$ALLOW_UNTAGGED" -ne 1 ]]; then
+    echo "[deploy] REFUSING: $problem." >&2
+    echo "[deploy] Production runs released tags only (docs/RELEASING.md). Emergencies: --allow-untagged (audited)." >&2
+    exit 1
+  fi
+  TAG=""
+  DEPLOY_NAME="UNTAGGED-$BUILD_SHA${TREE_DIRTY:+-dirty}"
+  echo "[deploy] ############################################################################" >&2
+  echo "[deploy] WARNING: --allow-untagged: $problem." >&2
+  echo "[deploy] Deploying $DEPLOY_NAME. This is recorded in $DEPLOY_LOG and the backup's name." >&2
+  echo "[deploy] Cut a release (./scripts/release.sh) and deploy its tag as soon as you can." >&2
+  echo "[deploy] ############################################################################" >&2
+else
+  DEPLOY_NAME="$TAG"
+  echo "[deploy] deploying release $TAG ($BUILD_SHA)"
+fi
+if [[ "$DRY_RUN" -eq 1 ]]; then
+  echo "[deploy] (dry run) would build with BUILD_TAG=${TAG:-<none>} BUILD_SHA=$BUILD_SHA${TREE_DIRTY:+-dirty}, back up as pre-deploy-$DEPLOY_NAME,"
+  echo "[deploy] (dry run) deploy to Netlify production and record \"$DEPLOY_NAME <time>\" in $DEPLOY_LOG. Nothing was changed."
+  exit 0
+fi
+export BUILD_TAG="${TAG:-none}" # "none": never let vite find a tag on an untagged deploy
+export BUILD_SHA="$BUILD_SHA${TREE_DIRTY:+-dirty}"
 
 # netlify-cli@17 crashes on Node >= 25 (a dependency uses the removed SlowBuffer); 27 runs on Node 26.
 NETLIFY=(npx -y netlify-cli@27)
@@ -86,7 +137,7 @@ fi
 
 # --- 2. backup production data before touching anything ---
 echo "[deploy] backing up production data"
-node --experimental-strip-types "$ROOT/scripts/data.ts" backup --reason pre-deploy || { echo "[deploy] ERROR: backup failed; not deploying" >&2; exit 1; }
+node --experimental-strip-types "$ROOT/scripts/data.ts" backup --reason "pre-deploy-$DEPLOY_NAME" || { echo "[deploy] ERROR: backup failed; not deploying" >&2; exit 1; }
 [[ -d "$ROOT/site/netlify/functions" ]] || { echo "[deploy] ERROR: site/netlify/functions missing" >&2; exit 1; }
 
 # --- ADMIN_KEY: ensure it exists on the site (never echo it) ---
@@ -119,10 +170,27 @@ fi
 unset existing
 
 BUILD_STAMP="$(sed -nE 's/.*<meta name="build" content="([^"]+)".*/\1/p' "$ROOT/site/dist/index.html" | head -n1)"
+if [[ -n "$TAG" && "$BUILD_STAMP" != "$TAG ("* ]]; then
+  echo "[deploy] ERROR: the build stamp '${BUILD_STAMP:-none}' does not name $TAG; not deploying" >&2
+  exit 1
+fi
+
+# GET /api/version and the admin overview read these (server/release.ts). A function's environment is fixed when it
+# is deployed, so they must be set before the deploy; each deploy (and each rollback) carries its own. Informational:
+# a failure here warns and the deploy goes on.
+DEPLOYED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+for pair in "INCIDENTLAB_BUILD=${BUILD_STAMP:-$DEPLOY_NAME}" "INCIDENTLAB_DEPLOYED_AT=$DEPLOYED_AT"; do
+  if ! "${NETLIFY[@]}" env:set "${pair%%=*}" "${pair#*=}" --context production >/dev/null; then
+    echo "[deploy] WARNING: could not set ${pair%%=*} on the site; /api/version will show an older build" >&2
+  fi
+done
+
 echo "[deploy] deploying site/dist + site/netlify/functions (build ${BUILD_STAMP:-unknown})"
 "${NETLIFY[@]}" deploy --prod --no-build --dir=site/dist --functions=site/netlify/functions
 echo "[deploy] live build: ${BUILD_STAMP:-unknown} (check: curl -s <site>/ | grep 'name=\"build\"')"
 cp "$NEW_FP" "$DEPLOYED_FP"
+printf '%s %s%s\n' "$DEPLOY_NAME" "$DEPLOYED_AT" "$([[ -n "$TAG" ]] || echo " --allow-untagged")" >>"$DEPLOY_LOG"
+echo "[deploy] recorded in $DEPLOY_LOG: $(tail -n1 "$DEPLOY_LOG")"
 
 # --- 3. data migrations ---
 set +e
@@ -140,3 +208,6 @@ elif [[ "$migrate_status" -ne 0 ]]; then
   echo "[deploy] WARNING: couldn't check data migrations (exit $migrate_status); the deploy itself succeeded" >&2
 fi
 echo "[deploy] done. Admin dashboard: <site-url>/#/admin (key in $KEY_FILE)"
+if [[ -n "$TAG" ]]; then
+  echo "[deploy] smoke test: node tests/smoke-api.mjs <site-url> $KEY_FILE <today's case> --expect-version $TAG"
+fi

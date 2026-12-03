@@ -33,9 +33,14 @@ node tests/seed-demo.mjs http://localhost:8888  # demo players (password demo-pa
 # E2E (Playwright) against a running local server
 cd tests/e2e && npm ci && CHROMIUM_PATH=/usr/bin/chromium E2E_BASE_URL=http://localhost:8888 \
   ADMIN_KEY=local-admin-key-0123456789 npx playwright test [regressions.spec.ts] [-g "name"]
-node tests/smoke-api.mjs <baseUrl> <adminKeyFile> <case-id>   # API smoke test against any deployment
+node tests/smoke-api.mjs <baseUrl> <adminKeyFile> <case-id> [--expect-version vX.Y.Z]   # API smoke test, any deployment
 
-./scripts/deploy.sh [--migrate] [--accept-answer-changes]     # production deploy (see Data safety)
+# Releases (docs/RELEASING.md): production runs released tags only.
+./scripts/release.sh <patch|minor|major> [--dry-run]           # clean main = origin/main, green CI: bump, tag, push, GitHub release
+git checkout vX.Y.Z && ./scripts/deploy.sh [--migrate] [--accept-answer-changes]   # deploy a tag (see Data safety);
+                                                               # refuses untagged/dirty (--allow-untagged: emergencies, recorded)
+git checkout <previous tag> && ./scripts/deploy.sh             # roll back
+bash tests/release-test.sh                                     # release.sh + deploy.sh gate on a throwaway repo, fake gh
 ```
 
 Gitignored build inputs: `build/` (evidence, evidence zips, case packages, `build/truth/*.json` plaintext answers)
@@ -115,5 +120,6 @@ A deploy does not change any case.
 - **Workflow:**
   - Feature branches merge straight into `main`; there is no `dev` branch.
   - CI (`.github/workflows/ci.yml`) runs `build-all.sh` plus the e2e suite on every PR. It must pass before merge.
-  - Production deploys use `./scripts/deploy.sh`, then the smoke test runs against the live site. Prod may lock
-    players to today's case, so smoke-test that case (`GET /api/today`).
+  - Production deploys a release tag with `./scripts/deploy.sh` (`docs/RELEASING.md`), then the smoke test runs
+    against the live site with `--expect-version <tag>`. Prod may lock players to today's case, so smoke-test that
+    case (`GET /api/today`).

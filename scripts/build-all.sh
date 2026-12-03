@@ -103,11 +103,13 @@ if [[ "$BUILD_SITE" -eq 1 ]]; then
     (cd site && npm run test:server)
     banner "Test: client core            (site: npm run test:client)"
     (cd site && npm run test:client)
+    banner "Test: release.sh + deploy.sh tag gate (tests/release-test.sh; throwaway repo, fake gh)"
+    bash tests/release-test.sh
   else
     echo "[build-all] site has no test:server script; skipping server tests."
   fi
   echo
-  echo "Done. Deploy with: ./scripts/deploy.sh"
+  echo "Done. Release with ./scripts/release.sh, deploy a tag with ./scripts/deploy.sh (docs/RELEASING.md)"
 else
   echo
   echo "Done (site build skipped: --no-site)."
