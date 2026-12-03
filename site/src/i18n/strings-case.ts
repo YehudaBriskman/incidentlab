@@ -70,6 +70,7 @@ const en = {
   hintsAllDone: "Every stage is done. The hints you bought are with each stage on the Question tab.",
   hintsNoneBought: "No hints bought for this stage yet.",
   revealHead: "Stuck for good?",
+  revealGuest: "Guests can buy hints and the Explorer walkthrough, but not reveal answers. Create an account to reveal one: your progress stays.",
   cmdScope: "Show",
   cmdScopeStage: (n: number): string => `This stage (${n})`,
   cmdScopeAll: "All sections",

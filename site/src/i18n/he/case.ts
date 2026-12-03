@@ -67,6 +67,7 @@ export const he: CaseStrings = {
   hintsAllDone: "כל השלבים הושלמו. הרמזים שקניתם מופיעים ליד כל שלב בלשונית \"שאלה\".",
   hintsNoneBought: "עוד לא נקנו רמזים לשלב הזה.",
   revealHead: "תקועים לגמרי?",
+  revealGuest: "אורחים יכולים לקנות רמזים והדרכה ל-Explorer, אבל לא לחשוף תשובות. צרו חשבון כדי לחשוף תשובה: ההתקדמות שלכם נשמרת.",
   cmdScope: "להציג",
   cmdScopeStage: (n: number): string => `השלב הזה (${n})`,
   cmdScopeAll: "כל הפרקים",

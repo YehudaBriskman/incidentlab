@@ -197,3 +197,16 @@ test("guests never appear on a leaderboard, and can't opt in to the global board
   // and its own stats never claim a public rank
   assert.equal((await guest.json(await guest.call("/me/stats"), UserStatsResponseSchema)).stats.rank, null);
 });
+
+test("a guest buys hints and tips but can't reveal an answer until it signs up (owner decision C-12)", async () => {
+  const harness = createHarness();
+  const { guest } = await startGuest(harness);
+  await expectStatus(guest.call("/cases/alpha/setup-done", { body: {} }), 200);
+  await expectStatus(guest.call("/cases/alpha/hint", { body: { questionId: "q1" } }), 200);
+  await expectStatus(guest.call("/cases/alpha/reveal", { body: { questionId: "q1" } }), 403, "guest-reveal");
+  const after = await guest.json(await guest.call("/cases/alpha/progress"), ProgressResponseSchema);
+  assert.equal(after.progress.stages.q1.status, "active", "nothing was revealed");
+  assert.equal(after.progress.stages.q1.revealedAnswer, null);
+  await expectStatus(guest.call("/auth/upgrade", { body: { username: "Revealer", password: "correct-horse" } }), 200);
+  await expectStatus(guest.call("/cases/alpha/reveal", { body: { questionId: "q1" } }), 200);
+});
