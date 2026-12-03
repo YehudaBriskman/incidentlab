@@ -321,3 +321,30 @@ test("the class event form sets tonight's case in one step: the case of the day 
   await expect(owner.page.locator(`#class-case-${CASE_B}`)).toBeChecked();
   await owner.context.close();
 });
+
+test("the projector shows the class announcement and the join code to the class admin; a dead link says so in large type (B-11, B-12)", async ({ browser }, testInfo) => {
+  test.setTimeout(90_000);
+  const owner = await signedIn(browser, "e2epjo");
+  const klass = await createClass(owner, "E2E projector class");
+  await patchClass(owner, klass.id, { event: liveWindow("Projector night", "Stage 3 is the hard one") });
+  await owner.page.setViewportSize({ width: 390, height: 844 });
+  await owner.page.goto(`/#/classboard/${encodeURIComponent(klass.board)}?projector=1`);
+  await expect(owner.page.locator(".lb-proj-note")).toContainText("Stage 3 is the hard one");
+  await expect(owner.page.locator(".lb-proj-join-code")).toHaveText(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+  await axe(owner.page, testInfo, "projector at 390px");
+
+  // A stranger on the same link sees neither.
+  const visitor = await browser.newContext();
+  const vpage = await visitor.newPage();
+  await vpage.goto(`/#/classboard/${encodeURIComponent(klass.board)}?projector=1`);
+  await expect(vpage.getByRole("heading", { level: 1, name: "E2E projector class" })).toBeVisible();
+  await expect(vpage.locator(".lb-proj-join")).toBeHidden();
+  await expect(vpage.locator(".lb-proj-note")).toBeHidden();
+  await visitor.close();
+
+  // A rotated board link: the message, without the scope line.
+  await owner.page.goto(`/#/classboard/not-a-board-token-0000?projector=1`);
+  await expect(owner.page.locator(".lb-gone")).toBeVisible();
+  await expect(owner.page.locator(".lb-case-title")).toBeHidden();
+  await owner.context.close();
+});

@@ -1844,7 +1844,15 @@ body.projector main { padding: 0 4vw 2vh; }
 .is-projector .lb-table .lb-score { color: var(--text-1); }
 .is-projector .lb-table tr.rank-1 > * { background: var(--fill-inset); }
 .is-projector .lb-table tr.rank-1 .lb-name { color: var(--text-1); }
-.is-projector .lb-updated { font-size: 1.8vh; margin-top: 1vh; }
+.is-projector .lb-updated { font-size: 2.4vh; margin-top: 1vh; }
+/* B-11: read across a room: the eyebrow, the dead-link message, the class announcement and the join strip */
+.is-projector .lb-class-eyebrow { font-size: 2.4vh; }
+.is-projector .lb-gone { font-size: 4vh; color: var(--text-1); }
+.is-projector .lb-proj-note { margin-block-end: 1.5vh; }
+.is-projector .lb-proj-note .banner { font-size: 3vh; }
+.is-projector .lb-proj-note .banner-icon { inline-size: 1.25em; block-size: 1.25em; margin-block-start: 0.45em; font-size: inherit; }
+.is-projector .lb-proj-join { font-size: 2.8vh; margin: 1.5vh 0 0; color: var(--text-1); }
+.is-projector .lb-proj-join-code { font-weight: 700; }
 @media (max-width: 640px) { .is-projector .lb-table th, .is-projector .lb-table td { height: auto; padding-block: var(--space-2); } }
 @media (forced-colors: active) {
   .error-summary, .lb-frozen-banner, .toast { border-color: CanvasText; }
