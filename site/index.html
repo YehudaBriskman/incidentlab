@@ -56,39 +56,27 @@
                  takes its place without a shift; keep the two (and the strings in i18n/strings-onboard.ts and
                  strings-landing.ts) in step. settings-boot.js sets the language before paint, marks a signed-in visitor
                  (html[data-signed]: the dashboard call to action instead of the visitor's) and shows the loading card
-                 on every other route (html[data-boot=app]). The example stage is made up, not from any case. -->
+                 on every other route (html[data-boot=app]). The quiet log behind the hero is the app's alone (absolutely placed). -->
             <div class="view boot-view landing">
               <section class="lp-hero" aria-labelledby="lp-h1">
                 <div class="lp-hero-text">
-                  <h1 id="lp-h1" class="lp-title"><span class="boot-t" lang="en">Debug realistic production outages, from evidence to root cause.</span><span class="boot-t" lang="he" dir="rtl">חקרו תקלות פרודקשן מציאותיות, מהראיות ועד שורש הבעיה.</span></h1>
-                  <p class="lp-sub"><span class="boot-t" lang="en">Hands-on incident puzzles for engineers and student cohorts: logs, metrics, chat and a git repo, one question at a time.</span><span class="boot-t" lang="he" dir="rtl">חידות תקלה מעשיות למהנדסים ולכיתות: לוגים, מטריקות, צ'אט ומאגר git, שאלה אחר שאלה.</span></p>
-                  <p class="lp-proof"></p>
+                  <svg class="brand-mark" viewBox="0 0 16 16" width="48" height="48" aria-hidden="true" focusable="false"><rect class="bm-line bm-line-1" x="2" y="2" width="8" height="2" rx="1"/><rect class="bm-line bm-line-2" x="2" y="5" width="5" height="2" rx="1"/><rect class="bm-outlier" x="2" y="8" width="12" height="2" rx="1"/><rect class="bm-line bm-line-4" x="2" y="11" width="7" height="2" rx="1"/></svg>
+                  <h1 id="lp-h1" class="lp-title"><span class="boot-t" lang="en">Find the line.</span><span class="boot-t" lang="he" dir="rtl">מצאו את השורה.</span></h1>
+                  <p class="lp-sub"><span class="boot-t" lang="en">Work a realistic outage from the evidence: the logs, metrics, chat and git history of one bad night, six questions, and one line that explains it.</span><span class="boot-t" lang="he" dir="rtl">חקרו תקלה מציאותית מתוך הראיות: הלוגים, המטריקות, הצ'אט והיסטוריית ה-git של לילה רע אחד, שש שאלות, ושורה אחת שמסבירה הכול.</span></p>
                   <div class="lp-actions-slot">
                     <div class="lp-actions lp-actions-out">
                       <a class="btn btn-primary btn-lg lp-play" href="#/play"><span class="boot-t" lang="en">Play now, no sign-up</span><span class="boot-t" lang="he" dir="rtl">לשחק עכשיו, בלי הרשמה</span></a>
-                      <a class="btn btn-lg lp-create" href="#/signup"><span class="boot-t" lang="en">Create account</span><span class="boot-t" lang="he" dir="rtl">פתיחת חשבון</span></a>
+                      <a class="btn btn-lg lp-class" href="#/classes"><span class="boot-t" lang="en">Set up a class</span><span class="boot-t" lang="he" dir="rtl">לפתוח כיתה</span></a>
                       <a class="lp-signin hit-link" href="#/login"><span class="boot-t" lang="en">Sign in</span><span class="boot-t" lang="he" dir="rtl">כניסה</span></a>
                     </div>
                     <div class="lp-actions lp-actions-in">
                       <a class="btn btn-primary btn-lg lp-go" href="#/home"><span class="boot-t" lang="en">Go to your dashboard</span><span class="boot-t" lang="he" dir="rtl">למסך הבית שלכם</span></a>
-                      <a class="btn btn-lg lp-play" href="#/play"><span class="boot-t" lang="en">Play now</span><span class="boot-t" lang="he" dir="rtl">לשחק עכשיו</span></a>
+                      <a class="btn btn-lg lp-class" href="#/classes"><span class="boot-t" lang="en">Set up a class</span><span class="boot-t" lang="he" dir="rtl">לפתוח כיתה</span></a>
                     </div>
                   </div>
                   <p class="lp-trust"><span class="boot-t" lang="en">Free · No email · Nothing to install</span><span class="boot-t" lang="he" dir="rtl">בחינם · בלי אימייל · בלי להתקין כלום</span></p>
+                  <p class="lp-proof"></p>
                 </div>
-                <figure class="lp-shot" aria-labelledby="lp-shot-cap">
-                  <div class="lp-term">
-                    <div class="lp-term-bar" dir="ltr"><span class="lp-term-dots" aria-hidden="true"></span><span class="lp-term-path">evidence/orders.log</span></div>
-                    <pre class="lp-term-body" dir="ltr"><code><span class="lp-log-cmd">$ grep -nE 'WARN|ERROR|PAGE' orders.log</span><span class="lp-log"><span class="lp-log-n">2041</span> 03:12:04 orders WARN  pool 58/64</span><span class="lp-log is-hit"><span class="lp-log-n">2057</span> 03:12:07 orders ERROR pool exhausted</span><span class="lp-log"><span class="lp-log-n">2058</span> 03:12:07 edge   ERROR 502 /checkout</span><span class="lp-log"><span class="lp-log-n">2090</span> 03:12:31 pager  PAGE  p99 &gt; 4s</span></code></pre>
-                    <div class="lp-term-q">
-                      <p class="lp-q-stage"><span class="boot-t" lang="en">Stage 2 of 6</span><span class="boot-t" lang="he" dir="rtl">שלב 2 מתוך 6</span></p>
-                      <p class="lp-q-text"><span class="boot-t" lang="en">Which service ran out of database connections first?</span><span class="boot-t" lang="he" dir="rtl">איזה שירות נשאר ראשון בלי חיבורים למסד הנתונים?</span></p>
-                      <p class="lp-q-answer"><span class="lp-q-label"><span class="boot-t" lang="en">Your answer</span><span class="boot-t" lang="he" dir="rtl">התשובה שלכם</span></span><bdi class="lp-q-value" dir="ltr">orders</bdi></p>
-                      <p class="lp-q-result"><span aria-hidden="true">✓ </span><span class="boot-t" lang="en">Correct. Stage 3 is open.</span><span class="boot-t" lang="he" dir="rtl">נכון. שלב 3 פתוח.</span></p>
-                    </div>
-                  </div>
-                  <figcaption id="lp-shot-cap" class="lp-shot-cap"><span class="boot-t" lang="en">A stage from a case: search the evidence, then answer the question.</span><span class="boot-t" lang="he" dir="rtl">שלב מתוך תיק: מחפשים בראיות, ואז עונים על השאלה.</span></figcaption>
-                </figure>
               </section>
             </div>
             <!-- Every other route's first paint (#237): its skeleton, the same markup as routeSkeleton() in

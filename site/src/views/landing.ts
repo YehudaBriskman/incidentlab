@@ -1,27 +1,33 @@
-// The landing page at #/ (#279), for everyone: what IncidentLab is, how a case works, the cases, what you practise,
-// what a teacher gets, and a footer with the trust line and the About and Privacy links. The dashboard lives at
-// #/home (views/home.ts).
+// The landing page at #/ (#279, #331), for everyone: the brand story "Find the line." told in seven scenes as the page
+// scrolls. 1 the hero; 2 a log that scrolls past until the outlier lights up; 3 how a case works (the evidence
+// pack, six questions in order, help that costs points); 4 the Explorer and the Toolbox; 5 for instructors
+// (classes, live events, the projector board); 6 the cases from the public catalog; 7 a closing call to action
+// and the footer. The pictures are drawn in DOM and SVG from made-up data (landingFigures.ts).
 // - Visitors: one primary, "Play now, no sign-up" (a guest, straight into the start-here case, lib/playNow.ts),
-//   Create account as a secondary button and Sign in as a text link.
-// - Signed-in players and guests: "Go to your dashboard" (#/home) is the one primary, Play now is secondary.
+//   "Set up a class" secondary and Sign in as a text link; Create account is in the closing scene.
+// - Signed-in players and guests: "Go to your dashboard" (#/home) is the one primary, Set up a class secondary.
 // site/index.html paints the same hero before the app boots (both languages and both call-to-action sets;
 // public/settings-boot.js picks one), so the app's hero takes its place without a shift. Keep the two in step.
+// Motion (landing.css): CSS scroll-driven animations where they run, else a reveal-once fallback
+// (landingMotion.ts); compositor-only, no scroll-jacking, and with reduced motion the page is static and final.
 // API budget: only CDN-cached public reads (the catalog, /api/today and the public board), each once per load.
 import "../landing.css";
-import type { LeaderboardResponse, TodayResponse } from "../../shared/contract";
+import { SCORING, type LeaderboardResponse, type TodayResponse } from "../../shared/contract";
 import type { CaseSummary } from "../content/catalog-schema";
 import { caseSummaries, catalogFailed, catalogReady, reloadCatalog, startHereCaseId } from "../content/load";
 import { fetchLeaderboard } from "../lib/api";
 import { listNode, nameNode } from "../lib/bidi";
 import { h, setChildren, type Child } from "../lib/dom";
 import { likelySignedIn, loadToday, onAccountChange } from "../lib/session";
-import { TL, practiceItems, teachItems } from "../i18n/strings-landing";
+import { TL } from "../i18n/strings-landing";
 import { TO } from "../i18n/strings-onboard";
 import { TS } from "../i18n/strings-shell";
-import { brandLockup } from "../components/brand";
+import { brandLockup, brandMark } from "../components/brand";
 import { buildLine } from "../components/buildLine";
 import type { ViewResult } from "../shell/types";
 import { difficultyCell, playNowButton } from "./home";
+import { boardFigure, explorerFigure, heroLog, ledgerFigure, lineScene, packFigure, stagesFigure, toolboxFigure } from "./landingFigures";
+import { revealOnce } from "./landingMotion";
 
 /** Players fewer than this on the public board: the proof line says only how many cases there are (no weak numbers). */
 const PROOF_MIN_PLAYERS = 5;
@@ -32,41 +38,6 @@ const publicBoard = (): Promise<LeaderboardResponse | null> => (boardOnce ??= fe
 
 /* ================= the hero (same markup as the static copy in site/index.html) ================= */
 
-/** The example stage's log lines: [line number, time, source, level, message], the matching line marked. */
-const LOG_LINES: readonly (readonly [string, string, string, string, string])[] = [
-  ["2041", "03:12:04", "orders", "WARN ", "pool 58/64"],
-  ["2057", "03:12:07", "orders", "ERROR", "pool exhausted"],
-  ["2058", "03:12:07", "edge  ", "ERROR", "502 /checkout"],
-  ["2090", "03:12:31", "pager ", "PAGE ", "p99 > 4s"],
-];
-const HIT_LINE = "2057";
-
-/** The hero's picture of the product: a terminal pane with the evidence, then the stage's question and answer. */
-function heroFigure(): HTMLElement {
-  const lines = LOG_LINES.map(([n, time, src, level, msg]) =>
-    h("span", { class: n === HIT_LINE ? "lp-log is-hit" : "lp-log" }, h("span", { class: "lp-log-n" }, n), ` ${time} ${src} ${level} ${msg}`),
-  );
-  return h(
-    "figure",
-    { class: "lp-shot", "aria-labelledby": "lp-shot-cap" },
-    h(
-      "div",
-      { class: "lp-term" },
-      h("div", { class: "lp-term-bar", dir: "ltr" }, h("span", { class: "lp-term-dots", "aria-hidden": "true" }), h("span", { class: "lp-term-path" }, "evidence/orders.log")),
-      h("pre", { class: "lp-term-body", dir: "ltr" }, h("code", {}, h("span", { class: "lp-log-cmd" }, "$ grep -nE 'WARN|ERROR|PAGE' orders.log"), lines)),
-      h(
-        "div",
-        { class: "lp-term-q" },
-        h("p", { class: "lp-q-stage" }, TL().figureStage),
-        h("p", { class: "lp-q-text" }, TL().figureQuestion),
-        h("p", { class: "lp-q-answer" }, h("span", { class: "lp-q-label" }, TL().figureAnswerLabel), h("bdi", { class: "lp-q-value", dir: "ltr" }, "orders")),
-        h("p", { class: "lp-q-result" }, h("span", { "aria-hidden": "true" }, "✓ "), TL().figureResult),
-      ),
-    ),
-    h("figcaption", { id: "lp-shot-cap", class: "lp-shot-cap" }, TL().figureCaption),
-  );
-}
-
 /** The hero's calls to action: visitors play now; signed-in players and guests go to their dashboard. */
 function heroActions(signedIn: boolean): HTMLElement {
   if (signedIn) {
@@ -74,47 +45,95 @@ function heroActions(signedIn: boolean): HTMLElement {
       "div",
       { class: "lp-actions lp-actions-in" },
       h("a", { class: "btn btn-primary btn-lg lp-go", href: "#/home" }, TL().goDashboard),
-      playNowButton("btn btn-lg lp-play", TL().playSecondary),
+      h("a", { class: "btn btn-lg lp-class", href: "#/classes" }, TL().heroClass),
     );
   }
   return h(
     "div",
     { class: "lp-actions lp-actions-out" },
     playNowButton("btn btn-primary btn-lg lp-play", TO().playNow),
-    h("a", { class: "btn btn-lg lp-create", href: "#/signup" }, TO().ctaCreate),
+    h("a", { class: "btn btn-lg lp-class", href: "#/classes" }, TL().heroClass),
     h("a", { class: "lp-signin hit-link", href: "#/login" }, TO().signInLink),
   );
 }
 
-/* ================= the sections ================= */
+/* ================= the scenes ================= */
 
-function section(id: string, cls: string, title: string, ...body: Child[]): HTMLElement {
-  return h("section", { class: `lp-section ${cls}`, "aria-labelledby": id }, h("h2", { id, class: "lp-h2" }, title), body);
+/** A scene's heading block: the h2 and its lead, revealed as one. */
+function head(id: string, title: string, lead: string | null): HTMLElement {
+  return h("div", { class: "lp-head lp-rv" }, h("h2", { id, class: "lp-h2" }, title), lead === null ? null : h("p", { class: "lp-lead" }, lead));
 }
 
+function scene(id: string, cls: string, ...body: Child[]): HTMLElement {
+  return h("section", { class: `lp-section ${cls}`, "aria-labelledby": id }, body);
+}
+
+/** A figure with its title and text under it; `i` staggers the reveal. */
+function feature(i: number, fig: HTMLElement, title: string, body: string): HTMLElement {
+  return h("div", { class: "lp-feature lp-rv", style: `--i: ${i}` }, fig, h("h3", { class: "lp-h3" }, title), h("p", { class: "lp-feature-body" }, body));
+}
+
+/** 2: the log scrolls past until the outlier lights up. Tall only where it is scroll-driven (landing.css). */
+function lineSection(): HTMLElement {
+  return h(
+    "section",
+    { class: "lp-section lp-scene", "aria-labelledby": "lp-line-h" },
+    h("div", { class: "lp-scene-stick" }, h("div", { class: "lp-scene-text" }, h("h2", { id: "lp-line-h", class: "lp-h2 lp-h2-big" }, TL().lineTitle), h("p", { class: "lp-lead" }, TL().lineLead)), lineScene()),
+  );
+}
+
+/** 3: how a case works. */
 function howSection(): HTMLElement {
-  const steps = [
-    [TL().how1Title, TL().how1Body],
-    [TL().how2Title, TL().how2Body],
-    [TL().how3Title, TL().how3Body],
-  ] as const;
-  return section(
+  return scene(
     "lp-how-h",
     "lp-how",
-    TL().howTitle,
+    head("lp-how-h", TL().howTitle, TL().howLead),
     h(
-      "ol",
-      { class: "lp-steps" },
-      steps.map(([title, body], i) => h("li", { class: "lp-step" }, h("span", { class: "lp-step-n", "aria-hidden": "true" }, String(i + 1)), h("h3", { class: "lp-h3" }, title), h("p", {}, body))),
+      "div",
+      { class: "lp-trio" },
+      feature(0, packFigure(), TL().packTitle, TL().packBody),
+      feature(1, stagesFigure(), TL().stagesTitle, TL().stagesBody),
+      feature(2, ledgerFigure(), TL().helpTitle, TL().helpBody),
     ),
   );
 }
 
+/** 4: the Explorer and the Toolbox. */
+function toolsSection(): HTMLElement {
+  return scene(
+    "lp-tools-h",
+    "lp-tools",
+    head("lp-tools-h", TL().toolsTitle, TL().toolsLead),
+    h("div", { class: "lp-duo" }, feature(0, explorerFigure(), TL().explorerTitle, TL().explorerBody), feature(1, toolboxFigure(), TL().toolboxTitle, TL().toolboxBody(SCORING.COMMAND_COST))),
+  );
+}
+
+/** 5: for instructors. */
+function teachSection(): HTMLElement {
+  const points = [
+    [TL().teachClasses, TL().teachClassesBody],
+    [TL().teachEvents, TL().teachEventsBody],
+    [TL().teachBoard, TL().teachBoardBody],
+  ] as const;
+  return scene(
+    "lp-teach-h",
+    "lp-teach",
+    h(
+      "div",
+      { class: "lp-teach-text" },
+      head("lp-teach-h", TL().teachTitle, TL().teachLead),
+      h("ul", { class: "lp-points" }, points.map(([title, body], i) => h("li", { class: "lp-rv", style: `--i: ${i + 1}` }, h("h3", { class: "lp-h3" }, title), h("p", {}, body)))),
+      h("p", { class: "lp-teach-cta lp-rv", style: "--i: 4" }, h("a", { class: "btn btn-lg", href: "#/classes" }, TL().teachCta)),
+    ),
+    h("div", { class: "lp-teach-fig lp-rv", style: "--i: 1" }, boardFigure()),
+  );
+}
+
 /** One case as a card: the title links to the case; difficulty, time, stages and a few tags. */
-function caseCard(c: CaseSummary, startHere: boolean): HTMLElement {
+function caseCard(c: CaseSummary, startHere: boolean, i: number): HTMLElement {
   return h(
     "li",
-    { class: `lp-case${startHere ? " is-start" : ""}`, "data-case": c.id },
+    { class: `lp-case lp-rv${startHere ? " is-start" : ""}`, "data-case": c.id, style: `--i: ${i % 3}` },
     startHere ? h("p", { class: "chip lp-case-start" }, TO().startHereTitle) : null,
     h("h3", { class: "lp-h3 lp-case-title" }, h("a", { class: "lp-case-link", href: `#/case/${encodeURIComponent(c.id)}` }, nameNode(c.title))),
     h("p", { class: "lp-case-sub" }, c.subtitle),
@@ -152,6 +171,7 @@ export function landingView(): ViewResult {
 
 let activeRender: symbol | null = null;
 let accountChanged: (() => void) | null = null;
+let stopReveal: (() => void) | null = null;
 onAccountChange(() => accountChanged?.());
 
 function renderLanding(root: HTMLElement): void {
@@ -165,56 +185,43 @@ function renderLanding(root: HTMLElement): void {
   let board: LeaderboardResponse | null = null;
   let loaded = false;
 
+  // 1: the hero. The same markup as index.html's static copy; the quiet log behind it is the app's alone and is
+  // absolutely placed, so adding it moves nothing.
   const proof = h("p", { class: "lp-proof", "aria-label": TO().proofLabel });
   const actionsSlot = h("div", { class: "lp-actions-slot" }, heroActions(signedIn));
   const hero = h(
     "section",
     { class: "lp-hero", "aria-labelledby": "lp-h1" },
+    heroLog(),
     h(
       "div",
       { class: "lp-hero-text" },
-      h("h1", { id: "lp-h1", class: "lp-title" }, TO().heroTitle),
-      h("p", { class: "lp-sub" }, TO().heroSub),
-      proof,
+      brandMark(48),
+      h("h1", { id: "lp-h1", class: "lp-title" }, TL().heroTitle),
+      h("p", { class: "lp-sub" }, TL().heroLead),
       actionsSlot,
       h("p", { class: "lp-trust" }, TO().ctaNote),
+      proof,
     ),
-    heroFigure(),
   );
 
+  // 6: the cases
   const caseList = h("ul", { class: "lp-cases", "aria-busy": "true" }, caseSkeleton(), caseSkeleton(), caseSkeleton());
   const caseNote = h("div", { class: "lp-cases-note" });
-  const cases = section(
+  const cases = scene(
     "lp-cases-h",
     "lp-cases-sec",
-    TL().casesTitle,
-    h("p", { class: "lp-lead" }, TL().casesLead),
+    head("lp-cases-h", TL().casesTitle, TL().casesLead),
     caseList,
     caseNote,
     h("p", { class: "lp-more" }, h("a", { class: "hit-link", href: "#/cases" }, TL().casesAll)),
   );
 
-  const practice = section(
-    "lp-practice-h",
-    "lp-practice",
-    TL().practiceTitle,
-    h("ul", { class: "lp-skills" }, practiceItems().map((p) => h("li", { class: "lp-skill" }, h("h3", { class: "lp-h3" }, p.title), h("p", {}, p.body)))),
-  );
-
-  const teach = section(
-    "lp-teach-h",
-    "lp-teach",
-    TL().teachTitle,
-    h("p", { class: "lp-lead" }, TL().teachLead),
-    h("ul", { class: "lp-teach-list" }, teachItems().map((t) => h("li", {}, h("h3", { class: "lp-h3" }, t.title), h("p", {}, t.body)))),
-    h("p", { class: "lp-teach-cta" }, h("a", { class: "btn btn-lg", href: "#/classes" }, TL().teachCta)),
-  );
-
-  const closingSlot = h("div", { class: "lp-closing" });
+  // 7: the close and the footer
+  const closingSlot = h("div", { class: "lp-closing lp-rv" });
   const footer = h(
     "footer",
     { class: "lp-foot", "aria-label": TL().footerLabel },
-    closingSlot,
     h("p", { class: "lp-foot-brand" }, brandLockup({ size: 24, descriptor: TS().brandDescriptor })),
     h("p", { class: "lp-foot-trust" }, TO().ctaNote),
     h(
@@ -228,13 +235,24 @@ function renderLanding(root: HTMLElement): void {
     buildLine("lp-foot-tag"),
   );
 
-  setChildren(root, hero, howSection(), cases, practice, teach, footer);
+  setChildren(root, hero, lineSection(), howSection(), toolsSection(), teachSection(), cases, closingSlot, footer);
 
+  // The closing scene's buttons are secondary: the hero holds the page's one primary.
   const drawClosing = (): void => {
     setChildren(
       closingSlot,
-      h("h2", { class: "lp-h2", id: "lp-closing-h" }, signedIn ? TL().closingTitleIn : TL().closingTitle),
-      signedIn ? h("a", { class: "btn btn-lg", href: "#/home" }, TL().goDashboard) : playNowButton("btn btn-lg lp-play-again", TO().playNow),
+      brandMark(40),
+      h("h2", { class: "lp-h2 lp-h2-big", id: "lp-closing-h" }, signedIn ? TL().closingTitleIn : TL().closingTitle),
+      signedIn ? null : h("p", { class: "lp-lead" }, TL().closingLead),
+      signedIn
+        ? h("div", { class: "lp-actions" }, h("a", { class: "btn btn-lg", href: "#/home" }, TL().goDashboard))
+        : h(
+            "div",
+            { class: "lp-actions" },
+            playNowButton("btn btn-lg lp-play-again", TO().playNow),
+            h("a", { class: "btn btn-lg lp-create", href: "#/signup" }, TL().closingCreate),
+            h("a", { class: "lp-signin hit-link", href: "#/login" }, TO().signInLink),
+          ),
     );
   };
 
@@ -262,7 +280,7 @@ function renderLanding(root: HTMLElement): void {
     const list = released();
     const startId = startHereCaseId(today?.releasedCaseIds ?? null);
     setChildren(caseNote, list.length === 0 ? h("p", { class: "lp-empty" }, TL().casesEmpty) : null);
-    setChildren(caseList, landingOrder(list, startId).map((c) => caseCard(c, c.id === startId)));
+    setChildren(caseList, landingOrder(list, startId).map((c, i) => caseCard(c, c.id === startId, i)));
   };
 
   function load(): void {
@@ -299,4 +317,6 @@ function renderLanding(root: HTMLElement): void {
 
   drawClosing();
   load();
+  stopReveal?.();
+  stopReveal = revealOnce(root);
 }
