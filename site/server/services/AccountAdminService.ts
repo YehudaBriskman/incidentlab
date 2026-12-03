@@ -88,10 +88,13 @@ export class AccountAdminService {
     this.assertId(accountId);
     const found = await this.repos.accounts.get(accountId);
     if (!found) throw new AppError(404, "account not found");
-    // Rejecting keeps the session: the player then sees the "not approved" screen instead of a silent
-    // sign-out. Every case route already refuses rejected accounts, and they can't sign in again.
+    // A ban ends every session of the account (audit C-08; API.md "Accounts and sessions"): an open session could
+    // otherwise still change the password or read its stats. The player learns of the ban, with the reason, at the
+    // next sign-in, which answers 403 "rejected" once the password is right.
     const banReason = status === "rejected" && reason !== null && reason.length > 0 ? reason : null;
-    const account = { ...found.data, status, banReason, decidedAt: this.now().toISOString() };
+    const endsSessions = status === "rejected" && found.data.status !== "rejected";
+    const sessionEpoch = endsSessions ? found.data.sessionEpoch + 1 : found.data.sessionEpoch;
+    const account = { ...found.data, status, banReason, sessionEpoch, decidedAt: this.now().toISOString() };
     if (!(await this.repos.accounts.saveIfMatch(account, found.etag))) throw new AppError(409, "concurrent update, please retry");
     this.onBoardChange();
     return toAccountView(account);

@@ -94,7 +94,7 @@ test("requireAuthor: admin and approved authors pass; players, pending authors a
   assert.equal(principal.kind === "player" ? principal.account.id : null, dana.id);
 
   await h.admin(`/admin/accounts/${dana.id}/reject`, { body: {} });
-  await rejectsWith(h.auth.requireAuthor(dana.token), 403, "rejected");
+  await rejectsWith(h.auth.requireAuthor(dana.token), 401, "signed-out"); // a ban ends the sessions (audit C-08)
 
   const admin = h.client();
   await admin.call("/auth/login", { body: { username: "admin", password: ADMIN_KEY } });
