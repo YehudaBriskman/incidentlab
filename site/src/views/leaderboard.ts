@@ -17,7 +17,8 @@ import { caseSummaries, caseSummary } from "../content/load";
 import { ApiError, fetchLeaderboard } from "../lib/api";
 import { boardPollDecision, boardSignature } from "../lib/boardPoll";
 import { nearWindow, searchEntries, unrankedReason } from "../lib/boardView";
-import { cachedMyClasses, fetchClassBoard } from "../lib/class-api";
+import { cachedMyClasses, fetchClass, fetchClassBoard, formatClassCode, joinLink } from "../lib/class-api";
+import { banner } from "../lib/overlay";
 import { ownGains, withOwnGains } from "../lib/own-score";
 import { TC } from "../i18n/strings-classes";
 import { dataTable, type Column } from "../components/dataTable";
@@ -261,6 +262,11 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
     );
   };
   const subEl = h("p", { class: "muted small lb-sub" });
+  // B-11: what a live room needs on the big screen, for a viewer who may read them (a member sees the class's
+  // announcement, an admin also the join code). The public board answer never carries either (#228).
+  const projNoteEl = h("div", { class: "lb-proj-note", hidden: true });
+  const projJoinEl = h("p", { class: "lb-proj-join", hidden: true });
+  let projExtrasFor: string | null = null;
   // Shown once the board stops polling after 15 idle minutes; Resume polls at once and starts the clock again.
   const resumeBtn = h("button", { type: "button", class: "btn btn-sm" }, TB().lbResume);
   const pausedEl = h("div", { class: "lb-paused", hidden: true }, h("p", { class: "muted small" }, TB().lbIdlePaused), resumeBtn);
@@ -297,6 +303,10 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
     className = data.className;
     syncClassOptions();
     drawEvent();
+    if (projector && projExtrasFor !== data.classId) {
+      projExtrasFor = data.classId;
+      void loadProjectorExtras(data.classId);
+    }
   };
   /** The signed-in player's role in this board's class (from the cached My classes list), for the unranked note. */
   let myClassRole: "admin" | "member" | null = null;
@@ -317,6 +327,32 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
       () => undefined,
     );
   };
+  /** B-11: the class's announcement and join code for the projector, once per open, when the viewer may see them. */
+  async function loadProjectorExtras(classId: string): Promise<void> {
+    if (cachedAccount() === null) return;
+    const detail = await fetchClass(classId).catch((): null => null);
+    if (detail === null || !root.contains(body)) return;
+    const a = detail.event?.announcement ?? null;
+    const text = a === null ? "" : getLang() === "he" && (a.textHe ?? "").trim() !== "" ? (a.textHe ?? "") : a.text;
+    if (text.trim() !== "") {
+      setChildren(projNoteEl, banner({ tone: a?.level === "warning" ? "warning" : "info", text, dismissible: false, label: TC().projAnnouncement }).el);
+      projNoteEl.hidden = false;
+    }
+    const code = detail.admin?.joinCode;
+    if (code !== undefined && detail.status === "active") {
+      setChildren(
+        projJoinEl,
+        h("span", { class: "lb-proj-join-label" }, TC().projJoin),
+        " ",
+        h("bdi", { class: "lb-proj-join-link", dir: "ltr" }, joinLink(code)),
+        " · ",
+        h("span", {}, TC().projJoinCode),
+        " ",
+        h("bdi", { class: "mono lb-proj-join-code", dir: "ltr" }, formatClassCode(code)),
+      );
+      projJoinEl.hidden = false;
+    }
+  }
   let lastFrozen: string | null | undefined; // undefined = not drawn yet
   let lastData: LeaderboardResponse | null = null;
   /** boardSignature of the last drawn answer: an unchanged poll draws nothing (null: draw the next one). */
@@ -499,6 +535,8 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
         },
         caption: projector ? `${caption} · ${TG().lbTop(PROJECTOR_ROWS)}` : caption,
         className: "lb-table",
+        // B-12: a wide board scrolls sideways on a narrow screen: a named, focusable region
+        regionLabel: caption,
         extraRows: mine,
       }).element,
     );
@@ -543,7 +581,9 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
         pollTimer = null;
         dead = true;
         body.setAttribute("aria-busy", "false");
-        setChildren(body, h("p", { class: "muted lb-empty", role: "alert" }, TC().boardGone));
+        // B-11: on the projector the message is read across the room, and the scope line means nothing any more.
+        titleSub.hidden = true;
+        setChildren(body, h("p", { class: "muted lb-empty lb-gone", role: "alert" }, TC().boardGone));
         return;
       }
       // no board drawn yet (only the skeleton): say so; a later failure keeps the last board on screen
@@ -585,9 +625,11 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
       sinceEl,
       viewStatusEl,
       frozenRegion,
+      projector ? projNoteEl : null,
       body,
       pausedRegion,
       subEl,
+      projector ? projJoinEl : null,
       updatedEl,
       projector ? projectorLink : null,
     ),

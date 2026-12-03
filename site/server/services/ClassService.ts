@@ -391,9 +391,10 @@ export class ClassService {
     const access = await this.access(actor, classId);
     if (!access.isAdmin) throw new AppError(403, "only class admins can do that", { code: "not-class-admin" });
     const rows = await this.classes.listMembers(classId);
-    const views = await mapWithConcurrency(rows, async ({ accountId, member }) => {
+    const views = await mapWithConcurrency(rows, async ({ accountId, member }): Promise<ClassMember | null> => {
       const account = await this.repos.accounts.get(accountId);
-      return account ? this.toMember(accountId, account.data.username, member) : null;
+      // B-17: an instructor sees that a student is banned from the site (why they cannot sign in), never the reason
+      return account ? { ...this.toMember(accountId, account.data.username, member), banned: account.data.status === "rejected" } : null;
     });
     return views
       .filter((m): m is ClassMember => m !== null)

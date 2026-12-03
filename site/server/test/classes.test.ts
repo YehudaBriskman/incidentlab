@@ -145,7 +145,15 @@ test("join by code is active at once and idempotent; approval mode makes a pendi
 
   const members = ClassMembersResponseSchema.parse(await (await owner.call(`/classes/${cls.id}/members`)).json()).members;
   assert.deepEqual(members.map((m) => [m.username, m.role, m.status, m.isOwner]), [["Owner", "admin", "active", true], ["Bob", "member", "active", false], ["Cleo", "member", "pending", false]]);
-  assert.deepEqual(Object.keys(members[0] ?? {}).sort(), ["accountId", "decidedAt", "isOwner", "joinedAt", "role", "status", "username"], "usernames only, nothing else of the account");
+  assert.deepEqual(Object.keys(members[0] ?? {}).sort(), ["accountId", "banned", "decidedAt", "isOwner", "joinedAt", "role", "status", "username"], "usernames only (and the ban flag, B-17), nothing else of the account");
+  assert.deepEqual(members.map((m) => m.banned), [false, false, false]);
+  // B-17: a site ban shows as a flag (never the reason)
+  const bobRecord = await kv.get(`account:${bob.id}`);
+  assert.ok(bobRecord);
+  await kv.set(`account:${bob.id}`, { ...(bobRecord.data as Record<string, unknown>), status: "rejected", banReason: "spam" });
+  const afterBan = ClassMembersResponseSchema.parse(await (await owner.call(`/classes/${cls.id}/members`)).json()).members;
+  assert.equal(afterBan.find((m) => m.username === "Bob")?.banned, true);
+  assert.ok(!JSON.stringify(afterBan).includes("spam"), "the reason stays with the site owner");
 
   await expectStatus(owner.call(`/classes/${cls.id}/members/${cleo.id}/approve`, { body: {} }), 200);
   assert.equal((await detailOf(cleo.call(`/classes/${cls.id}`))).membership?.status, "active");

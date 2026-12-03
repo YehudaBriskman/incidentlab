@@ -876,7 +876,13 @@ main.app-content {
 /* #228: on case routes every banner is one line; More/Less (a disclosure, only when the text is cut) shows the rest */
 .announce-stack { display: contents; }
 .banner.is-compact, :root[data-boot-compact] .boot-notice { flex-wrap: nowrap; align-items: center; }
-.banner.is-compact .banner-text, :root[data-boot-compact] .boot-notice .banner-text { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.banner.is-compact .banner-text, :root[data-boot-compact] .boot-notice .banner-text { flex: 1 1 0; white-space: nowrap; overflow: hidden; }
+/* The clip and the ellipsis sit on the dir=auto text itself, not on the paragraph (which inherits the UI's
+   direction): an English announcement in the Hebrew UI is cut at its own end, never at its start (B-02).
+   match-parent keeps a short text where the UI's start is. */
+.banner.is-compact .banner-text-body, :root[data-boot-compact] .boot-notice .banner-text-body {
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: match-parent;
+}
 .banner.is-compact .banner-actions { flex-wrap: nowrap; }
 .banner-more { flex: none; margin-block: var(--space-1); }
 /* #237: an announcement that arrives on a page already on screen floats over its bottom edge instead of pushing it
@@ -1116,7 +1122,8 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
 :is(.toast, .banner)[data-tone="warning"] { --tone-fg: var(--warning-fg); --tone-bg: var(--warning-bg); }
 :is(.toast, .banner)[data-tone="error"] { --tone-fg: var(--danger-fg); --tone-bg: var(--danger-bg); }
 .toast-host {
-  position: fixed; z-index: var(--z-toast); inset-inline-end: var(--space-4); inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  /* B-10: --announce-dock-h (shell/frame.ts) lifts the toasts above a docked announcement instead of over it */
+  position: fixed; z-index: var(--z-toast); inset-inline-end: var(--space-4); inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom, 0px) + var(--announce-dock-h, 0px));
   display: flex; flex-direction: column; gap: var(--space-2); inline-size: min(var(--toast-size), calc(100vw - 2 * var(--space-4))); pointer-events: none;
 }
 .toast {
@@ -1205,6 +1212,7 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
 .pill-success, .chip-completed { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); }
 .pill-warning { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); }
 .pill-info { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); }
+.pill-danger { --pill-fg: var(--danger-fg); --pill-bg: var(--danger-bg); }
 .chip-muted { --pill-fg: var(--text-2); }
 
 /* ============ table: one header style ============ */
@@ -1227,6 +1235,8 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
 .case-head { padding: var(--space-2) 0 var(--space-5); border-bottom: 1px solid var(--edge-subtle); margin-bottom: var(--space-6); }
 .back-link { display: inline-flex; align-items: center; min-block-size: var(--target-min); color: var(--text-2); text-decoration: none; font-size: var(--type-small-size); }
 .back-link:hover { color: var(--accent-text); }
+/* B-24: a full touch target in both directions (short labels such as "Classes" were narrower than 44px) */
+@media (pointer: coarse) { .back-link { min-inline-size: var(--target-min); } }
 .player-tag { color: var(--text-2); overflow-wrap: anywhere; }
 .player-tag strong { color: var(--text-1); }
 
@@ -1837,7 +1847,15 @@ body.projector main { padding: 0 4vw 2vh; }
 .is-projector .lb-table .lb-score { color: var(--text-1); }
 .is-projector .lb-table tr.rank-1 > * { background: var(--fill-inset); }
 .is-projector .lb-table tr.rank-1 .lb-name { color: var(--text-1); }
-.is-projector .lb-updated { font-size: 1.8vh; margin-top: 1vh; }
+.is-projector .lb-updated { font-size: 2.4vh; margin-top: 1vh; }
+/* B-11: read across a room: the eyebrow, the dead-link message, the class announcement and the join strip */
+.is-projector .lb-class-eyebrow { font-size: 2.4vh; }
+.is-projector .lb-gone { font-size: 4vh; color: var(--text-1); }
+.is-projector .lb-proj-note { margin-block-end: 1.5vh; }
+.is-projector .lb-proj-note .banner { font-size: 3vh; }
+.is-projector .lb-proj-note .banner-icon { inline-size: 1.25em; block-size: 1.25em; margin-block-start: 0.45em; font-size: inherit; }
+.is-projector .lb-proj-join { font-size: 2.8vh; margin: 1.5vh 0 0; color: var(--text-1); }
+.is-projector .lb-proj-join-code { font-weight: 700; }
 @media (max-width: 640px) { .is-projector .lb-table th, .is-projector .lb-table td { height: auto; padding-block: var(--space-2); } }
 @media (forced-colors: active) {
   .error-summary, .lb-frozen-banner, .toast { border-color: CanvasText; }
@@ -1976,7 +1994,7 @@ th[aria-sort="ascending"] .dt-sort-icon, th[aria-sort="descending"] .dt-sort-ico
   .dt-wrap .dt-stack.data-table > thead tr { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0; margin: 0; border: 0; border-radius: 0; background: none; }
   .dt-wrap .dt-stack.data-table > thead th { position: static; display: block; block-size: auto; padding: 0; border: 0; background: none; box-shadow: none; font-size: var(--type-small-size); font-weight: 500; }
   .dt-wrap .dt-stack.data-table > thead th:not(:has(button, input)) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .dt-wrap .dt-stack.data-table > thead .dt-sort { min-block-size: var(--target-min); padding-inline: var(--space-3); border-radius: var(--radius-pill); background: var(--level-2); box-shadow: var(--surface-lift); color: var(--text-2); }
+  .dt-wrap .dt-stack.data-table > thead .dt-sort { min-block-size: var(--target-min); min-inline-size: var(--target-min); justify-content: center; padding-inline: var(--space-3); border-radius: var(--radius-pill); background: var(--level-2); box-shadow: var(--surface-lift); color: var(--text-2); }
   .dt-wrap .dt-stack.data-table > thead th[aria-sort="ascending"] .dt-sort, .dt-wrap .dt-stack.data-table > thead th[aria-sort="descending"] .dt-sort { background: var(--accent-soft); color: var(--accent-text); }
   .dt-wrap .dt-stack.data-table > thead .dt-select { display: inline-flex; align-items: center; min-block-size: var(--target-min); }
   /* home has its own Sort select above the cards: no second sort bar */

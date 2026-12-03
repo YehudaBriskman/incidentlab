@@ -985,6 +985,8 @@ export const ClassMemberSchema = z.object({
   isOwner: z.boolean(),
   joinedAt: z.string(),
   decidedAt: z.string().nullable(),
+  /** additive (B-17): the site owner banned the account (GET members only; the status, never the reason) */
+  banned: z.boolean().optional(),
 });
 export type ClassMember = z.infer<typeof ClassMemberSchema>;
 

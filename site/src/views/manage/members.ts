@@ -215,7 +215,7 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
   const pagerEl = h("nav", { class: "acct-pager", "aria-label": T().admPagerLabel }, pageRangeEl, h("span", { class: "acct-pager-buttons" }, prevBtn, nextBtn));
   const acctSortSelect = h(
     "select",
-    { class: "admin-input", "aria-label": T().admSortLabel },
+    { class: "admin-input", "aria-label": T().admSortUsersLabel },
     h("option", { value: "rank" }, T().admSortRank),
     h("option", { value: "newest" }, T().admSortNewest),
     h("option", { value: "seen" }, T().admSortSeen),
@@ -356,8 +356,9 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
             content: h(
               "div",
               { class: "acct-detail-inner" },
-              h("p", { class: "admin-label" }, T().admPerCaseTitle(a.username)),
-              caseStatsTable(a.cases),
+              h("p", { class: "admin-label", id: `acct-detail-title-${a.accountId}` }, T().admPerCaseTitle(a.username)),
+              // B-08: its own keyboard-reachable scroller, so a wide per-case table never widens the users table.
+              h("div", { class: "acct-detail-scroll", role: "region", tabindex: "0", "aria-labelledby": `acct-detail-title-${a.accountId}` }, caseStatsTable(a.cases)),
               h("p", { class: "muted small acct-detail-meta" }, acctExtras(a)),
             ),
           }
@@ -549,7 +550,7 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
       return;
     }
     if (page.accounts.length === 0) {
-      setChildren(acctTableEl, h("p", { class: "muted admin-empty-small" }, T().admNoMatch));
+      setChildren(acctTableEl, h("p", { class: "muted admin-empty-small" }, T().admNoUserMatch));
       return;
     }
     acctNow = Date.now();

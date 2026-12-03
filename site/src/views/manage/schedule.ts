@@ -53,6 +53,11 @@ export type SchedulePanel = {
   barVisible(): boolean;
   /** Hides the "saved" note. */
   clearNote(): void;
+  /**
+   * The schedule was saved elsewhere (the class event form sets the event's case of the day, B-05): it becomes the
+   * saved copy, and the draft too unless it has unsaved edits.
+   */
+  adopt(saved: Schedule): void;
 };
 
 const cloneSchedule = (s: Schedule): Schedule => ({ ...s, days: { ...s.days } });
@@ -176,7 +181,9 @@ export function createSchedulePanel(opts: ScheduleOptions): SchedulePanel {
   }
 
   function caseOptions(selected: string | null, emptyLabel: string): HTMLOptionElement[] {
-    const released = opts.today()?.releasedCaseIds ?? [];
+    // B-20: one order in every calendar (the site's and each class's), by title in the reader's language
+    const collator = new Intl.Collator(locale());
+    const released = [...(opts.today()?.releasedCaseIds ?? [])].sort((a, b) => collator.compare(caseTitle(a), caseTitle(b)));
     const options = [h("option", { value: "", selected: selected === null }, emptyLabel)];
     for (const id of released) options.push(h("option", { value: id, selected: id === selected }, caseTitle(id)));
     if (selected !== null && !released.includes(selected)) {
@@ -351,6 +358,12 @@ export function createSchedulePanel(opts: ScheduleOptions): SchedulePanel {
     barVisible,
     clearNote: () => {
       sch.msg = null;
+    },
+    adopt: (saved) => {
+      if (sch.server === null) return; // not loaded yet: the first load reads the new copy
+      const keep = dirty();
+      sch.server = cloneSchedule(saved);
+      if (!keep) sch.draft = cloneSchedule(saved);
     },
   };
 }

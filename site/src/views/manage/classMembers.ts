@@ -41,6 +41,8 @@ export type ClassMembersOptions = {
   memberLimit(): number | null;
   /** How people join (a tile): with the code at once, or with approval. */
   joinMode(): "code" | "approval" | null;
+  /** Whether co-admins are ranked on the class board (the class setting, #232); false when unknown. */
+  boardIncludesAdmins?(): boolean;
   /** Open password reset requests of active members (#254); null before the first load or when it failed. */
   resetRequests: Slot<readonly ClassResetRequest[] | null>;
   /** #230: the invite panel (link, code, QR), shown first on the tab. */
@@ -57,9 +59,11 @@ export type ClassMembersPanel = {
   render(): void;
 };
 
-export function roleChip(m: Pick<ClassMember, "role" | "isOwner">): HTMLElement {
-  if (m.isOwner) return h("span", { class: "chip pill-info" }, TC().roleOwner);
-  return m.role === "admin" ? h("span", { class: "chip pill-info" }, TC().roleAdmin) : h("span", { class: "chip" }, TC().roleMember);
+export function roleChip(m: Pick<ClassMember, "role" | "isOwner"> & { readonly banned?: boolean }): HTMLElement {
+  const role = m.isOwner ? h("span", { class: "chip pill-info" }, TC().roleOwner) : m.role === "admin" ? h("span", { class: "chip pill-info" }, TC().roleAdmin) : h("span", { class: "chip" }, TC().roleMember);
+  if (m.banned !== true) return role;
+  // B-17: why the student cannot sign in (the site owner's ban; the reason stays with the owner)
+  return h("span", { class: "class-role-cell" }, role, " ", h("span", { class: "chip pill-danger", title: TC().bannedHelp }, TC().banned));
 }
 
 export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembersPanel {
@@ -169,8 +173,57 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     }
   }
 
-  const approve = (m: ClassMember): Promise<void> => run(m, () => opts.api.approve(m.accountId));
+  /**
+   * B-18: one approve says so in the requests' status line (Approve all already did) and moves focus to the next
+   * request's Approve button, or to the requests heading when none is left (the clicked row is gone).
+   */
+  async function approve(m: ClassMember): Promise<void> {
+    const order = (opts.members.get() ?? []).filter((x) => x.status === "pending").map((x) => x.accountId);
+    await run(m, () => opts.api.approve(m.accountId));
+    if (roleStatus(m.accountId) !== "active") return;
+    bulkStatusEl.textContent = TCT().approvedOne(m.username);
+    const at = order.indexOf(m.accountId);
+    const nextId = [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))].find((id) => roleStatus(id) === "pending");
+    const next = nextId === undefined ? null : requestsEl.querySelector<HTMLElement>(`.class-request[data-id="${nextId}"] .class-req-approve`);
+    const heading = host.container.querySelector<HTMLElement>("#class-requests-title");
+    (next ?? (heading?.isConnected === true && heading.offsetParent !== null ? heading : host.container.querySelector<HTMLElement>("#class-members-title")))?.focus();
+  }
+  const roleStatus = (accountId: string): ClassMember["status"] | null => opts.members.get()?.find((x) => x.accountId === accountId)?.status ?? null;
   const setRole = (m: ClassMember, role: ClassRole): Promise<void> => run(m, () => opts.api.setRole(m.accountId, role));
+
+  /**
+   * B-03: a role change says what it does to the class board. Promoting asks first (the student leaves the
+   * board unless the class ranks its admins), and either change ends with a toast; promoting offers Undo.
+   */
+  function askPromote(m: ClassMember, returnKey: string): void {
+    const ranked = opts.boardIncludesAdmins?.() === true;
+    void host
+      .askConfirm({
+        title: TC().makeAdminTitle(m.username),
+        body: ranked ? TC().makeAdminBodyRanked : TC().makeAdminBody,
+        confirmLabel: TC().makeAdminConfirm(m.username),
+        cancelLabel: TC().cancel,
+        tone: "primary",
+        returnFocus: () => host.menuTriggerEl(returnKey) ?? host.container.querySelector<HTMLElement>("#class-members-title"),
+      })
+      .then(async (ok) => {
+        if (!ok) return;
+        await setRole(m, "admin");
+        if (roleOf(m.accountId) !== "admin") return;
+        toast({
+          tone: "success",
+          text: ranked ? TC().madeAdminRanked(m.username) : TC().madeAdmin(m.username),
+          action: { label: TC().undo, run: () => void demote(m) },
+        });
+      });
+  }
+
+  async function demote(m: ClassMember): Promise<void> {
+    await setRole(m, "member");
+    if (roleOf(m.accountId) === "member") toast({ tone: "success", text: TC().madeMember(m.username) });
+  }
+
+  const roleOf = (accountId: string): ClassRole | null => opts.members.get()?.find((x) => x.accountId === accountId)?.role ?? null;
 
   /** Remove (or decline) asks first; the confirm stays busy until the call settles. */
   function askRemove(m: ClassMember, returnKey: string): void {
@@ -196,8 +249,8 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     const key = `cm:${m.accountId}`;
     const items: MenuItem[] = [];
     for (const action of memberActions(opts.caller(), m)) {
-      if (action === "promote") items.push({ label: TC().makeAdmin, run: () => void setRole(m, "admin") });
-      if (action === "demote") items.push({ label: TC().makeMember, run: () => void setRole(m, "member") });
+      if (action === "promote") items.push({ label: TC().makeAdmin, run: () => askPromote(m, key) });
+      if (action === "demote") items.push({ label: TC().makeMember, run: () => void demote(m) });
       if (action === "remove") items.push({ label: TC().remove, tone: "danger", run: () => askRemove(m, key) });
     }
     return items;
@@ -240,7 +293,7 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
   function requestRow(m: ClassMember): HTMLLIElement {
     const isBusy = busy.has(m.accountId);
     const can = memberActions(opts.caller(), m);
-    const approveBtn = h("button", { type: "button", class: "btn btn-sm", "aria-disabled": isBusy ? "true" : null }, TC().approve);
+    const approveBtn = h("button", { type: "button", class: "btn btn-sm class-req-approve", "aria-disabled": isBusy ? "true" : null }, TC().approve);
     approveBtn.addEventListener("click", () => {
       if (!busy.has(m.accountId)) void approve(m);
     });
@@ -365,7 +418,8 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     // Members are the players (#284): the count Live's "of n members" uses; admins have their own tile.
     setChildren(
       tilesEl,
-      tile(TC().tileMembers, fmtInt(active.length - admins), limit === null ? undefined : TC().tileMembersSub(limit)),
+      // B-06: the tile says "Students" (admins are not counted), and its context line the places the cap counts.
+      tile(TC().tileMembers, fmtInt(active.length - admins), limit === null ? undefined : TC().tileMembersSub(active.length + pending.length, limit)),
       tile(TC().tileAdmins, fmtInt(admins)),
       tile(TC().tileRequests, fmtInt(pending.length)),
       tile(TC().tileJoin, opts.joinMode() === "approval" ? TC().joinByApproval : TC().joinByCode),
@@ -389,7 +443,7 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
       h(
         "section",
         { class: "panel admin-panel class-requests-panel", "aria-labelledby": "class-requests-title" },
-        headWithHint(h("h2", { class: "admin-h2", id: "class-requests-title" }, TC().requestsTitle, " ", requestCountEl), TC().requestsHint),
+        headWithHint(h("h2", { class: "admin-h2", id: "class-requests-title", tabindex: "-1" }, TC().requestsTitle, " ", requestCountEl), TC().requestsHint),
         h("p", { class: "muted small admin-hint is-touch-only" }, TC().requestsHint),
         refreshBar,
         bulkBar,

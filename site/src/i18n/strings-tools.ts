@@ -1,6 +1,7 @@
 // UI strings for the tool views: evidence explorer (views/explorer.ts, explorer/files.ts) and admin dashboard (views/admin.ts).
 import { defineStrings } from "./i18n";
 import { plural, type PluralForms } from "../lib/plural";
+import type { CaseDetail } from "../lib/audit-case-detail";
 
 const pl = (n: number, forms: PluralForms, shown?: string): string => plural("en", n, forms, shown);
 
@@ -415,6 +416,8 @@ const en = {
   admShareLink: "Share this link with the class:",
   admCopyLink: "Copy link",
   admNoMatch: "No players match that search.",
+  admNoUserMatch: "No users match that search.",
+  admSortUsersLabel: "Sort users",
   admClose: "Close (Esc)",
   admNoPlayersBoard: "No players yet.",
   admUnknownError: "unknown error",
@@ -434,6 +437,7 @@ const en = {
   admApprove: "Approve",
   admReject: "Reject",
   admRevoke: "Ban",
+  admBanItem: "Ban…",
   admMakeAuthor: "Make author",
   admRemoveAuthor: "Remove author role",
   admAuthorPill: "Author",
@@ -584,7 +588,7 @@ const en = {
   admCopyCode: "Copy code",
   admSaveFailed: (msg: string) => `Could not save: ${msg}`,
   admLoadSectionFailed: (msg: string) => `Could not load: ${msg}`,
-  admTabEvent: "Site announcement",
+  admTabEvent: "Site event",
   admTabAudit: "Audit log",
   admEventTitle: "Live event",
   admEventName: "Event name",
@@ -629,6 +633,25 @@ const en = {
   admAuditSomeone: "Someone",
   admAuditGoneClass: "a deleted class",
   admAuditDefault: "default",
+  /** B-15: a case or upload audit detail in words (lib/audit-case-detail.ts reads the server's sentence) */
+  admAuditCaseDetail: (d: CaseDetail): string => {
+    switch (d.kind) {
+      case "upload":
+        return `upload started, ${pl(d.chunks, { one: "# chunk", other: "# chunks" })} to send`;
+      case "draft":
+        return `draft v${d.version} stored${d.answersChanged ? ", answer key changed" : ""}`;
+      case "published":
+        return `v${d.version} published (${d.previous === null ? "first publish" : `was v${d.previous}`})${d.answersAccepted ? ", answer changes accepted" : ""}${d.private ? ", private" : ""}`;
+      case "submitted":
+        return d.version === null ? "submitted for review" : `v${d.version} submitted for review (the public version stays live)`;
+      case "reviewed":
+        return `${d.approved ? "approved, now public" : "rejected"}${d.note === "" ? "" : `: ${d.note}`}`;
+      case "trashed":
+        return "moved to the trash";
+      case "restored":
+        return `restored as ${d.status}`;
+    }
+  },
   admAuditUnknown: "{actor}: {code}",
   admAuditRole: (r: string) => ({ admin: "class admin", member: "member", author: "author", player: "player", "author (request granted)": "author (request granted)" } as Record<string, string>)[r] ?? r,
   admAuditClassField: (f: string) =>

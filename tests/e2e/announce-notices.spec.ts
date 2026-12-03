@@ -139,6 +139,42 @@ test("a case-scoped announcement shows only on that case, as one line with More,
   }
 });
 
+test("in Hebrew an English-only announcement folded to one line keeps its start and is cut at its own end (B-02)", async ({ page, request }) => {
+  const restore = await keepSiteEvent(request);
+  try {
+    const long = `Stage 3 is the hard one. Look at the export before you grep, then compare the clocks of both hosts ${Date.now()}`;
+    await setSiteAnnouncement(request, { text: long, level: "info", caseId: CASE_A });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem("il.lang", "he"));
+    await page.goto(`/#/case/${CASE_A}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", "he");
+    const banner = banners(page).filter({ hasText: "Stage 3 is the hard one" });
+    await expect(banner).toHaveClass(/is-compact/);
+    const body = banner.locator(".banner-text-body");
+    const geo = await body.evaluate((el) => {
+      const range = document.createRange();
+      const node = el.firstChild;
+      if (node === null) return null;
+      range.setStart(node, 0);
+      range.setEnd(node, 1);
+      const first = range.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      const css = getComputedStyle(el);
+      return { dir: css.direction, overflow: css.textOverflow, cut: el.scrollWidth > el.clientWidth, firstLeft: first.left, boxLeft: box.left, boxRight: box.right };
+    });
+    expect(geo).not.toBeNull();
+    if (geo === null) return;
+    expect(geo.dir).toBe("ltr");
+    expect(geo.overflow).toBe("ellipsis");
+    expect(geo.cut).toBe(true);
+    // the "S" of "Stage" is inside the visible box
+    expect(geo.firstLeft).toBeGreaterThanOrEqual(geo.boxLeft - 1);
+    expect(geo.firstLeft).toBeLessThan(geo.boxRight);
+  } finally {
+    await restore();
+  }
+});
+
 test("a class note scoped to a case shows on that case's page, not on home", async ({ browser }, testInfo) => {
   const teacher = await signedIn(browser, "e2ecn-t");
   const member = await signedIn(browser, "e2ecn-m");

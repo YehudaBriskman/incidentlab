@@ -2,7 +2,7 @@
 // attributes only — never innerHTML.
 // Sections: Users (search, filters and paging on the server; ban, roles, class limits, resets, trash)
 // · Classes (every class, member limits, archive) · Live (one case, polled) · Stats (per case) · Global daily case
-// (the site schedule) · Site announcement (the site-wide clock, freeze and banner) · Audit log, plus a Reviews link
+// (the site schedule) · Site event (the site-wide clock, freeze and banner) · Audit log, plus a Reviews link
 // (the owner's review queue) with its count.
 // Budget (docs/DATA.md): only Live and the site announcement poll (every 5 s, visible tabs). Users, Classes, Stats
 // and Audit read a lot on the server, so they load on demand: opening the section, a search or filter, a page, an
@@ -27,7 +27,7 @@ import {
   type UserStats,
 } from "../../shared/contract";
 import { cachedCase } from "../content/load";
-import { cachedEvent, serverNow as publicServerNow } from "../lib/event";
+import { adoptEvent, cachedEvent, serverNow as publicServerNow } from "../lib/event";
 import { dataTable } from "../components/dataTable";
 import { h, setChildren, type Child } from "../lib/dom";
 import { loadErrorText } from "../lib/errors";
@@ -1204,7 +1204,14 @@ function renderAdmin(root: HTMLElement, side: AdminSide): void {
   const eventForm = createEventPanel({
     host,
     panel: tabPanels.get("event") ?? container,
-    api: { load: fetchEvent, save: saveEvent },
+    api: {
+      load: fetchEvent,
+      save: async (ev) => {
+        const res = await saveEvent(ev);
+        adoptEvent(res.event); // B-09: the top bar's chip shows the new window at once
+        return res;
+      },
+    },
     isActive: () => state.tab === "event",
     carried: carry?.event ?? null,
     onSaved: () => clearSavedNoteLater(),

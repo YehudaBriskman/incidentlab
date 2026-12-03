@@ -33,6 +33,7 @@
 }
 .admin-info:hover { background: var(--fill-track); color: var(--text-1); }
 .admin-hint.is-touch-only { display: none; }
+.reset-requests-panel.is-empty .admin-hint.is-touch-only { display: none; }
 @media (hover: none) {
   .admin-info { display: none; }
   .admin-hint.is-touch-only { display: block; }
@@ -363,9 +364,9 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 .status-pill.is-guest { --pill-fg: var(--text-2); --pill-bg: transparent; }
 .status-pill.is-class-active { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); }
 .status-pill.is-class-archived { --pill-fg: var(--text-2); --pill-bg: transparent; }
-.status-pill.is-event-live { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); }
-.status-pill.is-event-upcoming { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); }
-.status-pill.is-event-none, .status-pill.is-event-open, .status-pill.is-event-ended { --pill-fg: var(--text-2); --pill-bg: transparent; }
+/* The status map (B-07, as the class list): live = info; upcoming, open, ended and none stay neutral. */
+.status-pill.is-event-live { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); }
+.status-pill.is-event-none, .status-pill.is-event-upcoming, .status-pill.is-event-open, .status-pill.is-event-ended { --pill-fg: var(--text-2); --pill-bg: transparent; }
 .owner-class-row.is-archived .owner-class-link { color: var(--text-2); }
 .owner-class-link { font-weight: 600; overflow-wrap: anywhere; }
 .owner-class-table .is-full { color: var(--warning-fg); font-weight: 600; }
@@ -398,7 +399,10 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 .acct-row.is-expanded > :is(td, th) { background: var(--fill-inset); }
 .admin-table tr.acct-detail:hover > td,
 .acct-detail > td { background: var(--fill-inset); padding-top: 0; }
-.acct-detail-inner { padding-block: var(--space-1) var(--space-2); padding-inline: var(--space-5) 0; overflow-x: auto; }
+/* B-08: width 0 + min-width 100% keeps the detail out of the users table's width (it scrolls on its own, below). */
+.acct-detail-inner { padding-block: var(--space-1) var(--space-2); padding-inline: var(--space-5) 0; inline-size: 0; min-inline-size: 100%; box-sizing: border-box; }
+.acct-detail-scroll { max-inline-size: 100%; overflow-x: auto; contain: inline-size; }
+.acct-detail-scroll .admin-subtable td:first-child { white-space: nowrap; }
 .admin-subtable { font-size: var(--type-label-size); }
 .admin-subtable thead th { position: static; background: transparent; }
 .case-status.is-completed { color: var(--success-fg); font-weight: 600; }
@@ -524,9 +528,10 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
 .adm-ev-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; font-size: var(--type-prose-size); }
 .adm-ev-clock { margin: var(--space-2) 0 0; }
 .adm-ev-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--text-2); margin-inline-end: var(--space-1); }
-.adm-ev-dot.is-live { background: var(--success-fg); box-shadow: 0 0 0 3px var(--success-bg); }
-.adm-ev-dot.is-soon { background: var(--info-fg); }
-.adm-ev-dot.is-over { background: var(--danger-fg); }
+/* B-07: live = info (filled, with a halo); soon = an info ring; idle and a normally ended event stay neutral. */
+.adm-ev-dot.is-live { background: var(--info-fg); box-shadow: 0 0 0 3px var(--info-bg); }
+.adm-ev-dot.is-soon { background: transparent; box-shadow: inset 0 0 0 2px var(--info-fg); }
+.adm-ev-dot.is-over { background: var(--text-3); }
 .adm-ev-quick { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .adm-ev-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .adm-ev-form .sched-field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -676,12 +681,14 @@ html.admin-savebar-open :is(main.app-content, .admin-tabpanel) { scroll-padding-
   .tiles-toggle { display: flex; }
   .tiles-fold.is-folded .admin-tiles { display: none; }
   .admin-tiles { gap: var(--space-2); }
-  /* Two lines per player: name and reasons, then the stage; Jump on the end. */
-  .help-item { grid-template-columns: minmax(0, 1fr) auto auto; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); }
+  /* Three lines per player: the name alone (it says WHO needs help, so it never shares
+     its line with the reason pills, which could squeeze it to one letter, B-01), then the
+     reasons, wrapping, then the stage; Jump on the end. */
+  .help-item { grid-template-columns: minmax(0, 1fr) auto; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); }
   .help-name { grid-column: 1; grid-row: 1; }
-  .help-reasons { grid-column: 2; grid-row: 1; }
-  .help-stage { grid-column: 1 / span 2; grid-row: 2; }
-  .help-jump { grid-column: 3; grid-row: 1 / span 2; }
+  .help-reasons { grid-column: 1; grid-row: 2; justify-content: flex-start; }
+  .help-stage { grid-column: 1; grid-row: 3; }
+  .help-jump { grid-column: 2; grid-row: 1 / span 3; }
   /* Cards ignore row density and table columns: those controls only exist for the grids. */
   .seg, .dt-picker-wrap { display: none; }
   .stats-headline { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

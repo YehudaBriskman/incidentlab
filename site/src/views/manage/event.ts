@@ -17,7 +17,7 @@ import { errMessage, dateTimeZoneEl, formatDateTime, formatDuration, ms } from "
 import type { ManageHost } from "./host";
 import { blankAnnouncement, browserTimeZone, cloneEvent, eventSig, isoToLocalInput, localInputToIso, normalizeEvent } from "./eventModel";
 import { headWithHint } from "./ui";
-import { formatTimeOfDay } from "../../lib/time";
+import { formatCountdown, formatTimeOfDay } from "../../lib/time";
 import { getLang } from "../../i18n/i18n";
 
 /** "Start now" opens the window for this long. */
@@ -26,8 +26,11 @@ const EVENT_QUICK_MINUTES = 60;
 export type EventApi = {
   /** The saved event and the server clock. */
   load(): Promise<AdminEventResult>;
-  /** Resolves to the event as saved, with the server clock. */
-  save(event: LiveEvent): Promise<AdminEventResult>;
+  /**
+   * Resolves to the event as saved, with the server clock. `caseId` (a class event with `eventCase`, B-05): the
+   * event's case, saved in the same update (the case of the day on the event's date, and assigned).
+   */
+  save(event: LiveEvent, caseId?: string): Promise<AdminEventResult>;
 };
 
 export type EventOptions = {
@@ -46,6 +49,18 @@ export type EventOptions = {
    * dashboard: only the class's members, on the class page). Defaults to "site".
    */
   audience?: "site" | "class";
+  /**
+   * B-05: the form also names the event's case ("tonight's event is case X"), saved with the event and used by
+   * Start now. Only for a class event.
+   */
+  eventCase?: {
+    /** The cases to choose from. */
+    cases(): readonly { id: string; title: string }[];
+    /** The saved event's case (the class's case of the day on the event's date), or null. */
+    saved(event: LiveEvent): string | null;
+    /** The case is not among the class's assigned cases (saving adds it). */
+    unassigned(caseId: string): boolean;
+  };
 };
 
 export type EventPanel = {
@@ -85,14 +100,18 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     saving: false,
     error: null as string | null,
     msg: null as string | null,
+    /** B-05: the saved event's case and the form's choice (null = none) */
+    caseBase: null as string | null,
+    caseDraft: null as string | null,
   };
+  const eventCase = opts.eventCase;
 
   const serverNow = (): number => Date.now() + ev.offsetMs;
   const isoAt = (t: number): string => new Date(Math.floor(t / 1000) * 1000).toISOString();
 
   function dirty(): boolean {
     const { server, draft } = ev;
-    return server !== null && draft !== null && eventSig(server) !== eventSig(draft);
+    return server !== null && draft !== null && (eventSig(server) !== eventSig(draft) || ev.caseDraft !== ev.caseBase);
   }
 
   function barVisible(): boolean {
@@ -102,6 +121,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
   function discard(): void {
     if (!ev.server) return;
     ev.draft = cloneEvent(ev.server);
+    ev.caseDraft = ev.caseBase;
     ev.msg = null;
     ev.error = null;
     if (eventBuilt) syncEventForm();
@@ -187,6 +207,24 @@ export function createEventPanel(opts: EventOptions): EventPanel {
   // The form's fields (components/formLayout.ts): label, inline error, control; the time fields add the locale
   // preview and a Clear button, and stay described by the preview and the time-zone note.
   const evNameField = formField({ input: evName, label: T().admEventName });
+  // B-05: the event's case, saved with the window in one step.
+  const evCase = h("select", { id: "ev-case", class: "admin-input", "aria-describedby": "ev-case-note" });
+  const evCaseNote = h("p", { class: "muted small field-help", id: "ev-case-note" });
+  const evCaseField = eventCase ? formField({ input: evCase, label: TCT().eventCase, help: TCT().eventCaseHelp, describedBy: ["ev-case-note"], extra: evCaseNote }) : null;
+  const caseTitle = (id: string): string => eventCase?.cases().find((c) => c.id === id)?.title ?? id;
+  function syncEventCaseSelect(): void {
+    if (!eventCase) return;
+    const list = [...eventCase.cases()];
+    const pick = ev.caseDraft;
+    if (pick !== null && !list.some((c) => c.id === pick)) list.unshift({ id: pick, title: pick });
+    setChildren(evCase, h("option", { value: "" }, TCT().eventCaseNone), list.map((c) => h("option", { value: c.id }, c.title)));
+    evCase.value = pick ?? "";
+  }
+  evCase.addEventListener("change", () =>
+    editEvent(() => {
+      ev.caseDraft = evCase.value === "" ? null : evCase.value;
+    }),
+  );
   // A note (the freeze explanation) goes under the control, so the three time inputs line up across columns.
   const timeField = (input: HTMLInputElement, label: string, preview: HTMLElement, apply: (d: LiveEvent) => void, note?: string) => {
     const noteId = `${input.id}-note`;
@@ -309,7 +347,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
    * Quick actions change only the timing of the SAVED event (server clock) and save just that; half-edited
    * fields in the form are neither saved nor lost: they are re-applied on top of the result.
    */
-  async function quickEvent(mutate: (d: LiveEvent, now: number) => void): Promise<boolean> {
+  async function quickEvent(mutate: (d: LiveEvent, now: number) => void, caseId?: string): Promise<boolean> {
     if (!ev.server || ev.saving) return false;
     const base = cloneEvent(ev.server);
     const draftBefore = ev.draft ? cloneEvent(ev.draft) : null;
@@ -321,9 +359,11 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     ev.msg = null;
     renderControls();
     try {
-      const res = await opts.api.save(normalizeEvent(next));
+      const caseBefore = ev.caseDraft;
+      const res = await opts.api.save(normalizeEvent(next), caseId);
       if (host.disposed()) return false;
       applyResult(res, false);
+      ev.caseDraft = caseBefore; // a case picked in the form stays picked (Start now has just saved it, or not)
       const merged = cloneEvent(res.event);
       if (draftBefore) {
         // Keep each field the instructor had edited (it differs from the old saved value) and the action didn't touch.
@@ -358,7 +398,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
       // A freeze from an earlier run (or past the new end) would freeze the new event at the wrong moment.
       const f = ms(d.freezeAt);
       if (f !== null && (f < now || f > now + EVENT_QUICK_MINUTES * 60_000)) d.freezeAt = null;
-    }),
+    }, ev.caseDraft ?? undefined),
   );
   evEndNow.addEventListener("click", () => {
     const saved = ev.server;
@@ -421,8 +461,11 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     const changed = ev.server === null || eventSig(ev.server) !== eventSig(res.event);
     const keepDraft = fromPoll && ev.draft !== null && dirty();
     ev.server = cloneEvent(res.event);
-    if (!keepDraft && (changed || ev.draft === null)) {
+    const caseBefore = ev.caseBase;
+    if (eventCase) ev.caseBase = eventCase.saved(res.event);
+    if (!keepDraft && (changed || ev.draft === null || caseBefore !== ev.caseBase)) {
       ev.draft = cloneEvent(res.event);
+      ev.caseDraft = ev.caseBase;
       if (opts.isActive()) syncEventForm();
     } else if (opts.isActive()) {
       renderControls();
@@ -460,10 +503,11 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     ev.msg = null;
     renderControls();
     try {
-      const res = await opts.api.save(normalizeEvent(ev.draft));
+      const res = await opts.api.save(normalizeEvent(ev.draft), ev.caseDraft ?? undefined);
       if (host.disposed()) return;
       applyResult(res, false);
       ev.draft = cloneEvent(res.event);
+      ev.caseDraft = ev.caseBase;
       ev.msg = T().admEventSaved;
       opts.onSaved?.();
       syncEventForm();
@@ -489,6 +533,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     evAnnLevel.value = d.announcement?.level ?? "info";
     evAnnAudience.value = d.announcement?.audience ?? "everyone";
     syncCaseSelect();
+    syncEventCaseSelect();
     syncClassSelect();
     if (evAnnAudience.value === "class") loadClassOptions();
     renderControls();
@@ -505,6 +550,13 @@ export function createEventPanel(opts: EventOptions): EventPanel {
     evAnnCount.textContent = T().admCharsLeft(280 - evAnnText.value.length);
     evAnnHeCount.textContent = T().admCharsLeft(280 - evAnnTextHe.value.length);
     evAnnClassRow.hidden = isClass || evAnnAudience.value !== "class";
+    if (eventCase) {
+      const pick = ev.caseDraft;
+      const warn = pick !== null && eventCase.unassigned(pick);
+      evCaseNote.textContent = warn ? TCT().eventCaseUnassigned(caseTitle(pick)) : "";
+      evCaseNote.hidden = !warn;
+      evStartNow.textContent = pick === null ? T().admStartNow : TCT().startNowWith(caseTitle(pick));
+    }
     evStateEl.textContent = isDirty ? T().admUnsaved : ev.msg ?? "";
     evStateEl.className = `small ${isDirty ? "sched-dirty" : "muted"}`;
     evErrorEl.textContent = ev.error ? T().admSaveFailed(ev.error) : "";
@@ -543,7 +595,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
       phase = T().admStatusNoWindow;
       tone = "idle";
     } else if (start !== null && now < start) {
-      phase = T().admStatusStartsIn(formatDuration(start - now));
+      phase = T().admStatusStartsIn(formatCountdown(start - now, getLang()));
       tone = "soon";
     } else if (end !== null && now >= end) {
       phase = T().admStatusEnded(formatDuration(now - end));
@@ -552,12 +604,12 @@ export function createEventPanel(opts: EventOptions): EventPanel {
       phase = T().admStatusLiveOpen;
       tone = "live";
     } else {
-      phase = start === null ? T().admStatusEndsIn(formatDuration(end - now)) : T().admStatusLive(formatDuration(end - now));
+      phase = start === null ? T().admStatusEndsIn(formatCountdown(end - now, getLang())) : T().admStatusLive(formatCountdown(end - now, getLang()));
       tone = "live";
     }
     const parts = [phase];
     const f = ms(e.freezeAt);
-    if (f !== null) parts.push(f <= now ? T().admStatusFrozen(formatDateTime(e.freezeAt)) : T().admStatusFreezesIn(formatDuration(f - now)));
+    if (f !== null) parts.push(f <= now ? T().admStatusFrozen(formatDateTime(e.freezeAt)) : T().admStatusFreezesIn(formatCountdown(f - now, getLang())));
     const label = e.name.trim();
     // Each part carries its separator at its own end, so a wrapped line never starts with a stray "·" (#129).
     const segs: Array<{ text: string; strong: boolean }> = [
@@ -591,6 +643,7 @@ export function createEventPanel(opts: EventOptions): EventPanel {
           "div",
           { class: "sched-form adm-ev-form" },
           evNameField.nodes,
+          evCaseField?.nodes ?? null,
           evStartField.nodes,
           evEndField.nodes,
           evFreezeField.nodes,

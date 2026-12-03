@@ -98,7 +98,8 @@ export function createMemberActions(opts: MemberActionsOptions): MemberActions {
     // Revoke signs the player out at once, so it asks first: approving again later can't bring the session back.
     // The dialog takes an optional reason (#236) that the player reads when they try to sign in.
     if (a.status === "approved") {
-      items.push({ label: T().admRevoke, run: () => void banWithReason(a, key) });
+      // B-23: it opens a dialog (a reason), so it carries the ellipsis like the other dialog items
+      items.push({ label: T().admBanItem, run: () => void banWithReason(a, key) });
     } else if (a.status === "pending") items.push({ label: T().admReject, run: () => void changeStatus(a, "reject") });
     // Name moderation (#236): a forced rename and hiding from the boards (not a ban). Guests have generated names.
     const rename = opts.api.rename;

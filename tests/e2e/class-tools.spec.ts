@@ -102,9 +102,17 @@ test("invite panel: after create the join link, code and a QR code; full screen;
   await expect(requests.locator(".class-request")).toHaveCount(2);
   await axe(owner.page, testInfo, "manage members, requests");
 
+  // B-18: one Approve says so and moves focus to the next request's Approve.
+  const second = askers[1];
+  if (second === undefined) throw new Error("no asker");
+  await requests.locator(`.class-request[data-id="${second.id}"]`).getByRole("button", { name: "Approve" }).click();
+  await expect(requests.getByRole("status").filter({ hasText: `${second.username} approved.` })).toBeVisible();
+  await expect(requests.locator(".class-request")).toHaveCount(1);
+  await expect(requests.locator(".class-req-approve")).toBeFocused();
+
   // Approve all: the rest in one call.
-  await requests.getByRole("button", { name: "Approve all (2)" }).click();
-  await expect(requests.getByRole("status").filter({ hasText: "2 students approved." })).toBeVisible();
+  await requests.getByRole("button", { name: "Approve all (1)" }).click();
+  await expect(requests.getByRole("status").filter({ hasText: "1 student approved." })).toBeVisible();
   await expect(requests.locator(".class-request")).toHaveCount(0);
   const members = owner.page.locator("#class-members-title");
   await expect(members).toContainText("(4)"); // the owner and three students
@@ -244,4 +252,107 @@ test("during an event Manage opens on Live with the event's case and clock; the 
 
   await owner.context.close();
   await member.context.close();
+});
+
+test("making a member a co-admin asks first, says they leave the class board, and offers Undo (B-03)", async ({ browser }, testInfo) => {
+  test.setTimeout(90_000);
+  const owner = await signedIn(browser, "e2ecao");
+  const student = await signedIn(browser, "e2ecas");
+  const klass = await createClass(owner, "E2E co-admin class");
+  await join(student, klass.code);
+
+  await owner.page.goto(`/#/class/${klass.id}/manage?tab=members`);
+  const actions = owner.page.locator(`button[aria-haspopup="menu"][aria-label="Actions for ${student.username}"]:visible`);
+  await actions.click();
+  await owner.page.getByRole("menuitem", { name: "Make co-admin…" }).click();
+  const confirmDialog = owner.page.getByRole("alertdialog", { name: `Make ${student.username} a co-admin?` });
+  await expect(confirmDialog).toContainText("they leave the class board");
+  await axe(owner.page, testInfo, "make co-admin confirm");
+  // Cancel changes nothing
+  await confirmDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmDialog).toBeHidden();
+  const row = owner.page.locator("#class-members-title ~ * tr, .class-members-table tr").filter({ hasText: student.username });
+  await expect(row).toContainText("Member");
+
+  await actions.click();
+  await owner.page.getByRole("menuitem", { name: "Make co-admin…" }).click();
+  await confirmDialog.getByRole("button", { name: `Make ${student.username} a co-admin` }).click();
+  const toastEl = owner.page.locator(".toast").filter({ hasText: `${student.username} is now a co-admin` });
+  await expect(toastEl).toContainText("not ranked on the class board");
+  await expect(row).toContainText("Co-admin");
+  await toastEl.getByRole("button", { name: "Undo" }).click();
+  await expect(row).toContainText("Member");
+  await expect(owner.page.locator(".toast").filter({ hasText: `${student.username} is a member again` })).toBeVisible();
+
+  // With admins ranked, the confirm says they stay on the board.
+  await patchClass(owner, klass.id, { boardIncludesAdmins: true });
+  await owner.page.reload();
+  await actions.click();
+  await owner.page.getByRole("menuitem", { name: "Make co-admin…" }).click();
+  await expect(confirmDialog).toContainText("they stay on the class board");
+  await owner.page.keyboard.press("Escape");
+
+  await owner.context.close();
+  await student.context.close();
+});
+
+test("the class event form sets tonight's case in one step: the case of the day and assigned, then Start now (B-05)", async ({ browser }, testInfo) => {
+  test.setTimeout(90_000);
+  const owner = await signedIn(browser, "e2eeco");
+  const klass = await createClass(owner, "E2E event case class");
+  await patchClass(owner, klass.id, { caseIds: [CASE_A], schedule: { timezone: "UTC", defaultCaseId: CASE_A, days: {} } });
+
+  await owner.page.goto(`/#/class/${klass.id}/manage?tab=event`);
+  const pick = owner.page.getByLabel("Case for this event");
+  await expect(pick).toHaveValue(CASE_A); // the class's case of the day
+  await pick.selectOption(CASE_B);
+  await expect(owner.page.locator("#ev-case-note")).toContainText("not among the assigned cases yet");
+  await axe(owner.page, testInfo, "class event form with a case");
+  await owner.page.getByRole("button", { name: "Save event" }).click();
+  await expect(owner.page.locator("#ev-case-note")).toBeHidden();
+
+  type Detail = { class: { caseIds: string[]; schedule: { days: Record<string, string> }; event: { startsAt: string | null } } };
+  const detail = async (): Promise<Detail["class"]> => ((await (await owner.page.request.get(`/api/classes/${klass.id}`)).json()) as Detail).class;
+  const today = new Date().toISOString().slice(0, 10);
+  let cls = await detail();
+  expect(cls.caseIds).toEqual([CASE_A, CASE_B]);
+  expect(cls.schedule.days[today]).toBe(CASE_B);
+
+  // Start now names the case and opens the window
+  await owner.page.getByRole("button", { name: /^Start now with / }).click();
+  await expect.poll(async () => (await detail()).event.startsAt !== null).toBe(true);
+  cls = await detail();
+  expect(cls.schedule.days[today]).toBe(CASE_B);
+
+  // the other tabs still work: Assigned cases shows both ticked
+  await owner.page.goto(`/#/class/${klass.id}/manage?tab=cases`);
+  await expect(owner.page.locator(`#class-case-${CASE_B}`)).toBeChecked();
+  await owner.context.close();
+});
+
+test("the projector shows the class announcement and the join code to the class admin; a dead link says so in large type (B-11, B-12)", async ({ browser }, testInfo) => {
+  test.setTimeout(90_000);
+  const owner = await signedIn(browser, "e2epjo");
+  const klass = await createClass(owner, "E2E projector class");
+  await patchClass(owner, klass.id, { event: liveWindow("Projector night", "Stage 3 is the hard one") });
+  await owner.page.setViewportSize({ width: 390, height: 844 });
+  await owner.page.goto(`/#/classboard/${encodeURIComponent(klass.board)}?projector=1`);
+  await expect(owner.page.locator(".lb-proj-note")).toContainText("Stage 3 is the hard one");
+  await expect(owner.page.locator(".lb-proj-join-code")).toHaveText(/^[A-Z2-9]{5}-[A-Z2-9]{5}$/);
+  await axe(owner.page, testInfo, "projector at 390px");
+
+  // A stranger on the same link sees neither.
+  const visitor = await browser.newContext();
+  const vpage = await visitor.newPage();
+  await vpage.goto(`/#/classboard/${encodeURIComponent(klass.board)}?projector=1`);
+  await expect(vpage.getByRole("heading", { level: 1, name: "E2E projector class" })).toBeVisible();
+  await expect(vpage.locator(".lb-proj-join")).toBeHidden();
+  await expect(vpage.locator(".lb-proj-note")).toBeHidden();
+  await visitor.close();
+
+  // A rotated board link: the message, without the scope line.
+  await owner.page.goto(`/#/classboard/not-a-board-token-0000?projector=1`);
+  await expect(owner.page.locator(".lb-gone")).toBeVisible();
+  await expect(owner.page.locator(".lb-case-title")).toBeHidden();
+  await owner.context.close();
 });

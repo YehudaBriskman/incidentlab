@@ -135,6 +135,8 @@ export function createResetRequestsPanel(opts: { host: ManageHost; api: ResetReq
     }
     opts.onCount?.(requests.length);
     countEl.textContent = `(${fmtInt(requests.length)})`;
+    // B-22: with no request the card is one line (title and "none"): the phone's explanation waits for a request
+    sectionEl.classList.toggle("is-empty", requests.length === 0);
     setChildren(
       bodyEl,
       requests.length === 0
