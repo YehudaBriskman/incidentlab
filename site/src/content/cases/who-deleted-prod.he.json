@@ -119,7 +119,7 @@
           {
             "name": "`upstream=`",
             "example": "`upstream=10.20.2.40:8080`, `upstream=-`",
-            "meaning": "ה-`ip:port` ש-nginx באמת התחבר אליו בבקשה הזו, אחרי פענוח היעד של הנתיב; `-` = nginx לא התחבר לשום דבר."
+            "meaning": "כתובת ה-upstream ‏(`ip:port`) ש-nginx העביר אליה את הבקשה; `-` כשהבקשה לא הועברה."
           },
           {
             "name": "`rt=`",
@@ -209,7 +209,7 @@
           {
             "name": "`eventName`",
             "example": "`GetObject`, `PutObject`, `DescribeInstances`",
-            "meaning": "שם **פעולת ה-API**. לא תמיד זהה למחרוזת של ה-action ב-IAM שמאשר אותה."
+            "meaning": "שם **פעולת ה-API**, כפי שהלקוח קרא לה."
           },
           {
             "name": "`eventType`",
@@ -303,7 +303,7 @@
           "ב-**role של מכונת EC2**, שם ה-session בסוף `userIdentity.arn` הוא **ה-instance id**.",
           "ה-credentials של role של מכונה מתחלפים אוטומטית כל כמה שעות, כך שמכונה אחת חותמת בכמה מפתחות `ASIA…` שונים במהלך יום.",
           "רשומה שיש בה `errorCode` היא קריאה ש-AWS דחה או שנכשלה: ניסיון, לא תוצאה.",
-          "CloudTrail רושם את פעולת ה-API (`eventName`); IAM מאשר action (`s3:…`). ב-S3 כמה מהם שונים: בדקו ב-AWS Service Authorization Reference."
+          "`eventName` הוא פעולת ה-API כפי שהשירות קורא לה; policies של IAM נכתבות במונחי actions ‏(`s3:…`)."
         ]
       }
     },
@@ -328,7 +328,7 @@
           {
             "name": "`eventName`",
             "example": "`GetObject`, `PutObject`, `DescribeInstances`",
-            "meaning": "שם **פעולת ה-API**. לא תמיד זהה למחרוזת של ה-action ב-IAM שמאשר אותה."
+            "meaning": "שם **פעולת ה-API**, כפי שהלקוח קרא לה."
           },
           {
             "name": "`eventType`",
@@ -422,7 +422,7 @@
           "ב-**role של מכונת EC2**, שם ה-session בסוף `userIdentity.arn` הוא **ה-instance id**.",
           "ה-credentials של role של מכונה מתחלפים אוטומטית כל כמה שעות, כך שמכונה אחת חותמת בכמה מפתחות `ASIA…` שונים במהלך יום.",
           "רשומה שיש בה `errorCode` היא קריאה ש-AWS דחה או שנכשלה: ניסיון, לא תוצאה.",
-          "CloudTrail רושם את פעולת ה-API (`eventName`); IAM מאשר action (`s3:…`). ב-S3 כמה מהם שונים: בדקו ב-AWS Service Authorization Reference."
+          "`eventName` הוא פעולת ה-API כפי שהשירות קורא לה; policies של IAM נכתבות במונחי actions ‏(`s3:…`)."
         ]
       }
     },
@@ -435,42 +435,42 @@
         "record": "b61ec819…53e9 example-bucket [18/Nov/2026:00:00:26 +0000] 10.30.9.9 arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0 D93A614CC6C13E26 REST.GET.OBJECT reports/daily.csv \"GET /reports/daily.csv HTTP/1.1\" 200 - 1024 1024 35 12 \"-\" \"aws-sdk-java/2.28.11 …\" - E0xN2E1d…= SigV4 TLS_AES_128_GCM_SHA256 AuthHeader example-bucket.s3.us-east-1.amazonaws.com TLSv1.3 - -",
         "fields": [
           {
-            "name": "column 1 (bucket owner)",
+            "name": "עמודה 1 (בעל ה-bucket)",
             "example": "`b61ec819…53e9`",
             "meaning": "ה-canonical user id של בעל ה-bucket."
           },
           {
-            "name": "column 2 (bucket)",
+            "name": "עמודה 2 (bucket)",
             "example": "`example-bucket`",
             "meaning": "שם ה-bucket."
           },
           {
-            "name": "columns 3–4 (time)",
+            "name": "עמודות 3–4 (זמן)",
             "example": "`[18/Nov/2026:00:00:26 +0000]`",
             "meaning": "מתי S3 קיבל את הבקשה, ב-**UTC** (`+0000`). הסוגריים מתפצלים לשתי עמודות מופרדות ברווח."
           },
           {
-            "name": "column 5 (remote IP)",
+            "name": "עמודה 5 (IP מרוחק)",
             "example": "`10.30.9.9`, `192.0.2.10`",
             "meaning": "הכתובת שממנה הגיעה הבקשה. כתובת פרטית אומרת שהבקשה עברה דרך VPC endpoint."
           },
           {
-            "name": "column 6 (requester)",
+            "name": "עמודה 6 (המבקש)",
             "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`, `-`",
             "meaning": "מי חתם על הבקשה: ARN של IAM, או `-` לבקשה אנונימית."
           },
           {
-            "name": "column 7 (request id)",
+            "name": "עמודה 7 (מזהה בקשה)",
             "example": "`D93A614CC6C13E26`",
             "meaning": "אותו ערך כמו `requestID` ב-CloudTrail."
           },
           {
-            "name": "column 8 (operation)",
+            "name": "עמודה 8 (פעולה)",
             "example": "`REST.GET.OBJECT`, `REST.PUT.OBJECT`",
             "meaning": "קידומת `SOAP.`/`REST.`/שירות + פועל HTTP + סוג המשאב."
           },
           {
-            "name": "column 9 (key)",
+            "name": "עמודה 9 (key)",
             "example": "`reports/daily.csv`, `-`",
             "meaning": "מפתח האובייקט, בקידוד URL; `-` בפעולות ברמת ה-bucket."
           },
@@ -533,42 +533,42 @@
         "record": "b61ec819…53e9 example-bucket [18/Nov/2026:00:00:26 +0000] 10.30.9.9 arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0 D93A614CC6C13E26 REST.GET.OBJECT reports/daily.csv \"GET /reports/daily.csv HTTP/1.1\" 200 - 1024 1024 35 12 \"-\" \"aws-sdk-java/2.28.11 …\" - E0xN2E1d…= SigV4 TLS_AES_128_GCM_SHA256 AuthHeader example-bucket.s3.us-east-1.amazonaws.com TLSv1.3 - -",
         "fields": [
           {
-            "name": "column 1 (bucket owner)",
+            "name": "עמודה 1 (בעל ה-bucket)",
             "example": "`b61ec819…53e9`",
             "meaning": "ה-canonical user id של בעל ה-bucket."
           },
           {
-            "name": "column 2 (bucket)",
+            "name": "עמודה 2 (bucket)",
             "example": "`example-bucket`",
             "meaning": "שם ה-bucket."
           },
           {
-            "name": "columns 3–4 (time)",
+            "name": "עמודות 3–4 (זמן)",
             "example": "`[18/Nov/2026:00:00:26 +0000]`",
             "meaning": "מתי S3 קיבל את הבקשה, ב-**UTC** (`+0000`). הסוגריים מתפצלים לשתי עמודות מופרדות ברווח."
           },
           {
-            "name": "column 5 (remote IP)",
+            "name": "עמודה 5 (IP מרוחק)",
             "example": "`10.30.9.9`, `192.0.2.10`",
             "meaning": "הכתובת שממנה הגיעה הבקשה. כתובת פרטית אומרת שהבקשה עברה דרך VPC endpoint."
           },
           {
-            "name": "column 6 (requester)",
+            "name": "עמודה 6 (המבקש)",
             "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`, `-`",
             "meaning": "מי חתם על הבקשה: ARN של IAM, או `-` לבקשה אנונימית."
           },
           {
-            "name": "column 7 (request id)",
+            "name": "עמודה 7 (מזהה בקשה)",
             "example": "`D93A614CC6C13E26`",
             "meaning": "אותו ערך כמו `requestID` ב-CloudTrail."
           },
           {
-            "name": "column 8 (operation)",
+            "name": "עמודה 8 (פעולה)",
             "example": "`REST.GET.OBJECT`, `REST.PUT.OBJECT`",
             "meaning": "קידומת `SOAP.`/`REST.`/שירות + פועל HTTP + סוג המשאב."
           },
           {
-            "name": "column 9 (key)",
+            "name": "עמודה 9 (key)",
             "example": "`reports/daily.csv`, `-`",
             "meaning": "מפתח האובייקט, בקידוד URL; `-` בפעולות ברמת ה-bucket."
           },
@@ -752,7 +752,7 @@
         "notes": [
           "זה המצב בזמן הייצוא (19 בנובמבר), לא בהכרח המצב בלילה של האירוע.",
           "שירות ה-metadata של המכונה (IMDS) נמצא ב-`169.254.169.254`, ונגיש רק מהמכונה עצמה.",
-          "נתיבי IMDS: `/latest/meta-data/iam/security-credentials/` מחזיר את **שם** ה-role של המכונה; `/latest/meta-data/iam/security-credentials/<role-name>` מחזיר מסמך JSON עם `AccessKeyId` (`ASIA…`), `SecretAccessKey`, `Token` ו-`Expiration`.",
+          "IMDS מגיש את ה-credentials של ה-role של המכונה תחת `/latest/meta-data/iam/security-credentials/`. מסמך credentials הוא JSON עם `AccessKeyId` (`ASIA…`), `SecretAccessKey`, `Token` ו-`Expiration`.",
           "ה-credentials של ה-role מ-IMDS מתחלפים אוטומטית לפני ה-`Expiration`."
         ]
       }
@@ -1154,8 +1154,8 @@
         "name": "הדרך פנימה",
         "goal": "מצאו את כתובת הלקוח שהבקשה שלה דרך ה-WAF קיבלה תשובה מוצלחת משירות ה-metadata של המכונה.",
         "lookFor": [
-          "מה הלקוח ביקש ולאן nginx באמת התחבר נרשמים בנפרד",
-          "לכתובת IPv4 יש יותר מכתיב תקין אחד; חיפוש מחרוזת מכיר רק אחד",
+          "כל שדה אחרי ה-user agent כתוב כ-`key=value`; קראו את פורמט הלוג לפני שאתם מסננים",
+          "הרבה בקשות מזכירות את שירות ה-metadata; החליטו קודם איך נראית בקשה שקיבלה תשובה",
           "בקשה שנחסמה לא הגיעה לשום upstream",
           "רק 200 נחשב הצלחה"
         ],
@@ -1367,8 +1367,8 @@
         "name": "למה זה הותר?",
         "goal": "מצאו את ה-statement ב-policy שאישר את הקריאה משלב 5.",
         "lookFor": [
-          "ב-`iam/roles/fh-waf-edge-role.json` נמצאת ה-policy ה-inline של ה-role",
-          "שמות אירועים ב-CloudTrail הם לא תמיד שמות ה-actions ב-IAM",
+          "identity policy היא רשימה של statements, ולכל אחד `Effect`, רשימת `Action` ורשימת `Resource`",
+          "בתבנית `Action`, ‏`*` מתאים לכל רצף תווים",
           "statement צריך להתאים גם ל-action וגם למשאב",
           "deny מפורש גובר, אבל רק על ה-actions שהוא מונה"
         ],
@@ -1818,7 +1818,7 @@
           "syntax": "n=<decimal-number>; echo $((n>><shift>&255)).$((n>><shift>&255)).$((n>><shift>&255)).$((n&255))",
           "syntaxPowershell": "[System.Net.IPAddress]::Parse('<decimal-number>').ToString()",
           "command": "n=3232235777; echo $((n>>24&255)).$((n>>16&255)).$((n>>8&255)).$((n&255))",
-          "explain": "כתובת IPv4 היא בסך הכול מספר של 32 ביט. `http://3232235777/` ו-`http://192.168.1.1/` מגיעים לאותו מקום, ורשימות חסימה של מחרוזות כמעט אף פעם לא יודעות את זה.",
+          "explain": "כתובת IPv4 היא מספר של 32 ביט. זה מדפיס מספר עשרוני בצורה המוכרת של ארבעה מספרים עם נקודות (`3232235777` הוא `192.168.1.1`).",
           "powershell": "[System.Net.IPAddress]::Parse('3232235777').ToString()"
         },
         {
@@ -1859,7 +1859,7 @@
           "syntax": "grep -h -F '\"<field>\":\"<value>\"' <cloudtrail-files> | grep -o '\"<field>\":\"[^\"]*\"' | sort -u",
           "syntaxPowershell": "Get-Content <cloudtrail-files> | ConvertFrom-Json | Where-Object { $_.<field> -eq '<value>' } | Select-Object -ExpandProperty <field> -Unique",
           "command": "grep -h -F '\"eventSource\":\"s3.amazonaws.com\"' cloudtrail/*.jsonl | grep -o '\"eventName\":\"[^\"]*\"' | sort -u",
-          "explain": "CloudTrail רושם את **פעולת ה-API**; IAM מאשר **action**, וב-S3 הם לא תמיד זהים. `ListObjects` (V2) דורש `s3:ListBucket`; `ListBuckets` דורש `s3:ListAllMyBuckets`; גם APIs אחרים שונים. בדקו כל אחד ב-AWS Service Authorization Reference של Amazon S3.",
+          "explain": "מפרט כל פעולת S3 API ייחודית (`eventName`) בקבצי ה-CloudTrail. policies של IAM נכתבות במונחי actions ‏(`s3:…`), אז כל פעולה שמעניינת אתכם צריך למפות ל-action שמאשר אותה.",
           "powershell": "Get-Content cloudtrail\\*.jsonl | ConvertFrom-Json | Where-Object { $_.eventSource -eq 's3.amazonaws.com' } | Select-Object -ExpandProperty eventName -Unique"
         },
         {
@@ -1883,5 +1883,5 @@
       ]
     }
   ],
-  "debrief": "_Sealed._ סיימו את כל ששת השלבים כדי לפתוח את ה-debrief."
+  "debrief": "_חתום._ סיימו את כל ששת השלבים כדי לפתוח את התחקיר."
 }

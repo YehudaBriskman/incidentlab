@@ -269,34 +269,34 @@
         "fields": [
           {
             "name": "resources.limits / requests",
-            "example": "memory: 2Gi\ncpu: \"1\"",
+            "example": "memory: 1536Mi\ncpu: \"2\"",
             "meaning": "Container resources; Kubernetes quantities (`Mi`/`Gi` are binary, `500m` CPU is half a core)"
           },
           {
             "name": "javaOpts",
-            "example": "-Xms256m -Xmx512m …",
+            "example": "-Xms512m -Xmx1g …",
             "meaning": "JVM flags passed to the container"
           },
           {
             "name": "probes",
-            "example": "liveness: initialDelaySeconds: 60",
-            "meaning": "Probe timings as this chart version names them"
+            "example": "liveness: initialDelaySeconds: 120",
+            "meaning": "Liveness and readiness probe timings, in seconds"
           },
           {
-            "name": "extraPodLabels / podLabels",
+            "name": "extraPodLabels",
             "example": "tier: backend",
-            "meaning": "Labels added to every pod, under the key the chart version expects"
+            "meaning": "Extra labels for the pods, as a `key: value` map"
           },
           {
             "name": "autoscaling",
-            "example": "minReplicas: 2",
+            "example": "minReplicas: 4",
             "meaning": "HPA settings rendered by the chart"
           }
         ],
         "notes": [
           "Keys are sorted alphabetically, so two revisions can be compared with a plain `diff`.",
-          "Only values someone set appear here; a key the chart does not read is silently ignored by Helm.",
-          "Different chart versions may expect the same setting under different key names."
+          "The first line is the command that produced the file; the values start after `USER-SUPPLIED VALUES:`.",
+          "Quoted numbers such as `cpu: \"2\"` are YAML strings; Kubernetes parses them as quantities."
         ]
       }
     },
@@ -310,7 +310,7 @@
         "notes": [
           "Keys are sorted alphabetically: `diff -u values-rev13.yaml values-rev14.yaml` lines up the two revisions.",
           "Only user-supplied values: whatever the chart fills in by default is not shown.",
-          "Check the chart version in `helm history` for each revision before reading key names."
+          "The first line is the command that produced the file."
         ]
       }
     },
@@ -511,7 +511,7 @@
         "fields": [
           {
             "name": "Node",
-            "example": "prod-eu1-general-…/10.20.0.12",
+            "example": "prod-eu1-general-6b4f-w3zx/10.20.0.13",
             "meaning": "Node the pod is scheduled on, with the node IP"
           },
           {
@@ -531,7 +531,7 @@
           },
           {
             "name": "State / Last State",
-            "example": "Terminated  Reason: Error  Exit Code: 143",
+            "example": "Terminated  Reason: OOMKilled  Exit Code: 137",
             "meaning": "Current state and the **previous** termination only: reason, exit code, start and finish"
           },
           {
@@ -541,12 +541,12 @@
           },
           {
             "name": "Restart Count",
-            "example": "3",
+            "example": "8",
             "meaning": "Restarts of this container for any reason"
           },
           {
             "name": "Limits / Requests",
-            "example": "memory: 2Gi",
+            "example": "cpu: 250m",
             "meaning": "Resources from the pod spec"
           },
           {
@@ -556,12 +556,12 @@
           },
           {
             "name": "Environment",
-            "example": "JAVA_TOOL_OPTIONS: -Xmx512m …",
+            "example": "JAVA_TOOL_OPTIONS: -Xms512m -Xmx1g …",
             "meaning": "Environment variables of the container"
           },
           {
             "name": "Events",
-            "example": "Warning BackOff 2m (x5 over 9m) kubelet …",
+            "example": "Warning BackOff 83s (x106 over 40m) kubelet …",
             "meaning": "Pod events, relative ages; `(xN over T)` merges repeats"
           }
         ],
@@ -1120,8 +1120,8 @@
         "notes": [
           "All times are UTC. The syslog prefix has no year or zone; lines sort correctly within one day.",
           "A kernel OOM kill is a block of lines in the same second: `invoked oom-killer`, `memory:`, `swap:`, `oom-kill:`, `Killed process`. One block = one kill.",
-          "The kernel knows cgroups, container IDs and process names, never pod names; the kubelet's PLEG lines name the pod and carry the same container ID.",
-          "The process name is the binary (`java`, `envoy`…), shared by every workload built on it.",
+          "Kernel lines carry only the syslog prefix; kubelet and containerd lines add their own klog prefix after it.",
+          "The pid in `kubelet[2231]:` is the logging process's own; the pid in `Killed process` is the killed process's pid on the node.",
           "Kernel memory figures are in kB, which here means KiB (1024 bytes).",
           "Each node only logs what happened on that node."
         ]
@@ -1184,8 +1184,8 @@
         "notes": [
           "All times are UTC. The syslog prefix has no year or zone; lines sort correctly within one day.",
           "A kernel OOM kill is a block of lines in the same second: `invoked oom-killer`, `memory:`, `swap:`, `oom-kill:`, `Killed process`. One block = one kill.",
-          "The kernel knows cgroups, container IDs and process names, never pod names; the kubelet's PLEG lines name the pod and carry the same container ID.",
-          "The process name is the binary (`java`, `envoy`…), shared by every workload built on it.",
+          "Kernel lines carry only the syslog prefix; kubelet and containerd lines add their own klog prefix after it.",
+          "The pid in `kubelet[2231]:` is the logging process's own; the pid in `Killed process` is the killed process's pid on the node.",
           "Kernel memory figures are in kB, which here means KiB (1024 bytes).",
           "Each node only logs what happened on that node."
         ]
@@ -1248,8 +1248,8 @@
         "notes": [
           "All times are UTC. The syslog prefix has no year or zone; lines sort correctly within one day.",
           "A kernel OOM kill is a block of lines in the same second: `invoked oom-killer`, `memory:`, `swap:`, `oom-kill:`, `Killed process`. One block = one kill.",
-          "The kernel knows cgroups, container IDs and process names, never pod names; the kubelet's PLEG lines name the pod and carry the same container ID.",
-          "The process name is the binary (`java`, `envoy`…), shared by every workload built on it.",
+          "Kernel lines carry only the syslog prefix; kubelet and containerd lines add their own klog prefix after it.",
+          "The pid in `kubelet[2231]:` is the logging process's own; the pid in `Killed process` is the killed process's pid on the node.",
           "Kernel memory figures are in kB, which here means KiB (1024 bytes).",
           "Each node only logs what happened on that node."
         ]
@@ -1275,7 +1275,7 @@
         "lookFor": [
           "Kubernetes has no `OOMKilled` event: the kernel kills, the kubelet only notices afterwards",
           "Each node has its own journal (UTC): compare all three",
-          "A kernel `oom-kill:` line names a container ID, not a pod",
+          "Kernel, kubelet and containerd lines are interleaved in each journal",
           "Each kubectl view remembers only part of the story: think about what each one forgets"
         ],
         "tools": [
@@ -1359,7 +1359,7 @@
         "name": "The mechanism",
         "goal": "Find the memory limit the OOM-killed containers were actually running with.",
         "lookFor": [
-          "Limits and Requests are different numbers, and only one of them gets you OOM-killed",
+          "A container spec can carry more than one memory number",
           "The kernel and the JVM each see the limit from their own side",
           "Compare the JVM's `-Xmx` with the container's limit"
         ],
@@ -1402,7 +1402,7 @@
           "Some new pods were `Running 1/1` (Ready), yet the Service had no endpoints",
           "A Service selects pods that carry **all** of its `key=value` pairs",
           "This Service is a separate manifest, not part of the Helm chart",
-          "Compare the selector with the labels on the new pods"
+          "A label can disappear without anyone deleting it on purpose"
         ],
         "tools": [
           "svc-selector",
@@ -1440,7 +1440,7 @@
         "name": "Collateral damage",
         "goal": "Name the other team's pod that the kubelet evicted when a node ran out of memory.",
         "lookFor": [
-          "One node reported a `MemoryPressure` condition",
+          "A node's conditions say which resource it is short of",
           "Not every eviction in the cluster has the same cause: an eviction records why and where",
           "The eviction message says which resource ran low",
           "The scheduler packs pods by their requests, but memory pressure comes from what they actually use"
@@ -1482,8 +1482,8 @@
         "name": "Cause vs. symptoms",
         "goal": "Count how many times pricing-api containers were OOM-killed during the incident.",
         "lookFor": [
-          "RESTARTS counts every restart: OOM kills **and** liveness-probe kills",
-          "Not every OOM kill in the journals belongs to pricing-api",
+          "Know what the RESTARTS column counts before you use it",
+          "Several workloads share each node",
           "Look at all three nodes",
           "Count kills, not restarts and not log lines"
         ],

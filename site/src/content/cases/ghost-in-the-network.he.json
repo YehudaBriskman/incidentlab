@@ -149,7 +149,7 @@
         "record": "10.20.12.11 - - [18/Nov/2026:07:00:05 +0000] \"GET /v1/health HTTP/1.1\" 200 50 rt=0.004 req_len=190 ver=3.7.4 rid=ms-0123456789ab",
         "fields": [
           {
-            "name": "client IP (column 1)",
+            "name": "client IP (עמודה 1)",
             "example": "10.20.12.11",
             "meaning": "כתובת המקור כפי שה-ingress רואה אותה."
           },
@@ -1199,7 +1199,7 @@
           },
           {
             "name": "cache sizes",
-            "example": "msg-cache-size: 8m",
+            "example": "rrset-cache-size: 16m",
             "meaning": "הזיכרון לכל cache, ‏`m` = מגה-בייט."
           },
           {
@@ -1234,7 +1234,7 @@
           },
           {
             "name": "cache sizes",
-            "example": "msg-cache-size: 8m",
+            "example": "rrset-cache-size: 64m",
             "meaning": "הזיכרון לכל cache, ‏`m` = מגה-בייט."
           },
           {
@@ -1489,7 +1489,7 @@
         "explorerTip": "פתחו את `app/manifest-sync.log`, סננו **contains** לפי הכתובת משלב 4, ואז **Count unique** עם ה-regex ‏`\"host\":\"([^\"]+)\"`. פתחו את `network/inventory.csv` כ-**טבלת CSV** כדי להסביר host שציפיתם למצוא ולא מצאתם."
       },
       "id": "q5",
-      "title": "Blast radius",
+      "title": "היקף הפגיעה",
       "prompt": "כמה **app hosts** שלחו בקשות לכתובת של רוח הרפאים בנקודה כלשהי ב-`app/manifest-sync.log`?\n\nענו עם **מספר שלם**.",
       "answerFormat": "מספר שלם (hosts)",
       "placeholder": "5",
@@ -1513,13 +1513,13 @@
     },
     {
       "stage": {
-        "name": "Root cause",
+        "name": "סיבת השורש",
         "goal": "תנו שם לאופציית ה-resolver שגרמה ל-hosts התקועים להתעלם מה-TTL של הרשומה.",
         "lookFor": [
           "השוו את מה שה-cache המקומי של מארח אומר למה שהשרת ה-authoritative אומר",
           "חשבו כמה זמן מותר היה לתשובה לחיות כשהיא נשמרה ב-cache",
           "שני ה-roles של ה-resolver לא מוגדרים אותו דבר",
-          "תקרה, כפתור של negative cache ורצפה הם שלושה דברים שונים"
+          "שינוי קונפיגורציה יכול להיעשות מסיבה טובה ועדיין לגרום לתופעת לוואי"
         ],
         "tools": [
           "dig-answers",
@@ -1975,5 +1975,5 @@
       ]
     }
   ],
-  "debrief": "_חתום._ סיימו את כל ששת השלבים כדי לפתוח את ה-debrief."
+  "debrief": "_חתום._ סיימו את כל ששת השלבים כדי לפתוח את התחקיר."
 }
