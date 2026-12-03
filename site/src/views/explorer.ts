@@ -340,7 +340,7 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
   const fieldList = h("datalist", { id: "ex-json-fields" });
   const condList = h("div", { class: "ex-conds" });
   const addCondBtn = h("button", { class: "btn btn-sm", type: "button" }, T().exAddCond);
-  const colsInput = h("input", { class: "input ex-input mono", id: "ex-cols", placeholder: T().exColsPh, spellcheck: "false", autocomplete: "off" });
+  const colsInput = h("input", { class: "input ex-input mono", dir: "ltr", id: "ex-cols", placeholder: T().exColsPh, spellcheck: "false", autocomplete: "off" });
   const jsonBar = h("div", { class: "ex-jsonbar", hidden: true },
     h("div", { class: "ex-json-conds", role: "group", "aria-labelledby": "ex-json-h", "aria-describedby": "ex-json-help" },
       h("span", { class: "ex-json-h", id: "ex-json-h" }, T().exJsonConds),
@@ -425,7 +425,7 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
     const id = `ex-${kind}`;
     return {
       kind,
-      input: h("input", { class: "input ex-input mono", id, spellcheck: "false", autocomplete: "off", "aria-label": label, placeholder, "aria-describedby": `${id}-err` }),
+      input: h("input", { class: "input ex-input mono", dir: "ltr", id, spellcheck: "false", autocomplete: "off", "aria-label": label, placeholder, "aria-describedby": `${id}-err` }),
       err: h("p", { class: "ex-err", id: `${id}-err`, role: "alert", hidden: true }),
       strip: h("p", { class: "ex-agg-strip", hidden: true }),
       out: h("div", { class: "ex-agg-out" }),
@@ -1153,6 +1153,7 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
         kind.value = step.kind;
         const input = h("input", {
           class: "input ex-input mono",
+          dir: "ltr", // a pattern (A-08): typed LTR in Hebrew too; its placeholder stays RTL (explorer.css)
           placeholder: idx === 0 ? t.exTypeToFilter : t.exAndThen,
           spellcheck: "false",
           autocomplete: "off",
@@ -1255,11 +1256,11 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
     if (conds.length === 0) conds.push({ field: "", op: "eq", value: "" });
     condList.replaceChildren(...conds.map((cond, idx) => {
       const n = String(idx + 1);
-      const field = h("input", { class: "input ex-input mono ex-cond-field", list: "ex-json-fields", placeholder: t.exFieldPh, spellcheck: "false", autocomplete: "off", "aria-label": fillText(t.exCondField, { n }) });
+      const field = h("input", { class: "input ex-input mono ex-cond-field", dir: "ltr", list: "ex-json-fields", placeholder: t.exFieldPh, spellcheck: "false", autocomplete: "off", "aria-label": fillText(t.exCondField, { n }) });
       field.value = cond.field;
       const op = h("select", { class: "input ex-select", "aria-label": fillText(t.exCondOp, { n }) }, ...OPS.map(([v, label]) => h("option", { value: v }, label())));
       op.value = cond.op;
-      const value = h("input", { class: "input ex-input mono ex-cond-value", placeholder: t.exValuePh, spellcheck: "false", autocomplete: "off", "aria-label": fillText(t.exCondValue, { n }) });
+      const value = h("input", { class: "input ex-input mono ex-cond-value", dir: "ltr", placeholder: t.exValuePh, spellcheck: "false", autocomplete: "off", "aria-label": fillText(t.exCondValue, { n }) });
       value.value = cond.value;
       value.hidden = cond.op === "exists";
       const remove = h("button", { class: "btn btn-sm btn-ghost btn-icon ex-remove", type: "button", "aria-label": fillText(t.exRemoveCond, { n }) }, "×");

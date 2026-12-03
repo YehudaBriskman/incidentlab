@@ -598,6 +598,8 @@ body { min-height: 0; overflow: hidden; }
 .nav-icon svg, .nav-sub-icon svg, .icon svg { display: block; }
 .nav-sub-icon svg { inline-size: 16px; block-size: 16px; }
 .nav-label { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a label with its own direction (a case title) shrinks to its text, so a short one still sits at the row's start */
+.nav-label[dir="auto"] { flex: 0 1 auto; }
 /* nested items: indented under their parent, the case title (or "Dashboard sections") as a quiet heading */
 .nav-sub { padding-block: var(--space-1) var(--space-2); padding-inline-start: var(--space-3); }
 .nav-sub-title { margin: var(--space-1) 0; padding-inline: var(--space-3); font-size: var(--type-label-size); font-weight: 600; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1529,6 +1531,8 @@ body.projector main { max-width: none; padding: 0 4vw 4vh; }
 }
 [dir=rtl] .lb-rank, [dir=rtl] .breakdown td.num, [dir=rtl] .lb-table td.num { direction: ltr; unicode-bidi: isolate; }
 [dir=rtl] .lb-table td.num, [dir=rtl] .stats-table td.num { text-align: end; }
+/* the breakdown's points are an LTR run in an RTL row: `end` would mean right, so the physical edge is named (A-07) */
+[dir=rtl] .breakdown td.num { text-align: left; padding-inline: 0 var(--space-4); } /* direction is ltr here: its gap goes on the right, toward the text */
 @media (max-width: 640px) {
   .is-projector .lb-table { font-size: var(--type-prose-size); }
 }
@@ -1691,6 +1695,7 @@ body.projector main { max-width: none; padding: 0 4vw 4vh; }
 /* --- centred cards: one column with a gap (404, pending, rejected, errors), phone-friendly top margin --- */
 .center-card:not(.gate) { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); }
 .center-card { margin-block-start: clamp(var(--space-4), 6vh, var(--space-7)); }
+.not-found-id { white-space: nowrap; }
 .not-found-code { color: var(--text-2); font-size: var(--type-small-size); }
 .not-found .row-center { margin-top: var(--space-3); }
 

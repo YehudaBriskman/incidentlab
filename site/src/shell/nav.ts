@@ -298,6 +298,11 @@ export interface NavSubOptions {
   badge?: HTMLElement | null;
   current?: "page" | "step" | "location" | null;
   className?: string;
+  /**
+   * The label is a name someone else wrote (a case title): it takes its own direction, so an English title in the
+   * Hebrew nav is clipped at its end, not its start (the same rule as a `bdi` crumb in topbar.ts).
+   */
+  bdi?: boolean;
 }
 
 function iconPart(spec: NavSubOptions["icon"]): HTMLElement {
@@ -308,7 +313,7 @@ function iconPart(spec: NavSubOptions["icon"]): HTMLElement {
 }
 
 function subParts(opts: NavSubOptions): Child[] {
-  return [iconPart(opts.icon), h("span", { class: "nav-label" }, opts.label), opts.badge ?? null];
+  return [iconPart(opts.icon), h("span", { class: "nav-label", dir: opts.bdi === true ? "auto" : null }, opts.label), opts.badge ?? null];
 }
 
 /** A nested nav link: `<a class="nav-sub-link">` with icon, label and optional badge (wrap it in an <li>). */
