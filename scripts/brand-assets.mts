@@ -2,7 +2,8 @@
 // Writes every static copy of the IncidentLab mark from its one source, site/src/brand/mark.ts (docs/BRAND.md).
 //
 //   node --experimental-strip-types scripts/brand-assets.mts           # SVGs + index.html's static loader
-//   node --experimental-strip-types scripts/brand-assets.mts --png     # also the PNG icons and the OG image
+//   node --experimental-strip-types scripts/brand-assets.mts --png     # also the PNG icons, the OG image and the
+//                                                                      # GitHub social preview (.github/social-preview.png)
 //   node --experimental-strip-types scripts/brand-assets.mts --check   # fail if any SVG or index.html drifted
 //
 // --png renders with Playwright (tests/e2e/node_modules; run `npm ci` there). CHROMIUM_PATH picks a browser binary.
@@ -28,8 +29,9 @@ const markSvg = (note: string, line: string, outlier = C.accent): string =>
   `  <!-- IncidentLab mark, "Outlier" (docs/BRAND.md). ${note} Written by scripts/brand-assets.mts from site/src/brand/mark.ts. -->\n` +
   `  ${rects(fill(line, outlier))}\n</svg>\n`;
 
-const lockupSvg = (line: string, ink: string): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 40" width="176" height="40">\n` +
+/** The lockup, drawn at 176 x 40; `scale` sets the intrinsic size only (the README's logo is drawn at 2x). */
+const lockupSvg = (line: string, ink: string, scale = 1): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 40" width="${176 * scale}" height="${40 * scale}">\n` +
   `  <!-- IncidentLab lockup (docs/BRAND.md): the mark at 40 and the wordmark in the system sans at 650. Written by\n` +
   `       scripts/brand-assets.mts. The wordmark is live text in the system font; outline it before print. -->\n` +
   `  <g transform="scale(2.5)">${rects(fill(line))}</g>\n` +
@@ -53,6 +55,9 @@ const files: Record<string, string> = {
   "brand/mark-mono-white.svg": markSvg("Mono, white: on photos and solid dark fills.", "#fff", "#fff"),
   "brand/lockup.svg": lockupSvg(C.lineLight, C.inkLight),
   "brand/lockup-dark.svg": lockupSvg(C.lineDark, C.inkDark),
+  // README.md's <picture>: GitHub's light and dark themes (#333, #334).
+  "brand/readme-logo.svg": lockupSvg(C.lineLight, C.inkLight, 2),
+  "brand/readme-logo-dark.svg": lockupSvg(C.lineDark, C.inkDark, 2),
 };
 
 const indexPath = `${root}site/index.html`;
@@ -118,9 +123,9 @@ async function renderPngs(): Promise<void> {
   // the Open Graph card: lockup, tagline and a log pane whose one long line is the outlier. No case text, no answers.
   const widths = [62, 48, 70, 41, 55, 66, 94, 37, 58, 45, 64, 50];
   const rows = widths.map((w, i) => `<i${i === 6 ? ' class="o"' : ""} style="width:${w}%"></i>`).join("");
-  const og = `<!doctype html><html><head><style>
+  const card = (w: number, h: number): string => `<!doctype html><html><head><style>
     *{box-sizing:border-box} body{margin:0}
-    .c{width:1200px;height:630px;display:grid;grid-template-columns:1fr 470px;gap:64px;align-items:center;padding:0 80px;
+    .c{width:${w}px;height:${h}px;display:grid;grid-template-columns:1fr 470px;gap:64px;align-items:center;padding:0 80px;
        background:radial-gradient(120% 90% at 20% 0%,${C.nightGlow},${C.night});color:${C.inkDark};
        font-family:system-ui,-apple-system,"Segoe UI","Noto Sans",Roboto,Arial,sans-serif}
     .lk{display:flex;align-items:center;gap:20px} .wm{font-size:56px;font-weight:650;letter-spacing:-0.025em}
@@ -136,9 +141,15 @@ async function renderPngs(): Promise<void> {
     <h1>Find the line.</h1>
     <p>Real outages as puzzles. Open the evidence, answer six questions, name the root cause.</p>
   </div><div class="pane"><div class="bar"><b></b><b></b><b></b></div><div class="rows">${rows}</div></div></div></body></html>`;
-  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
-  await page.setContent(og);
-  await page.screenshot({ path: `${pub}og-image.png` });
+  // The Open Graph image (1200 x 630) and GitHub's social preview (1280 x 640; uploaded by hand in the repo's
+  // Settings > Social preview, as the API cannot set it).
+  const cards: [string, number, number][] = [[`${pub}og-image.png`, 1200, 630], [`${root}.github/social-preview.png`, 1280, 640]];
+  for (const [path, w, h] of cards) {
+    const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+    await page.setContent(card(w, h));
+    await page.screenshot({ path });
+    await page.close();
+  }
   await browser.close();
-  console.log(`brand-assets: rendered ${icons.length} icons and og-image.png`);
+  console.log(`brand-assets: rendered ${icons.length} icons, og-image.png and .github/social-preview.png`);
 }

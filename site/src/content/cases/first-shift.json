@@ -246,7 +246,8 @@
           "text": "```sh\ngrep '\" 404 ' access.log | awk '{print $7}' | cut -d'?' -f1 | sort | uniq -c | sort -rn | head -n 5\n```\n`$7` is the 7th space-separated field of a line: the path. `cut -d'?' -f1` drops the query string."
         }
       ],
-      "successNote": "That is the page the flyer's QR code, old search results and the till screen all point at. Notice what the **noise** looked like: a browser asking for a favicon and a scanner probing for WordPress also return 404, every day, on every site. Counting by path is what separates \"lots of 404s\" from \"one page that is gone\". You just used the Explorer's **contains** filter and **Count unique values**, the browser versions of `grep` and `sort | uniq -c`."
+      "successNote": "That is the page the flyer's QR code, old search results and the till screen all point at. Notice what the **noise** looked like: a browser asking for a favicon and a scanner probing for WordPress also return 404, every day, on every site. Counting by path is what separates \"lots of 404s\" from \"one page that is gone\". You just used the Explorer's **contains** filter and **Count unique values**, the browser versions of `grep` and `sort | uniq -c`.",
+      "aiCoach": "Source: the access log. Concept: every public site collects background 404s from browsers and scanners, so group the failures by page instead of reading them; a query string does not make a different page. Tools: the Explorer's filter and count-values, or grep, awk to print the path, sort | uniq -c | sort -rn. Ask: which field holds the path, and how do you set the query string aside?"
     },
     {
       "stage": {
@@ -286,7 +287,8 @@
           "text": "```sh\npage='<your Stage 1 answer>'\ngrep '\" 404 ' access.log | grep \"GET $page\" | head -n 1\n```\nThen read the time between the first and second `:` after the date."
         }
       ],
-      "successNote": "Before that second the page worked; after it, it never did again. A clean **before/after edge** like this almost always lines up with a change, which is what you'll look for next. You also met the shape of an nginx timestamp: day/month/year, a colon, the time, and the offset from UTC. Always check that offset before you compare times from different files."
+      "successNote": "Before that second the page worked; after it, it never did again. A clean **before/after edge** like this almost always lines up with a change, which is what you'll look for next. You also met the shape of an nginx timestamp: day/month/year, a colon, the time, and the offset from UTC. Always check that offset before you compare times from different files.",
+      "aiCoach": "Source: the same access log. Concept: two conditions at once, that page and that kind of failure; a page that broke used to work, so think about the moment its answers changed. The +0000 in the timestamp means UTC. Tools: two Explorer filters and the jump to the first match, or grep piped into grep, then head -n 1. Ask: what must a line have, and which occurrence is 'when it broke'?"
     },
     {
       "stage": {
@@ -327,7 +329,8 @@
           "text": "```sh\ngrep 'deploy finished' deploy.log\n```\nPick the last line whose time is earlier than your Stage 2 answer and copy its `commit=` value."
         }
       ],
-      "successNote": "The deploy log said `status=ok`, and it was right: the deploy did exactly what it was told. **\"Successful\" is not the same as \"safe\"**. Notice also how the chat pointed at the wrong deploy: Sam remembered his latest change, and the times in the chat were in a different zone. Correlating by time across files, after converting zones, is the core skill of every incident review."
+      "successNote": "The deploy log said `status=ok`, and it was right: the deploy did exactly what it was told. **\"Successful\" is not the same as \"safe\"**. Notice also how the chat pointed at the wrong deploy: Sam remembered his latest change, and the times in the chat were in a different zone. Correlating by time across files, after converting zones, is the core skill of every incident review.",
+      "aiCoach": "Source: the deploy log. Concept: a deploy takes effect only when it finishes, and cause comes before effect, so line up the finish times against the stage 2 time and rule out anything later. Tools: grep for the finish lines, or read the file in the Explorer; the Toolbox shows every command's syntax for free. Ask: which deploys had finished before the first failure?"
     },
     {
       "stage": {
@@ -366,7 +369,8 @@
           "text": "```sh\npage='<your Stage 1 answer>'\ngrep '\" 404 ' access.log | grep -c \"GET $page\"\n```"
         }
       ],
-      "successNote": "Every one of those was a person or a device that wanted the menu and got an error page instead. Yet the uptime monitor stayed green the whole time, because it only checks the home page. **Monitoring that only checks `/` tells you the server is up, not that your pages work.** A count like this is also the number you put in the incident report."
+      "successNote": "Every one of those was a person or a device that wanted the menu and got an error page instead. Yet the uptime monitor stayed green the whole time, because it only checks the home page. **Monitoring that only checks `/` tells you the server is up, not that your pages work.** A count like this is also the number you put in the incident report.",
+      "aiCoach": "Source: the access log. Concept: this time you want how many, not when; every form of the page's URL counts, and only failed requests count. Tools: the Explorer's match count, grep -c, or grep | wc -l. Ask: does your filter also catch the URL with a query string, and does it keep only the failures?"
     },
     {
       "stage": {
@@ -406,7 +410,8 @@
           "text": "```sh\npage='<your Stage 1 answer>'\ngrep '\" 404 ' access.log | grep \"GET $page\" | awk '{print $1}' | sort | uniq -c | sort -rn | head -n 3\n```"
         }
       ],
-      "successNote": "That is the menu screen by the till: it reloads the old address every two minutes, so it is both the loudest victim and the first to notice. Machines that hold a bookmark forever (screens, apps, printed QR codes, search engines) are exactly the clients that break when a URL changes. You also met the **user agent**: the field that tells you *what* made a request, not just *who*."
+      "successNote": "That is the menu screen by the till: it reloads the old address every two minutes, so it is both the loudest victim and the first to notice. Machines that hold a bookmark forever (screens, apps, printed QR codes, search engines) are exactly the clients that break when a URL changes. You also met the **user agent**: the field that tells you *what* made a request, not just *who*.",
+      "aiCoach": "Source: the access log. Concept: group the same failures by who asked for them; a busy client shows up once per request, not once in total, and the user agent tells you what kind of device or program it is. Tools: the Explorer's count-values on the client field, or awk with sort | uniq -c | sort -rn. Ask: which field identifies the client, and what does its user agent suggest?"
     },
     {
       "stage": {
@@ -445,7 +450,8 @@
           "text": "```sh\ngrep ' R ' deploy.log\n```\nAnswer with the name after `->`."
         }
       ],
-      "successNote": "Case closed. A tidy rename broke every link that the deploy couldn't see: a printed QR code, a till screen, a search engine's index. **A URL is a promise to everyone who links to it.** The fix is one line of nginx (`return 301` from the old path to the new one) and a lesson: when you rename a page, keep the old address working. The debrief has the full story and everything you practised."
+      "successNote": "Case closed. A tidy rename broke every link that the deploy couldn't see: a printed QR code, a till screen, a search engine's index. **A URL is a promise to everyone who links to it.** The fix is one line of nginx (`return 301` from the old path to the new one) and a lesson: when you rename a page, keep the old address working. The debrief has the full story and everything you practised.",
+      "aiCoach": "Source: the deploy log, then the access log to confirm. Concept: a deploy records what it did to each file, and a page can vanish because it was deleted or because it moved. Tools: read every step of the stage 3 deploy, grep for its change lines, then grep the access log for the name you suspect. Ask: what kinds of change does the deploy record, and which one would leave old links broken?"
     }
   ],
   "toolbox": [

@@ -1340,7 +1340,8 @@
           "text": "```sh\nts=$(grep '\"phase\":\"response\"' app/manifest-sync.log | grep -o '\"ts\":\"[^\"]*\"' | cut -d'\"' -f4 | sort | head -1)\necho \"$ts\"\ndate -u -d \"$ts\" +%H:%M:%S\n```\nNo GNU `date -d` (macOS)? Just subtract two hours from the time in `ts`."
         }
       ],
-      "successNote": "Two details hide in that one line. First, it was logged 30 seconds **after** the request started (`duration_ms`), so the packet that vanished left app-03 half a minute earlier: you'll find the matching firewall drop at that start time. Second, it was not the first minute after any change. Linux caches a learned path MTU per destination for **10 minutes** (`net.ipv4.route.mtu_expires`), so each host kept working on its old knowledge until its cache entry expired, one by one. A black hole that appears minutes after a change is still caused by that change."
+      "successNote": "Two details hide in that one line. First, it was logged 30 seconds **after** the request started (`duration_ms`), so the packet that vanished left app-03 half a minute earlier: you'll find the matching firewall drop at that start time. Second, it was not the first minute after any change. Linux caches a learned path MTU per destination for **10 minutes** (`net.ipv4.route.mtu_expires`), so each host kept working on its old knowledge until its cache entry expired, one by one. A black hole that appears minutes after a change is still caused by that change.",
+      "aiCoach": "Source: the client log. Concept: mind each source's clock; not every failure failed the same way, some hosts fail for another reason all day; when a request started differs from when its line was logged. Tools: grep -F for failures, awk to pull fields, sort | uniq -c to tally them, head -n 1. Ask: how does a failure that never connected look different from one that connected and then hung?"
     },
     {
       "stage": {
@@ -1383,7 +1384,8 @@
           "text": "```sh\ngrep -m1 'TYPE=3 CODE=4' firewall/kern-app-hosts.log\ndiff firewall/app-03_iptables-save_before.txt firewall/app-03_iptables-save_after.txt\ntag=$(grep -- '-p icmp .*-j DROP' firewall/app-03_iptables-save_after.txt | sed -E 's/.*--comment \"([^:\"]*):.*/\\1/')\ngrep -i \"$tag\" changes/change-log.csv\n```"
         }
       ],
-      "successNote": "Three lessons. **tcpdump sees packets before netfilter**: the capture shows the ICMP arriving, so \"I can see it, it isn't blocked\" was wrong. **Rule order matters**: the new rules were inserted *above* the `RELATED,ESTABLISHED` accept, which is the rule that normally lets ICMP errors for your own connections through. And **\"ping works\" proves nothing about PMTUD**: echo was allowed, destination-unreachable wasn't. The tunnel's smaller MTU was the precondition; the firewall change was the trigger. Hardening baselines should always allow ICMP type 3 (and ICMPv6 type 2, \"packet too big\", see RFC 4890)."
+      "successNote": "Three lessons. **tcpdump sees packets before netfilter**: the capture shows the ICMP arriving, so \"I can see it, it isn't blocked\" was wrong. **Rule order matters**: the new rules were inserted *above* the `RELATED,ESTABLISHED` accept, which is the rule that normally lets ICMP errors for your own connections through. And **\"ping works\" proves nothing about PMTUD**: echo was allowed, destination-unreachable wasn't. The tunnel's smaller MTU was the precondition; the firewall change was the trigger. Hardening baselines should always allow ICMP type 3 (and ICMPv6 type 2, \"packet too big\", see RFC 4890).",
+      "aiCoach": "Source: the change records, host configs and the packet capture. Concept: Path MTU Discovery works only if the router's 'too big' message reaches the sender and is accepted; config often references whatever put it there. Tools: read the capture text, grep across configs for change ids. Ask: who is supposed to say 'too big', and what on the host decides which packets are let in?"
     },
     {
       "stage": {
@@ -1426,7 +1428,8 @@
           "text": "```sh\ngrep -o 'MTU=[0-9]*' firewall/kern-app-hosts.log | sort | uniq -c\ngrep -A1 'wg0' network/ip-link.txt\n```\nThen MSS = MTU − 40."
         }
       ],
-      "successNote": "The number comes from stacked overhead: the dc1 internet circuit is PPPoE (1492 bytes), and WireGuard adds 80 bytes of its own, so `wg-quick` set the tunnel to 1412. Notice the asymmetry in the capture: the **ledger** sends 1360-byte segments (its PMTUD works, nothing filters ICMP on the cloud side), while app-03 keeps sending 1448. That's why downloads worked and uploads hung. The robust fix is to clamp on the gateway, e.g. `iptables -t mangle -A FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu`, and to enable `net.ipv4.tcp_mtu_probing=1` (RFC 4821) on hosts as a fallback."
+      "successNote": "The number comes from stacked overhead: the dc1 internet circuit is PPPoE (1492 bytes), and WireGuard adds 80 bytes of its own, so `wg-quick` set the tunnel to 1412. Notice the asymmetry in the capture: the **ledger** sends 1360-byte segments (its PMTUD works, nothing filters ICMP on the cloud side), while app-03 keeps sending 1448. That's why downloads worked and uploads hung. The robust fix is to clamp on the gateway, e.g. `iptables -t mangle -A FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu`, and to enable `net.ipv4.tcp_mtu_probing=1` (RFC 4821) on hosts as a fallback.",
+      "aiCoach": "Source: the packet capture and interface lists. Concept: MSS is the largest IPv4 packet the path carries minus the IPv4 and TCP headers; the narrowest link on the actual route sets that limit. Tools: grep or less through the capture text, read the interface list, then do the arithmetic. Ask: which link on this route is narrowest, and where does the evidence state it?"
     },
     {
       "stage": {
@@ -1468,7 +1471,8 @@
           "text": "```sh\ngrep '\"phase\":\"connect\"' app/manifest-sync.log | grep -o '\"peer\":\"[^\"]*\"' | sort | uniq -c\ngrep 'name=ledger' dns/zone-audit.log\n```"
         }
       ],
-      "successNote": "The two ghosts are tangled. Before 09:12 these hosts failed fast with `EHOSTUNREACH`: the gateway answered for the vanished VM with ICMP \"host unreachable\". After the firewall baseline, that ICMP was dropped too, so the same DNS problem turned into slow 5-second **connect timeouts**. One change altered the symptom of an unrelated bug. Always split failures by *phase* and *destination* before you theorize: \"timeouts\" was hiding two different problems."
+      "successNote": "The two ghosts are tangled. Before 09:12 these hosts failed fast with `EHOSTUNREACH`: the gateway answered for the vanished VM with ICMP \"host unreachable\". After the firewall baseline, that ICMP was dropped too, so the same DNS problem turned into slow 5-second **connect timeouts**. One change altered the symptom of an unrelated bug. Always split failures by *phase* and *destination* before you theorize: \"timeouts\" was hiding two different problems.",
+      "aiCoach": "Source: the client log, DNS history and captures. Concept: not every failure in the client log is the one from stage 1; every request records where it actually went, and DNS history shows what an address used to be. Tools: grep -v to set the stage 1 failures aside, awk to pull the destination, sort | uniq -c. Ask: what kind of failure have you not looked at yet, and where did those requests go?"
     },
     {
       "stage": {
@@ -1509,7 +1513,8 @@
           "text": "```sh\npeer=$(grep '\"phase\":\"connect\"' app/manifest-sync.log | grep -o '\"peer\":\"[^\"]*\"' | sort -u | head -1)\necho \"$peer\"\ngrep -F \"$peer\" app/manifest-sync.log | grep -o '\"host\":\"[^\"]*\"' | sort | uniq -c\n```"
         }
       ],
-      "successNote": "Four hosts got the new resolver role, but only some of them were stuck. One was rebooted early Wednesday for a kernel update, which emptied its cache, so it asked again and got the new address. **Same config, different state.** A cache bug only bites hosts that happened to fill the cache at the wrong moment. Blast radius has to come from data, not from the inventory, and a \"fix\" by reboot can hide a bug on one host while it keeps hurting the others."
+      "successNote": "Four hosts got the new resolver role, but only some of them were stuck. One was rebooted early Wednesday for a kernel update, which emptied its cache, so it asked again and got the new address. **Same config, different state.** A cache bug only bites hosts that happened to fill the cache at the wrong moment. Blast radius has to come from data, not from the inventory, and a \"fix\" by reboot can hide a bug on one host while it keeps hurting the others.",
+      "aiCoach": "Source: the client log, host by host. Concept: count from the data, not from the channel's theory; the same config does not mean the same state. Tools: grep -F for the stage 4 address, awk to print the sending host, then a distinct count. Ask: are you counting hosts or lines, and did you check the claim in the channel against the log?"
     },
     {
       "stage": {
@@ -1551,7 +1556,8 @@
           "text": "```sh\ndiff dns/unbound/node-dns-v1.conf dns/unbound/node-dns-v2.conf | grep -i ttl\ngrep -h -A1 'ANSWER SECTION' dns/dig/*.txt\n```\nWhich changed option's value is bigger than every stale TTL you see?"
         }
       ],
-      "successNote": "The DNS team did everything right: they lowered the TTL a day ahead so caches would follow the cutover within a minute. A **TTL floor** in the node-local resolver, added the same week to cut upstream query load, silently raised that 60 s to a full day. Every v2 host that filled its cache before the cutover kept the dead address for 24 hours. The unbound manual warns that values above an hour or so \"can lead to trouble\". Fixes: keep TTL floors to seconds or remove them, flush caches as an explicit migration step, keep the old address answering (or redirecting) for longer than the longest cache, and alert when a local resolver's answer differs from the authoritative one."
+      "successNote": "The DNS team did everything right: they lowered the TTL a day ahead so caches would follow the cutover within a minute. A **TTL floor** in the node-local resolver, added the same week to cut upstream query load, silently raised that 60 s to a full day. Every v2 host that filled its cache before the cutover kept the dead address for 24 hours. The unbound manual warns that values above an hour or so \"can lead to trouble\". Fixes: keep TTL floors to seconds or remove them, flush caches as an explicit migration step, keep the old address answering (or redirecting) for longer than the longest cache, and alert when a local resolver's answer differs from the authoritative one.",
+      "aiCoach": "Source: the resolver configs and the DNS query outputs. Concept: compare what a host's local cache says with what the authoritative server says, think about how long a cached answer may live, and the two resolver roles differ. Tools: read the query outputs side by side, compare the two configs. Ask: how long did the cached answer live, and what could stretch that?"
     }
   ],
   "toolbox": [

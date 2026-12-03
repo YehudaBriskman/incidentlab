@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build one upload package per case: build/packages/<id>-v<n>.case.zip (format: docs/CASE_CONTRACT.md).
 
-  manifest.json            CasePackageManifestSchema: id, version, langs, evidence [{path, format, size, sha256, chunks, explorer}]
+  manifest.json            CasePackageManifestSchema: id, version, langs, evidence [{path, format, size, sha256, chunks, explorer, meta}]
   content.<lang>.json      public case content (CaseContentSchema): the case JSON without hint texts or commands
   sealed/answers.json      normalized answers {qN: answer}
   sealed/hints.json        hint texts {qN: [{en, he}]}
@@ -45,6 +45,20 @@ EVIDENCE_CHUNK_BYTES = 4 * 1024 * 1024
 # Binary twins the Explorer skips (scripts/package.sh, docs/CASE_CONTRACT.md).
 BINARY_SUFFIXES = (".bundle", ".pcap", ".tar.gz", ".bin")
 BINARY_FORMATS = {".bundle": "git bundle", ".pcap": "pcap (binary)", ".tar.gz": "tar.gz archive", ".bin": "binary"}
+
+# The notes for AI assistants (#336), written into every pack by scripts/ai-notes.mts. Keep in step with
+# AI_NOTE_FILES in site/shared/pack-meta.ts; scripts/check-packages.mts checks every entry's `meta` flag.
+AI_NOTE_FILES = (
+    "AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", ".cursor/rules/incidentlab-coach.mdc",
+    ".github/copilot-instructions.md", ".windsurfrules",
+)
+
+
+def is_meta_path(rel: str) -> bool:
+    """Mirrors isMetaPath(): one of the notes, at the pack root or in a top-level folder."""
+    in_folder = rel.split("/", 1)[1] if "/" in rel else None
+    return any(rel == name or in_folder == name for name in AI_NOTE_FILES)
+
 
 ZIP_DATE_TIME = (2026, 11, 13, 8, 0, 0)  # the fixed mtime scripts/package.sh stamps on evidence
 ZIP_FILE_MODE = 0o100644
@@ -94,6 +108,8 @@ def evidence_files(case_id: str) -> list[tuple[str, Path]]:
 def evidence_format(rel: str, formats: dict[str, str]) -> str:
     if rel in formats:
         return formats[rel]
+    if is_meta_path(rel):
+        return "notes for AI assistants"
     for suffix, label in BINARY_FORMATS.items():
         if rel.endswith(suffix):
             return label
@@ -128,6 +144,7 @@ def build_package(case_id: str, answers: dict[str, str], version: int) -> Path:
             "sha256": hashlib.sha256(data).hexdigest(),
             "chunks": math.ceil(len(data) / EVIDENCE_CHUNK_BYTES),
             "explorer": not rel.endswith(BINARY_SUFFIXES),
+            "meta": is_meta_path(rel),
         })
         entries.append((f"evidence/{rel}", data, zipfile.ZIP_DEFLATED))
 

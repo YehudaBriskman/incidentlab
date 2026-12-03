@@ -303,6 +303,7 @@ export const EvidenceEntrySchema = z.object({
   sha256: Sha256Schema,
   chunks: z.number().int().min(0),       // evidenceChunkCount(size)
   explorer: z.boolean().default(false),  // readable as text in the Evidence Explorer
+  meta: z.boolean().optional(),          // a note for AI assistants, not evidence (#336; site/shared/pack-meta.ts)
 }).refine((e) => e.chunks === evidenceChunkCount(e.size), {
   message: "chunks must equal ceil(size / EVIDENCE_CHUNK_BYTES)",
   path: ["chunks"],
