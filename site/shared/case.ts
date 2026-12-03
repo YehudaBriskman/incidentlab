@@ -25,6 +25,9 @@ export const StageSchema = z.object({
   // Paid content: the API serves `explorerTip` empty and sets this when the stage has one to buy
   // (SCORING.EXPLORER_TIP_COST); the text then arrives in `progress.unlocked.tips`.
   hasExplorerTip: z.boolean().optional(),
+  // Optional (audit D-04): what this stage's tip costs, when not SCORING.EXPLORER_TIP_COST. Public: the buy button
+  // states it; the server charges it from the same content.
+  tipCost: z.number().int().min(0).max(1000).optional(),
 });
 
 export const QuestionSchema = z.object({

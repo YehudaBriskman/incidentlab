@@ -16,11 +16,13 @@ export type StageScoreInput = {
   readonly stage: Pick<StageProgress, "hintsRevealed" | "wrongAttempts" | "commandsRevealed" | "tipRevealed">;
   readonly solveSeconds: number;
   readonly isFirstBlood: boolean;
+  /** this stage's Explorer tip cost (audit D-04); SCORING.EXPLORER_TIP_COST when the case sets none */
+  readonly tipCost?: number | undefined;
 };
 
 export const scoreStage = (input: StageScoreInput): ScoreBreakdown => {
   const { stage } = input;
-  const tip = stage.tipRevealed ? SCORING.EXPLORER_TIP_COST : 0;
+  const tip = stage.tipRevealed ? (input.tipCost ?? SCORING.EXPLORER_TIP_COST) : 0;
   const hints = -input.hintCosts.slice(0, stage.hintsRevealed).reduce((sum, cost) => sum + cost, tip);
   const commands = -SCORING.COMMAND_COST * stage.commandsRevealed;
   const wrong = -Math.min(SCORING.WRONG_CAP, SCORING.WRONG_COST * stage.wrongAttempts);

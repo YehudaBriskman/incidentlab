@@ -28,8 +28,8 @@ import { EvidenceService } from "../services/evidenceStream.ts";
 import { createApp } from "../router.ts";
 import { patternBytes } from "./case-fixtures.ts";
 import { ADMIN_KEY, SECRETS, expectStatus } from "./helpers.ts";
-import { ANSWERS, ID, build, fixture, sha256 } from "./package-fixture.ts";
-import type { Fixture } from "./package-fixture.ts";
+import { ANSWERS, COMMAND, ID, build, fixture, json, sha256 } from "./package-fixture.ts";
+import type { Fixture, Json } from "./package-fixture.ts";
 
 const BIG = 2 * EVIDENCE_CHUNK_BYTES + 777; // three chunks, the last one partial
 
@@ -444,4 +444,89 @@ test("the Explorer tip is paid content: not served with the case, bought for poi
   const solved = AnswerResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] })).json());
   assert.equal(solved.progress.stages.q1.breakdown?.hints, -SCORING.EXPLORER_TIP_COST);
   assert.equal(solved.progress.stages.q1.breakdown?.clean, 0);
+});
+
+test("a stage offers the Explorer tip exactly when the server can sell it, in either language (audit E9)", async () => {
+  const s = setup();
+  const f = fixture();
+  const stageWith = (explorerTip: string): Json => ({ name: "n", goal: "g", lookFor: [], tools: [], explorerTip });
+  const enTip = "Open `logs/app.log` and add a **contains** filter `fixture`.";
+  const heTip = "פתחו את `logs/app.log` וסננו **contains** ‏`fixture`.";
+  // q1: English only. q2: Hebrew only. q3: neither.
+  f.content.questions[0] = { ...f.content.questions[0], stage: stageWith(enTip) };
+  f.content.questions[1] = { ...f.content.questions[1], stage: stageWith("") };
+  f.content.questions[2] = { ...f.content.questions[2], stage: stageWith("") };
+  const he = structuredClone(f.content);
+  he.questions[0] = { ...he.questions[0], stage: stageWith("") };
+  he.questions[1] = { ...he.questions[1], stage: stageWith(heTip) };
+  f.manifest.langs = ["en", "he"];
+  f.extra.push({ name: "content.he.json", data: json(he) });
+  await uploadCasePackage(await build(f), { send: s.admin, sleep: noSleep, publish: true });
+  const paul = await s.account("Paul", "player");
+
+  for (const lang of ["en", "he"]) {
+    const content = CaseContentResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/content?lang=${lang}`)).json()).content;
+    assert.deepEqual(content.questions.slice(0, 3).map((q) => q.stage?.hasExplorerTip), [true, true, false], lang);
+  }
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/setup-done`, "POST", {}), 200);
+  const buy = (questionId: string, lang: string): Promise<Response> => s.call(paul.send, `/api/cases/${ID}/reveal-tip?lang=${lang}`, "POST", { questionId });
+  assert.equal(ProgressResponseSchema.parse(await (await buy("q1", "he")).json()).progress.unlocked.tips.q1, enTip, "falls back to English");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] }), 200);
+  assert.equal(ProgressResponseSchema.parse(await (await buy("q2", "en")).json()).progress.unlocked.tips.q2, heTip, "the Hebrew-only tip is sold too");
+});
+
+test("the success note is sealed: never in the served content, in progress once the stage is finished (audit D-01)", async () => {
+  const s = setup();
+  const f = fixture();
+  f.content.questions = f.content.questions.map((q, i) => ({ ...q, successNote: `Why stage ${i + 1} matters: fixture note.` }));
+  await uploadCasePackage(await build(f), { send: s.admin, sleep: noSleep, publish: true });
+  const anonymous = await s.call(s.as(null), `/api/cases/${ID}/content`);
+  const served = await anonymous.text();
+  assert.equal(anonymous.status, 200);
+  assert.ok(!served.includes("fixture note"), "no success note in the public content");
+  assert.ok(CaseContentResponseSchema.parse(JSON.parse(served)).content.questions.every((q) => q.successNote === ""));
+
+  const paul = await s.account("Paul", "player");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/setup-done`, "POST", {}), 200);
+  const before = ProgressResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/progress`)).json()).progress;
+  assert.deepEqual(before.unlocked.notes, {});
+  const solved = AnswerResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] })).json());
+  assert.deepEqual(solved.progress.unlocked.notes, { q1: "Why stage 1 matters: fixture note." });
+  const revealed = ProgressResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/reveal`, "POST", { questionId: "q2" })).json()).progress;
+  assert.deepEqual(Object.keys(revealed.unlocked.notes), ["q1", "q2"]);
+});
+
+test("a stage's full command is sold only on that stage (audit D-02)", async () => {
+  const s = setup();
+  const f = fixture();
+  f.content.questions[1] = { ...f.content.questions[1], stage: { name: "n", goal: "g", lookFor: [], tools: ["count"], explorerTip: "" } };
+  await uploadCasePackage(await build(f), { send: s.admin, sleep: noSleep, publish: true });
+  const paul = await s.account("Paul", "player");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/setup-done`, "POST", {}), 200);
+  const buy = (): Promise<Response> => s.call(paul.send, `/api/cases/${ID}/reveal-command`, "POST", { toolId: "count" });
+  await expectStatus(buy(), 403, "command-other-stage"); // q1 is active; the command is q2's
+  const unchanged = ProgressResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/progress`)).json()).progress;
+  assert.equal(unchanged.stages.q1.commandsRevealed, 0, "nothing was charged");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] }), 200);
+  const bought = ProgressResponseSchema.parse(await (await buy()).json()).progress;
+  assert.equal(bought.commandsRevealed["count"], "q2");
+  assert.equal(bought.unlocked.commands["count"]?.command, COMMAND);
+});
+
+test("a stage can set its own Explorer tip cost, which the charge and the breakdown use (audit D-04)", async () => {
+  const s = setup();
+  const f = fixture();
+  const stage = (tipCost?: number): Json => ({ name: "n", goal: "g", lookFor: [], tools: [], explorerTip: "Open `logs/app.log`.", ...(tipCost === undefined ? {} : { tipCost }) });
+  f.content.questions[0] = { ...f.content.questions[0], stage: stage(15) };
+  f.content.questions[1] = { ...f.content.questions[1], stage: stage() };
+  await uploadCasePackage(await build(f), { send: s.admin, sleep: noSleep, publish: true });
+  const paul = await s.account("Paul", "player");
+  const content = CaseContentResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/content`)).json()).content;
+  assert.deepEqual(content.questions.slice(0, 2).map((q) => q.stage?.tipCost), [15, undefined], "the cost is public: the buy button states it");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/setup-done`, "POST", {}), 200);
+  for (const q of ["q1", "q2"] as const) {
+    await expectStatus(s.call(paul.send, `/api/cases/${ID}/reveal-tip`, "POST", { questionId: q }), 200);
+    const solved = AnswerResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: q, answer: ANSWERS[q] })).json());
+    assert.equal(solved.progress.stages[q].breakdown?.hints, q === "q1" ? -15 : -SCORING.EXPLORER_TIP_COST);
+  }
 });

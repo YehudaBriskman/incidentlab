@@ -11,6 +11,8 @@ import {
   ResetPasswordResponseSchema,
   UserStatsResponseSchema,
 } from "../../shared/contract.ts";
+import { ProgressRecordSchema } from "../domain/types.ts";
+import { InMemoryKvStore } from "../repositories/KvStore.ts";
 import { ADMIN_KEY, ALL_ANSWERS, createHarness, expectStatus } from "./helpers.ts";
 
 const approvedPlayer = async (harness: ReturnType<typeof createHarness>, username: string) => {
@@ -42,6 +44,18 @@ test("reserved usernames can't be registered", async () => {
   for (const name of ["admin", "ADMIN", "root", "instructor"]) {
     await expectStatus(client().call("/auth/register", { body: { username: name, password: "password1" } }), 409, "reserved");
   }
+});
+
+test("guest names can't be taken by sign-up or an admin rename, not even a live guest's (audit C-06)", async () => {
+  const harness = createHarness();
+  const guest = harness.client("10.0.0.9");
+  const guestName = (await guest.json(await guest.call("/guest", { body: {} }), AccountResponseSchema)).account.username;
+  assert.match(guestName, /^guest-/);
+  for (const name of [guestName, "GUEST-x1y", "guest-zzz"]) {
+    await expectStatus(harness.client().call("/auth/register", { body: { username: name, password: "password1" } }), 409, "reserved");
+  }
+  const { id } = await approvedPlayer(harness, "Renamed");
+  await expectStatus(harness.admin(`/admin/accounts/${id}/username`, { method: "PUT", body: { username: "guest-abc" } }), 409, "reserved");
 });
 
 test("commands: syntax free, full command -5 on the active stage, re-reveal free, all free after completion", async () => {
@@ -247,4 +261,32 @@ test("audit log records admin actions, newest first", async () => {
   await browser.call("/admin/reset", { body: { confirm: "RESET", caseId: "alpha" } });
   const log = await browser.json(await harness.admin("/admin/audit?limit=10"), AuditResponseSchema);
   assert.deepEqual(log.entries.map((e) => [e.action, e.via]), [["progress.reset", "session"], ["account.reject", "key"], ["account.approve", "key"]]);
+});
+
+test("achievements need real solves and count a bought Explorer tip as help (audit C-04, C-05)", async () => {
+  const store = new InMemoryKvStore();
+  const harness = createHarness({ store });
+  // Revealing every stage fast finishes the case at score 0: no speedrun.
+  const revealer = await approvedPlayer(harness, "Revealer");
+  await revealer.player.call("/cases/alpha/setup-done", { body: {} });
+  for (let i = 1; i <= 6; i++) await expectStatus(revealer.player.call("/cases/alpha/reveal", { body: { questionId: `q${i}` } }), 200);
+  const revealed = await revealer.player.json(await revealer.player.call("/me/stats"), UserStatsResponseSchema);
+  assert.equal(revealed.stats.totalScore, 0);
+  assert.deepEqual(revealed.stats.achievements.map((a) => a.id), []);
+
+  // Solving every stage with an Explorer tip bought on each: no clean case, no hint-free stages, tips count as hints.
+  const tipper = await approvedPlayer(harness, "Tipper");
+  await tipper.player.call("/cases/alpha/setup-done", { body: {} });
+  for (const [i, answer] of ["alpha-a1", ...ALL_ANSWERS].entries()) await tipper.player.call("/cases/alpha/answer", { body: { questionId: `q${i + 1}`, answer } });
+  const key = `progress:alpha:${tipper.id}`;
+  const found = await store.get(key);
+  const record = ProgressRecordSchema.parse(found?.data);
+  for (const stage of Object.values(record.stages)) stage.tipRevealed = true;
+  await store.set(key, record);
+  const tipped = await tipper.player.json(await tipper.player.call("/me/stats"), UserStatsResponseSchema);
+  const ids = tipped.stats.achievements.map((a) => a.id);
+  assert.ok(ids.includes("speedrun"), ids.join(","));
+  assert.ok(!ids.includes("clean-case") && !ids.includes("no-hints-5"), ids.join(","));
+  assert.equal(tipped.stats.hintsUsed, 6);
+  assert.equal(tipped.stats.stagesNoHints, 0);
 });

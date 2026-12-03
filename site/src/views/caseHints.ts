@@ -9,6 +9,7 @@ import { announce, h, setChildren } from "../lib/dom";
 import { confirm } from "../lib/overlay";
 import { contentText } from "../lib/bidi";
 import { isCleanSoFar } from "./toolbox";
+import { cachedAccount } from "../lib/session";
 import { T } from "../i18n/strings-player";
 import { TP } from "../i18n/strings-play";
 import { TW } from "../i18n/strings-case";
@@ -70,6 +71,7 @@ export function drawHints(ctx: CaseCtx, p: ProgressView): void {
       });
   });
 
+  const isGuest = cachedAccount()?.kind === "guest";
   const revealError = h("p", { class: "form-error", role: "alert" });
   // The confirm states the full cost; the stage re-renders once the server has charged it.
   const reveal = h("button", { type: "button", class: "btn btn-sm reveal-trigger" }, TP().revealAnswer(SCORING.COMPLETION_BONUS, completionOpen));
@@ -111,7 +113,13 @@ export function drawHints(ctx: CaseCtx, p: ProgressView): void {
       h("p", { class: "muted small" }, TW().hintsIntro),
       hintList.length > 0 ? h("ol", { class: "hint-list" }, hintList) : h("p", { class: "muted small hints-none" }, TW().hintsNoneBought),
       h("div", { class: "hint-actions" }, hintBtn ?? h("p", { class: "muted small" }, T().noMoreHints), hintError),
-      h("section", { class: "reveal-block", "aria-labelledby": "reveal-h" }, h("h3", { id: "reveal-h" }, TW().revealHead), reveal, revealError),
+      h(
+        "section",
+        { class: "reveal-block", "aria-labelledby": "reveal-h" },
+        h("h3", { id: "reveal-h" }, TW().revealHead),
+        // Owner decision (C-12): guests buy hints and tips but never reveal an answer; the server refuses it too.
+        isGuest ? h("p", { class: "muted small reveal-guest" }, TW().revealGuest) : [reveal, revealError],
+      ),
     ),
   );
 }

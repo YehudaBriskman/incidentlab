@@ -1,6 +1,7 @@
 import { AnswerRequestSchema, HintRequestSchema, PlayRunSchema, QuestionRequestSchema, RevealCommandRequestSchema, SetupDoneRequestSchema } from "../../shared/contract.ts";
 import type { PlayRun } from "../../shared/contract.ts";
 import { AppError } from "../domain/types.ts";
+import type { AccountRecord } from "../domain/types.ts";
 import type { AuthService } from "../services/AuthService.ts";
 import type { CaseAccessService } from "../services/CaseAccessService.ts";
 import type { EventRunService } from "../services/EventRunService.ts";
@@ -42,10 +43,15 @@ export class GameController {
   }
 
   private async context(req: Request, caseId: string): Promise<PlayContext> {
+    return (await this.contextOf(req, caseId)).ctx;
+  }
+
+  /** The context plus the account itself, for the rules that depend on what kind of account plays. */
+  private async contextOf(req: Request, caseId: string): Promise<{ ctx: PlayContext; account: AccountRecord }> {
     const player = await this.auth.requirePlayer(sessionToken(req));
     await this.access?.assertPlayable(player, caseId);
     const lang = new URL(req.url).searchParams.get("lang") === "he" ? "he" : "en";
-    return { player, caseId, lang };
+    return { ctx: { player, caseId, lang }, account: player };
   }
 
   async progress(req: Request, caseId: string): Promise<Response> {
@@ -90,7 +96,9 @@ export class GameController {
   }
 
   async reveal(req: Request, caseId: string): Promise<Response> {
-    const base = await this.context(req, caseId);
+    const { ctx: base, account } = await this.contextOf(req, caseId);
+    // Owner decision (C-12): a guest may buy hints and tips but never reveal an answer; signing up allows it.
+    if (account.kind === "guest") throw new AppError(403, "guests can't reveal answers; create an account to reveal one", { code: "guest-reveal" });
     const body = await parseBody(req, QuestionRequestSchema);
     const ctx = await this.withRun(base, body.run);
     return json(200, { progress: await this.game.reveal(ctx, body.questionId) });

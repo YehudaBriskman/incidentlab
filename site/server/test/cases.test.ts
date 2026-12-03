@@ -190,7 +190,7 @@ test("content and catalog: public cache headers, ETag and 304", async () => {
   assert.equal(first.status, 200);
   assert.equal(first.headers.get("cache-control"), "public, max-age=0, must-revalidate");
   const etag = first.headers.get("etag");
-  assert.equal(etag, `"${"a".repeat(64)}-v1-he-t"`);
+  assert.equal(etag, `"${"a".repeat(64)}-v1-he-tn"`);
   const again = await s.get("/cases/cached/content?lang=he", { "if-none-match": `W/${etag ?? ""}` });
   assert.equal(again.status, 304);
   assert.equal(await again.text(), "");

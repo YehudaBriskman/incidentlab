@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { indexOfPlayer, nearWindow, searchEntries } from "./boardView.ts";
+import { indexOfPlayer, nearWindow, searchEntries, unrankedReason } from "./boardView.ts";
 
 const board = Array.from({ length: 30 }, (_, i) => ({ rank: i + 1, username: i === 0 ? "Ada Lovelace" : `player${i + 1}` }));
 const ranks = (rows: readonly { rank: number }[]): number[] => rows.map((r) => r.rank);
@@ -27,4 +27,12 @@ test("the near-me window is ±5 around the player, shifted at the ends of the li
 test("the player is found by username key", () => {
   assert.equal(indexOfPlayer(board, "ada lovelace"), 0);
   assert.equal(indexOfPlayer(board, "Ada Lovelace"), -1, "callers pass the key, not the raw name");
+});
+
+test("a class admin left off the class board is told why, not to solve a stage (audit C-07)", () => {
+  assert.equal(unrankedReason({ classBoard: true, classRole: "admin", period: "all" }), "class-admin");
+  assert.equal(unrankedReason({ classBoard: true, classRole: "member", period: "all" }), "no-solve");
+  assert.equal(unrankedReason({ classBoard: false, classRole: "admin", period: "week" }), "week");
+  assert.equal(unrankedReason({ classBoard: false, classRole: null, period: "month" }), "month");
+  assert.equal(unrankedReason({ classBoard: false, classRole: null, period: "all" }), "no-solve");
 });

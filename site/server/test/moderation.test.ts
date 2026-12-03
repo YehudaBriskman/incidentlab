@@ -211,10 +211,9 @@ test("ban reason: shown at sign-in only after the right password, in the session
   const wrong = await harness.client().call("/auth/login", { body: { username: "spammer", password: "password2" } });
   assert.equal(wrong.status, 401);
   assert.equal(ErrorBodySchema.parse(await wrong.json()).banReason, undefined);
-  // The open session sees its own reason on the "not approved" screen.
-  const view = SessionResponseSchema.parse(await (await browser.call("/session")).json()).account;
-  assert.equal(view?.status, "rejected");
-  assert.equal(view?.banReason, reason);
+  // The ban ended the open session (audit C-08): it is signed out, and can't change the password any more.
+  assert.equal(SessionResponseSchema.parse(await (await browser.call("/session")).json()).account, null);
+  await expectStatus(browser.call("/me/password", { body: { currentPassword: "password1", newPassword: "password2" } }), 401);
   // The owner sees it in the users list; the audit keeps it.
   const users = AdminUsersResponseSchema.parse(await (await harness.admin("/admin/users?q=spammer")).json());
   assert.equal(users.accounts[0]?.banReason, reason);

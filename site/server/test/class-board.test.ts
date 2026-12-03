@@ -254,10 +254,16 @@ test("class live progress: class admins only, active members only, 404 for non-m
   assert.equal(bobRow.stages.q2.hintsRevealed, 1);
   assert.equal(bobRow.currentStage, "q2");
   assert.equal(bobRow.stages.q1.solvedAnswer, null, "admins never see a player's own answer");
-  assert.deepEqual(bobRow.unlocked, { hints: {}, tips: {}, commands: {} }, "no paid content");
+  assert.deepEqual(bobRow.unlocked, { hints: {}, tips: {}, notes: {}, commands: {} }, "no paid content");
 
   const siteAdmin = await harness.admin(path);
   assert.equal(siteAdmin.status, 200);
+
+  // A revealed stage shows as revealed, never with the answer key (audit C-03): a class admin may be a student.
+  await expectStatus(bob.call("/cases/alpha/reveal", { body: { questionId: "q2" } }), 200);
+  const after = AdminProgressResponseSchema.parse(await (await ada.call(path)).json()).players[0];
+  assert.equal(after?.stages.q2.status, "revealed");
+  assert.equal(after?.stages.q2.revealedAnswer, null, "admins never see the revealed answer");
 });
 
 test("gameplay never blocks on the site schedule, the site event or a class window; streaks still count today's case", async () => {

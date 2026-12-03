@@ -91,10 +91,16 @@ test("per case the further-along record wins, a merge never lowers a score, and 
   const danaAlpha = await progressOf(dana, "alpha");
   const danaBeta = await progressOf(dana, "beta");
 
-  const { guest } = await startGuest(harness, "10.3.1.2");
+  const { guest, account: guestAccount } = await startGuest(harness, "10.3.1.2");
   // alpha: the guest finished more stages (q1 with a hint, q2 revealed) but holds fewer points: dana's stays.
   await solve(guest, "alpha", ["q1"], { hintOn: "q1" });
-  await expectStatus(guest.call("/cases/alpha/reveal", { body: { questionId: "q2" } }), 200);
+  // A guest can't reveal through the API (C-12), so the revealed q2 (from before that rule) is written as stored.
+  const key = `progress:alpha:${guestAccount.id}`;
+  const stored = ProgressRecordSchema.parse((await store.get(key))?.data);
+  const at = new Date().toISOString();
+  stored.stages.q2 = { ...stored.stages.q2, status: "revealed", points: 0, revealedAnswer: "a2", finishedAt: at };
+  stored.stages.q3 = { ...stored.stages.q3, status: "active", startedAt: at };
+  await store.set(key, stored);
   const guestAlpha = await progressOf(guest, "alpha");
   assert.ok(guestAlpha.score < danaAlpha.score, "the fixture needs the guest behind on alpha");
   // beta: the guest is further along (q1, q2, q3): the guest's record replaces dana's.

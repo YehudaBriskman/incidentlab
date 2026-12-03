@@ -36,6 +36,8 @@ check("case content served", content?.id === caseId && Array.isArray(content?.co
 const hintTexts = (content?.content?.questions ?? []).flatMap((q) => (q.hints ?? []).filter((h) => "text" in h));
 const commands = (content?.content?.toolbox ?? []).flatMap((s) => (s.items ?? []).filter((it) => "command" in it || "powershell" in it));
 check("case content carries no paid content (hint texts, commands)", content !== null && hintTexts.length === 0 && commands.length === 0, `${hintTexts.length} hint texts, ${commands.length} commands`);
+const notes = (content?.content?.questions ?? []).filter((q) => typeof q.successNote === "string" && q.successNote !== "");
+check("case content carries no success notes (sealed, audit D-01)", content !== null && notes.length === 0, `${notes.length} notes`);
 const location = content?.evidence;
 check("content names its evidence location", typeof location?.filesBase === "string" && typeof location?.zip === "string", JSON.stringify(location));
 const abs = (url) => new URL(url, base + "/").toString();
@@ -97,7 +99,10 @@ check("every command free after completion", done && Object.keys(done.unlocked.c
 const second = createSession(base);
 const reg2 = await second.call("POST", "/api/auth/register", { body: { username: `smoke2_${suffix}`, password: "password1" } });
 await second.call("POST", cases("/setup-done"), { body: {} });
-const anyTool = Object.keys(done?.unlocked?.commands ?? {})[0];
+// A command is sold only on a stage that lists it, or on any stage when none does (audit D-02): pick one for q1.
+const stageTools = (content?.content?.questions ?? []).flatMap((q) => q.stage?.tools ?? []);
+const q1Tools = (content?.content?.questions ?? []).find((q) => q.id === "q1")?.stage?.tools ?? [];
+const anyTool = Object.keys(done?.unlocked?.commands ?? {}).find((id) => q1Tools.includes(id) || !stageTools.includes(id));
 const paid = await second.call("POST", cases("/reveal-command"), { body: { toolId: anyTool } });
 check("reveal-command charges the active stage", paid.status === 200 && paid.json?.progress?.stages?.q1?.commandsRevealed === 1 && Boolean(paid.json?.progress?.unlocked?.commands?.[anyTool]));
 check("re-reveal is free", (await second.call("POST", cases("/reveal-command"), { body: { toolId: anyTool } })).json?.progress?.stages?.q1?.commandsRevealed === 1);

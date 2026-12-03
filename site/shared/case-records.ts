@@ -90,6 +90,15 @@ export const CaseSealedSchema = z.object({
   tools: z.record(z.string(), z.object({ command: z.string(), powershell: z.string().nullable(), lab: z.string().nullable().default(null) })),
   /** the stages' Explorer tips; not stored, CaseService fills them from the version's content when it loads this */
   tips: z.partialRecord(QuestionIdSchema, LocalizedTextSchema).optional(),
+  /** the stages' success notes (audit D-01); not stored either, CaseService fills them from the content like the tips */
+  notes: z.partialRecord(QuestionIdSchema, LocalizedTextSchema).optional(),
+  /**
+   * toolbox item id -> the stages whose `stage.tools` list it (audit D-02); not stored, CaseService fills it from the
+   * content. A full command is sold only on one of its stages; an item no stage lists is sold on any stage.
+   */
+  toolStages: z.record(z.string(), z.array(QuestionIdSchema)).optional(),
+  /** the stages' own Explorer tip costs (audit D-04), where the content sets `stage.tipCost`; others cost SCORING.EXPLORER_TIP_COST */
+  tipCosts: z.partialRecord(QuestionIdSchema, z.number().int().min(0)).optional(),
   estMinutes: z.number().int().positive(),
 });
 export type CaseSealed = z.infer<typeof CaseSealedSchema>;
