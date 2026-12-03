@@ -367,6 +367,7 @@ function route(): void {
       const signUp = parts[0] === "signup";
       document.title = `${signUp ? TA().signUpBtn : TA().signIn} · IncidentLab`;
       const code = query.get("code")?.trim();
+      const urlMode = query.get("mode"); // #/login?mode=recover: the reset form (A-15)
       // Both routes run the account gate: signed out -> the form (a `?code=` class link prefills the class
       // code); signed in -> the pending / rejected / password screens, or the dashboard (#/home) once approved. The
       // instructor's session goes to the admin panel instead of the "sign in as a player" card.
@@ -375,7 +376,7 @@ function route(): void {
           legacy((root) =>
             auth.withApprovedAccount(root, "IncidentLab", () => void (window.location.hash = "#/home"), {
               onAdmin: () => void (window.location.hash = "#/admin"),
-              signedOutMode: signUp ? "sign-up" : "sign-in",
+              signedOutMode: auth.isUrlMode(urlMode) ? urlMode : signUp ? "sign-up" : "sign-in",
               inviteCode: code !== undefined && code.length > 0 ? code.slice(0, 40) : undefined,
               titled: true,
             }),
