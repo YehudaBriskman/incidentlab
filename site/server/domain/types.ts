@@ -48,6 +48,11 @@ export const AccountRecordSchema = z.object({
   noticesAt: z.string().nullable().default(null),
   /** "mark all read": every notice written at or before this moment counts as read */
   noticesReadAt: z.string().nullable().default(null),
+  /**
+   * additive (#336): when the account was created through a sign-up form that states "By creating an account you
+   * agree to the Terms" (#/terms). Null for guests and for accounts made before the Terms existed.
+   */
+  termsAcceptedAt: z.string().nullable().default(null),
 });
 export type AccountRecord = z.infer<typeof AccountRecordSchema>;
 

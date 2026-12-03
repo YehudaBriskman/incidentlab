@@ -116,6 +116,7 @@ export class GuestService {
       banReason: null,
       noticesAt: null,
       noticesReadAt: null,
+      termsAcceptedAt: null, // a guest never saw the sign-up form's Terms line; upgrading sets it (#336)
     };
     if (!(await this.repos.accounts.saveIfMatch(account, null))) throw new AppError(409, "id collision, retry");
     await this.limiter.hit(GUEST_LIMIT, ip);
@@ -159,6 +160,7 @@ export class GuestService {
       sessionEpoch: found.data.sessionEpoch + 1,
       lastSeenAt: nowIso,
       lastLoginAt: nowIso,
+      termsAcceptedAt: nowIso, // the save form is the sign-up form, with its Terms line (#336)
     };
     if (!(await this.repos.accounts.saveIfMatch(account, found.etag))) {
       await this.repos.usernames.release(hashedKey);

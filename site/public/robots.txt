@@ -1,3 +1,24 @@
+# IncidentLab robots.txt (#336). The AI user agents come from site/shared/ai-policy.ts; a server test keeps
+# this file in step with it. Policy for AI assistants: /llms.txt
+
 User-agent: *
 Allow: /
+Disallow: /api/
+
+# AI training crawlers: no part of the site.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: CCBot
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: meta-externalagent
+Disallow: /
+
+# Fetchers an AI assistant runs for its user: the pages carry a note for them; the evidence is not for them.
+User-agent: ChatGPT-User
+User-agent: Claude-User
+User-agent: Perplexity-User
+Disallow: /evidence/
 Disallow: /api/

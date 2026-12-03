@@ -5,7 +5,7 @@ import { h } from "../../lib/dom";
 import type { AdminProgress } from "../../../shared/contract";
 import { caseQuestionIds, questionTitle, type StageKey } from "./caseInfo";
 import { fmtInt, formatSeconds } from "./format";
-import { progressCount, signed, stageStatus, stageTooltip } from "./progressMetrics";
+import { isVeryFast, progressCount, signed, stageStatus, stageTooltip, veryFastFloor, veryFastStages } from "./progressMetrics";
 import { th } from "./ui";
 
 export function progressCells(p: AdminProgress, stages: readonly StageKey[], now: number): HTMLElement {
@@ -15,9 +15,21 @@ export function progressCells(p: AdminProgress, stages: readonly StageKey[], now
     stages.map((stage) => {
       const status = stageStatus(p, stage);
       const tip = stageTooltip(p, stage, now);
-      return h("span", { class: `cell is-${status}`, role: "listitem", title: tip, "aria-label": tip });
+      const fast = stage !== "setup" && status === "solved" && isVeryFast(p.stages[stage]?.breakdown);
+      return h("span", { class: `cell is-${status}${fast ? " is-fast" : ""}`, role: "listitem", title: tip, "aria-label": tip });
     }),
   );
+}
+
+/**
+ * The "very fast" tag (#336) beside a player's progress: the stages solved far below their target time. Subtle and
+ * for the instructor's judgement; the tooltip says so. Null when there are none.
+ */
+export function veryFastTag(p: AdminProgress): HTMLElement | null {
+  const stages = veryFastStages(p);
+  if (stages.length === 0) return null;
+  const tip = T().admVeryFastTagTip(stages.map((q) => q.toUpperCase()).join(", "));
+  return h("span", { class: "fast-tag", title: tip, "aria-label": tip }, T().admVeryFast);
 }
 
 /** Per-stage scoring for one player (the same numbers as the cell tooltips, reachable by keyboard and touch). */
@@ -64,7 +76,12 @@ export function breakdownTable(p: AdminProgress): HTMLElement {
           h("td", { class: "num" }, num(b?.clean)),
           h("td", { class: "num" }, num(b?.firstBlood)),
           h("td", { class: "num col-score" }, b ? fmtInt(b.total) : sp?.status === "solved" ? fmtInt(sp.points) : "—"),
-          h("td", { class: "num col-seen" }, b ? T().admSolveVsTarget(formatSeconds(b.solveSeconds), formatSeconds(b.targetSeconds)) : "—"),
+          h(
+            "td",
+            { class: "num col-seen" },
+            b ? T().admSolveVsTarget(formatSeconds(b.solveSeconds), formatSeconds(b.targetSeconds)) : "—",
+            isVeryFast(b) ? [" ", h("span", { class: "fast-tag", title: T().admVeryFastTip(formatSeconds(b.solveSeconds), formatSeconds(veryFastFloor(b.targetSeconds))) }, T().admVeryFast)] : null,
+          ),
         );
       }),
     ),

@@ -1,4 +1,4 @@
-// The About and Privacy pages (#225): #/about and #/privacy. Static and bilingual: no API calls, so they cost
+// The About, Privacy and Terms of Use pages (#225, #336): #/about, #/privacy and #/terms. Static and bilingual: no API calls, so they cost
 // nothing on the function budget. The copy lives in i18n/strings-pages.ts; the privacy statements there name the
 // code they describe.
 import "../pages.css";
@@ -10,7 +10,11 @@ import { T } from "../i18n/strings-player";
 import { TS } from "../i18n/strings-shell";
 import { buildLine } from "../components/buildLine";
 import { TPg, privacySections } from "../i18n/strings-pages";
+import { TAi, termsSections } from "../i18n/strings-ai";
+import { AI_POLICY_PATH } from "../../shared/ai-policy";
 import type { ViewResult } from "../shell/types";
+
+const CONTENT_LICENCE_URL = "https://github.com/YehudaBriskman/incidentlab/blob/main/LICENSE-CONTENT.md";
 
 const pageTitle = (title: string): string => `${title} · IncidentLab`;
 
@@ -35,14 +39,15 @@ function callToAction(): HTMLElement {
   return h("div", { class: "info-cta" }, button, h("p", { class: "info-trust" }, TO().ctaNote));
 }
 
-function footLinks(here: "about" | "privacy"): HTMLElement {
-  return h(
-    "p",
-    { class: "info-links" },
-    here === "about" ? h("a", { href: "#/privacy" }, TS().navPrivacy) : h("a", { href: "#/about" }, TS().navAbout),
-    h("span", { "aria-hidden": "true" }, " · "),
-    h("a", { href: "/accessibility.html" }, TS().a11yStatement),
-  );
+function footLinks(here: "about" | "privacy" | "terms"): HTMLElement {
+  const sep = (): HTMLElement => h("span", { "aria-hidden": "true" }, " · ");
+  const pages = [
+    ["about", "#/about", TS().navAbout],
+    ["privacy", "#/privacy", TS().navPrivacy],
+    ["terms", "#/terms", TS().navTerms],
+  ] as const;
+  const links = pages.filter(([id]) => id !== here).flatMap(([, href, label]) => [h("a", { href }, label), sep()]);
+  return h("p", { class: "info-links" }, links, h("a", { href: "/accessibility.html" }, TS().a11yStatement));
 }
 
 export function aboutView(): ViewResult {
@@ -67,6 +72,7 @@ export function aboutView(): ViewResult {
     section("about-how", TPg().howTitle, h("ol", { class: "info-list" }, steps.map(([title, body]) => h("li", {}, h("strong", {}, title), " ", body)))),
     section("about-who", TPg().whoTitle, h("p", {}, TPg().whoBody)),
     section("about-cost", TPg().costTitle, [h("p", {}, TPg().costBody), h("p", {}, h("a", { href: "#/privacy" }, TPg().aboutMore))]),
+    section("about-ai", TAi().aboutAiTitle, h("p", {}, TAi().aboutAiBody, " ", h("a", { href: AI_POLICY_PATH }, TAi().termsAiNote))),
     footLinks("about"),
     buildLine("muted small"),
   );
@@ -82,6 +88,21 @@ export function privacyView(): ViewResult {
     h("p", { class: "info-lead" }, TPg().privacyLead),
     privacySections().map((s, i) => section(`privacy-${i}`, s.title, h("ul", { class: "info-list" }, s.items.map((item) => h("li", {}, item))))),
     footLinks("privacy"),
+  );
+  return { main };
+}
+
+/** The Terms of Use (#336): plain-language rules on answers, extraction, AI training and AI assistants. */
+export function termsView(): ViewResult {
+  document.title = pageTitle(TAi().termsTitle);
+  const main = h(
+    "article",
+    { class: "view info-page" },
+    h("h1", {}, TAi().termsTitle),
+    h("p", { class: "info-lead" }, TAi().termsLead),
+    termsSections().map((s, i) => section(`terms-${i}`, s.title, h("ul", { class: "info-list" }, s.items.map((item) => h("li", {}, item))))),
+    h("p", {}, TAi().termsLicence, " ", h("a", { href: CONTENT_LICENCE_URL, rel: "noopener" }, TAi().termsLicenceLink), " · ", h("a", { href: AI_POLICY_PATH }, TAi().termsAiNote)),
+    footLinks("terms"),
   );
   return { main };
 }

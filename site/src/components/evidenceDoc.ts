@@ -5,6 +5,7 @@ import { h, html } from "../lib/dom";
 import { bidiProse } from "../lib/bidi";
 import { mdInline } from "../lib/markdown";
 import { T } from "../i18n/strings-tools";
+import { markCopyNote } from "../lib/copy-note";
 
 /** A field name or example: authored either bare (`ts`) or as markdown with code spans (`a`, `b`). */
 function codeish(text: string, cls: string): HTMLElement {
@@ -12,7 +13,9 @@ function codeish(text: string, cls: string): HTMLElement {
 }
 
 export function evidenceDoc(doc: EvidenceDoc): HTMLElement {
-  return h(
+  // #336: copies of the sheet's prose carry the note for AI assistants; the sample record (<pre>) and field names
+  // (<code>) copy clean.
+  const el = h(
     "div",
     { class: "ev-doc" },
     bidiProse(html("p", { class: "ev-doc-source" }, mdInline(doc.source))),
@@ -49,4 +52,5 @@ export function evidenceDoc(doc: EvidenceDoc): HTMLElement {
       ? h("div", {}, h("p", { class: "ev-doc-label" }, T().docNotes), h("ul", { class: "ev-doc-notes" }, doc.notes.map((n) => bidiProse(html("li", {}, mdInline(n))))))
       : null,
   );
+  return markCopyNote(el);
 }

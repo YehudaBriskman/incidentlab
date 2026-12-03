@@ -198,6 +198,15 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
 .need-help-body { margin: 0; }
 .need-help-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-related); }
 
+/* ---- the note for AI assistants under the question (#336): quiet, collapsed, never hidden text ---- */
+.ai-note { border-block-start: 1px solid var(--edge-subtle); }
+.ai-note > summary .ai-note-title { font-weight: 600; }
+.ai-note-body { display: grid; gap: var(--space-2); padding-block-end: var(--space-3); font-size: var(--type-small-size); color: var(--text-2); }
+.ai-note-body > *, .ai-note-stage > * { margin: 0; }
+.ai-note-head { font-weight: 600; color: var(--text-1); }
+.ai-note-list { margin: 0; padding-inline-start: var(--space-4); display: grid; gap: var(--space-1); }
+.ai-note-stage { display: grid; gap: var(--space-1); }
+
 /* ---- the side column (#300): the stage's tip, commands and bought hints beside the card above 1200px ---- */
 .q-side { display: grid; gap: var(--gap-stack); align-content: start; min-inline-size: 0; }
 .q-side > * { margin: 0; }

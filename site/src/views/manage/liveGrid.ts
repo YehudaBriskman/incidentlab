@@ -12,7 +12,7 @@ import type { AdminProgressResult } from "../../lib/admin-api";
 import { caseQuestionIds, caseStages, caseTitle, questionTitle, type StageKey } from "./caseInfo";
 import { fmtInt, formatDateTime, formatMinutes, ms, readPref, relativeAgo, writePref } from "./format";
 import { NARROW_QUERY, syncSortSelect, type ManageHost } from "./host";
-import { breakdownTable, progressCells } from "./liveCells";
+import { breakdownTable, progressCells, veryFastTag } from "./liveCells";
 import {
   commandsUsed,
   isDone,
@@ -157,7 +157,7 @@ export function createLiveGrid(opts: LiveGridOptions): LiveGrid {
     {
       id: "progress",
       header: T().admColProgress,
-      cell: (p) => progressCells(p, liveStages, liveNow),
+      cell: (p) => [progressCells(p, liveStages, liveNow), veryFastTag(p)],
       sortCompare: (a, b) => prog(a) - prog(b) || a.score - b.score,
       sortFirst: "desc",
       csv: (p) => prog(p),
@@ -396,6 +396,7 @@ export function createLiveGrid(opts: LiveGridOptions): LiveGrid {
         { class: "pc-meta" },
         h("span", { class: `pc-stage${isDone(p) ? " stage-done" : ""}`, title: stage }, stage),
         onStage(p, now),
+        veryFastTag(p),
       ),
       expanded ? null : progressCells(p, stages, now),
       strip,

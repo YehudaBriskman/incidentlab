@@ -183,10 +183,12 @@ export function mountNav(el: HTMLElement): void {
   // #225: who runs this and what it stores, one tap from every page
   const about = h("a", { class: "nav-foot-link", href: "#/about" });
   const privacy = h("a", { class: "nav-foot-link", href: "#/privacy" });
+  const terms = h("a", { class: "nav-foot-link", href: "#/terms" }); // #336
   const labelFoot = (): void => {
     a11y.textContent = TS().a11yStatement;
     about.textContent = TS().navAbout;
     privacy.textContent = TS().navPrivacy;
+    terms.textContent = TS().navTerms;
   };
 
   logo = h("a", { class: "logo", href: likelySignedIn() ? "#/home" : "#/", "aria-label": TS().logoHome }, brandMark(22), h("span", { class: "logo-word brand-word", lang: "en", dir: "ltr" }, BRAND_NAME));
@@ -195,7 +197,7 @@ export function mountNav(el: HTMLElement): void {
     el,
     h("div", { class: "nav-head" }, logo),
     h("div", { class: "nav-scroll" }, h("ul", { class: "nav-list" }, listItems)),
-    h("div", { class: "nav-foot" }, h("div", { class: "nav-foot-links" }, about, privacy, a11y), collapseBtn),
+    h("div", { class: "nav-foot" }, h("div", { class: "nav-foot-links" }, about, privacy, terms, a11y), collapseBtn),
   );
   // A click on a link (or a [data-nav-close] control) inside the drawer closes it first, in the capture phase,
   // so a handler that moves focus (a stage button focuses its heading) keeps the last word.

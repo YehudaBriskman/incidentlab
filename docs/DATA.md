@@ -286,6 +286,8 @@ Migration 003 backfills `score:` for every account. Accounts that have no summar
 
 `AccountRecordSchema` in `site/server/domain/types.ts`. The open-access fields (#172) are additive, with defaults:
 - `kind` (`user` or `guest`, default `user`), `showOnGlobalBoard` (default false), `classLimit` (default null).
+- `termsAcceptedAt` (#336, default null): when the account was made through a sign-up form (sign-up or a guest's
+  upgrade) that says creating it agrees to the Terms of Use (`#/terms`). Null for guests and older accounts.
 - `recoveryCodeHash` (#174, default null): the scrypt hash (same format as `passwordHash`) of the account's
   recovery code, normalized (upper case, no spaces or dashes). The plain code is returned once, by sign-up, by
   the first sign-in of an account that has none, by `POST /api/auth/recover` and by

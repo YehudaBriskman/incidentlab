@@ -27,6 +27,8 @@ import { setClassEventChip } from "../shell/topbar";
 import { TCT } from "../i18n/strings-class-tools";
 import { listText } from "../lib/bidi";
 import { guestSaveCard } from "./guestSave";
+import { aiNote } from "../components/aiNote";
+import { markCopyNote } from "../lib/copy-note";
 import { contentText, nameNode } from "../lib/bidi";
 import { answerForm, clearAnswerDrafts } from "./answerForm";
 import { createWorkspace, type Workspace } from "./caseWorkspace";
@@ -696,7 +698,7 @@ function startCase(root: HTMLElement, c: Case): void {
         kicker,
         goal,
         lookFor,
-        prose("prose prompt", q.prompt),
+        markCopyNote(prose("prose prompt", q.prompt)),
         h(
           "div",
           { class: `result-panel ${solved ? "is-solved" : "is-revealed"}${justSolved?.index === index ? " pop" : ""}` },
@@ -773,7 +775,7 @@ function startCase(root: HTMLElement, c: Case): void {
     );
 
     pendingBar = af.bar?.el ?? null;
-    return h("div", { class: `stage is-active${side !== null ? " has-side" : ""}` }, h("div", { class: "q-col" }, kicker, goal, prose("prose prompt", q.prompt), lookFor, af.form, meter.el, needHelp), side);
+    return h("div", { class: `stage is-active${side !== null ? " has-side" : ""}` }, h("div", { class: "q-col" }, kicker, goal, markCopyNote(prose("prose prompt", q.prompt)), lookFor, af.form, meter.el, needHelp, aiNote(q.aiCoach)), side);
   };
 
   /** "Open in Evidence" on a stage tip (#300): the Evidence tab on the tip's file, with its filters on. */

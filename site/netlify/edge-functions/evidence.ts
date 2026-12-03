@@ -6,7 +6,9 @@
 // I/O, not CPU, so it fits the edge CPU budget. The URL carries the version, so responses are immutable.
 //
 // All logic is in server/services/evidenceStream.ts (web APIs only), shared with the node tests and
-// tests/local-server.ts. Since #68 this is the only evidence the site serves (no static /evidence/ files).
+// tests/local-server.ts, including the AI gate (#336): known AI crawlers and agents get a 403 that states the
+// policy (site/shared/ai-policy.ts, the list robots.txt uses). Since #68 this is the only evidence the site
+// serves (no static /evidence/ files).
 import { BlobsByteStore } from "../../server/repositories/ByteStore.ts";
 import { CaseRepository, EvidenceChunkRepository } from "../../server/repositories/case-repository.ts";
 import { BlobsKvStore } from "../../server/repositories/KvStore.ts";

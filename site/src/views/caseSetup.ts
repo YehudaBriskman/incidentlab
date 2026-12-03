@@ -12,6 +12,7 @@ import { T } from "../i18n/strings-player";
 import { TW } from "../i18n/strings-case";
 import { T as TT } from "../i18n/strings-tools";
 import { evidenceDoc } from "../components/evidenceDoc";
+import { markCopyNote } from "../lib/copy-note";
 import { errorMessage, inlineMd, prose, readPref, scoringRules, writePref, type CaseCtx } from "./caseParts";
 
 export function renderSetup(ctx: CaseCtx, p: ProgressView): HTMLElement {
@@ -19,9 +20,9 @@ export function renderSetup(ctx: CaseCtx, p: ProgressView): HTMLElement {
   const done = p.setupDoneAt !== null;
   // A 2-3 line lead (the briefing's opening, clamped by CSS) before the action row; the whole briefing one tap
   // away. The lead copies the first two paragraphs of the trusted, already rendered briefing.
-  const full = prose("prose", c.briefing);
+  const full = markCopyNote(prose("prose", c.briefing)); // #336: copies of the briefing carry the note for AI assistants
   const opening = [...full.querySelectorAll(":scope > p")].slice(0, 2);
-  const lead = h("div", { class: "prose setup-lead" }, opening.map((para) => para.cloneNode(true)));
+  const lead = markCopyNote(h("div", { class: "prose setup-lead" }, opening.map((para) => para.cloneNode(true))));
   const first = opening[0] ?? null;
   const briefing = h("details", { class: "briefing setup-briefing" }, h("summary", {}, TW().setupFullBriefing), full);
   briefing.addEventListener("toggle", () => {

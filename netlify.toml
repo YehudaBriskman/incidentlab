@@ -67,9 +67,19 @@
     X-Frame-Options = "DENY"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+    # #336: the W3C TDMRep opt-out from text and data mining (EU DSM Art. 4(3)); also in /.well-known/tdmrep.json,
+    # a <meta> in index.html, and on the evidence (evidenceStream.ts), which this rule doesn't reach.
+    tdm-reservation = "1"
     Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 # Vite emits content-hashed filenames under /assets, so they can be cached forever.
+# /.well-known/tdmrep.json (#336) is a dot-directory under site/public: Vite copies it into site/dist and netlify-cli's
+# deploy keeps `.well-known` (it skips every other dot-file).
+[[headers]]
+  for = "/.well-known/tdmrep.json"
+  [headers.values]
+    Content-Type = "application/json"
+
 [[headers]]
   for = "/assets/*"
   [headers.values]
