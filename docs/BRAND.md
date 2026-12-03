@@ -71,6 +71,8 @@ Not in mono, not lower-case, not split into two colours.
   The mark is the height of the wordmark's cap height plus its descender, about 1.4× the font size.
 - Source files: `site/public/brand/lockup.svg` (light) and `lockup-dark.svg`. Their wordmark is live text in the
   system font (fitted to a fixed width with `textLength`); outline it in the target font before print.
+- README logo: `site/public/brand/readme-logo.svg` and `readme-logo-dark.svg`, the same lockup at 2× for the
+  README's `<picture>` (GitHub's light and dark themes).
 
 ## Icons
 
@@ -81,12 +83,13 @@ Not in mono, not lower-case, not split into two colours.
 | `site/public/icon-192.png`, `icon-512.png` | 192, 512 | rounded dark tile, for the manifest (`purpose: any`) |
 | `site/public/icon-maskable-512.png` | 512 | full bleed, mark inside the 40% safe circle (`purpose: maskable`) |
 | `site/public/og-image.png` | 1200×630 | mark, wordmark, tagline and a log pane whose one long line is the outlier; no case text |
+| `.github/social-preview.png` | 1280×640 | the same card for GitHub; upload it by hand in Settings > Social preview |
 | `site/public/manifest.webmanifest` | | the web app manifest |
 
 **One source.** The geometry and the static colours live in `site/src/brand/mark.ts` (`MARK_LINES`,
 `BRAND_COLORS`, `BRAND_NAME`). The app draws from it (`brandMark()`), and `scripts/brand-assets.mts` writes every
-static copy from it: the favicon, `site/public/brand/*.svg` and index.html's static loader, plus the PNGs and the OG
-image with `--png` (Playwright from `tests/e2e`, `CHROMIUM_PATH` to pick a browser). `build-all.sh` runs it with
+static copy from it: the favicon, `site/public/brand/*.svg` and index.html's static loader, plus the PNGs, the OG
+image and the GitHub social preview with `--png` (Playwright from `tests/e2e`, `CHROMIUM_PATH` to pick a browser). `build-all.sh` runs it with
 `--check`, so a hand edit to a copy fails the build. After `--png`, look at the PNGs.
 
 ## Motion: the loader
