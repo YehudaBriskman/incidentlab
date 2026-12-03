@@ -39,6 +39,7 @@ export const he: CaseStrings = {
   costsNone: "עוד לא הוצא דבר: אין רמזים, פקודות או תשובות שגויות.",
   costsHints: (used: number, total: number, pts: number): string => `${used} מתוך ${total} רמזים${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק'` : ""}`,
   costsCommands: (n: number, pts: number): string => `${pl(n, { one: `פקודה אחת נחשפה`, two: `שתי פקודות נחשפו`, other: `# פקודות נחשפו` })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק'` : ""}`,
+  costsTips: (n: number, pts: number): string => `${pl(n, { one: `הדרכה אחת ל-Explorer הוצגה`, two: `שתי הדרכות ל-Explorer הוצגו`, other: `# הדרכות ל-Explorer הוצגו` })} · ${ltr(`−${num(pts)}`)} נק'`,
   costsWrong: (n: number, pts: number): string => `${pl(n, { one: `תשובה שגויה אחת`, two: `שתי תשובות שגויות`, other: `# תשובות שגויות` })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} נק'` : ""}`,
   costsRevealed: (n: number): string => pl(n, { one: `תשובה אחת נחשפה`, two: `שתי תשובות נחשפו`, other: `# תשובות נחשפו` }),
   costsStageHints: (left: number, cost: number): string => `בשלב הזה: ${pl(left, { one: `נותר רמז אחד`, two: `נותרו שני רמזים`, other: `נותרו # רמזים` })}, הבא עולה ${num(cost)} נק'`,

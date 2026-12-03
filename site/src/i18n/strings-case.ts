@@ -41,6 +41,7 @@ const en = {
   costsNone: "Nothing spent yet: no hints, commands or wrong answers.",
   costsHints: (used: number, total: number, pts: number): string => `${used} of ${total} hints${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
   costsCommands: (n: number, pts: number): string => `${pl(n, { one: `# command revealed`, other: `# commands revealed` })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
+  costsTips: (n: number, pts: number): string => `${pl(n, { one: `# Explorer walkthrough shown`, other: `# Explorer walkthroughs shown` })} · ${ltr(`−${num(pts)}`)} pts`,
   costsWrong: (n: number, pts: number): string => `${pl(n, { one: `# wrong answer`, other: `# wrong answers` })}${pts > 0 ? ` · ${ltr(`−${num(pts)}`)} pts` : ""}`,
   costsRevealed: (n: number): string => pl(n, { one: `# answer revealed`, other: `# answers revealed` }),
   costsStageHints: (left: number, cost: number): string => `This stage: ${pl(left, { one: `# hint left`, other: `# hints left` })}, the next costs ${num(cost)} pts`,
