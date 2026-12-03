@@ -110,7 +110,7 @@ test("moderation: rename (taken names stay in the dialog), hide from boards, ban
   const reason = "Offensive names on the class board";
   await test.step("ban with a reason", async () => {
     await ui.actionsFor(page, renamed).click();
-    await ui.menuItem(page, "Ban").click();
+    await ui.menuItem(page, "Ban…").click();
     const dialog = page.getByRole("alertdialog", { name: `Ban ${renamed}?` });
     await dialog.getByLabel("Reason (optional)").fill(reason);
     expect(await seriousViolations(page)).toEqual([]);

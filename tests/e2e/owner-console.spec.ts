@@ -72,7 +72,7 @@ test("owner console: search, ban and unban, class limit, classes and member limi
 
   await test.step("Ban asks first, then the row says Banned; Unban brings it back", async () => {
     await ui.actionsFor(page, target.username).click();
-    await ui.menuItem(page, /^ban$/i).click();
+    await ui.menuItem(page, /^ban…$/i).click();
     await expect(ui.confirm(page)).toContainText(target.username);
     await ui.confirm(page).getByRole("button", { name: /^ban$/i }).click();
     await expect(ui.row(page, target.username)).toContainText("Banned");

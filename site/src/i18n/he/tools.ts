@@ -436,6 +436,7 @@ export const he: ToolsStrings = {
   admApprove: "אישור",
   admReject: "דחייה",
   admRevoke: "חסימה",
+  admBanItem: "חסימה…",
   admMakeAuthor: "מתן הרשאת כתיבה",
   admRemoveAuthor: "הסרת הרשאת כתיבה",
   admAuthorPill: "כתיבה",

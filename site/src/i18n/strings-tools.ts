@@ -435,6 +435,7 @@ const en = {
   admApprove: "Approve",
   admReject: "Reject",
   admRevoke: "Ban",
+  admBanItem: "Ban…",
   admMakeAuthor: "Make author",
   admRemoveAuthor: "Remove author role",
   admAuthorPill: "Author",

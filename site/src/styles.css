@@ -1235,6 +1235,8 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
 .case-head { padding: var(--space-2) 0 var(--space-5); border-bottom: 1px solid var(--edge-subtle); margin-bottom: var(--space-6); }
 .back-link { display: inline-flex; align-items: center; min-block-size: var(--target-min); color: var(--text-2); text-decoration: none; font-size: var(--type-small-size); }
 .back-link:hover { color: var(--accent-text); }
+/* B-24: a full touch target in both directions (short labels such as "Classes" were narrower than 44px) */
+@media (pointer: coarse) { .back-link { min-inline-size: var(--target-min); } }
 .player-tag { color: var(--text-2); overflow-wrap: anywhere; }
 .player-tag strong { color: var(--text-1); }
 
@@ -1992,7 +1994,7 @@ th[aria-sort="ascending"] .dt-sort-icon, th[aria-sort="descending"] .dt-sort-ico
   .dt-wrap .dt-stack.data-table > thead tr { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0; margin: 0; border: 0; border-radius: 0; background: none; }
   .dt-wrap .dt-stack.data-table > thead th { position: static; display: block; block-size: auto; padding: 0; border: 0; background: none; box-shadow: none; font-size: var(--type-small-size); font-weight: 500; }
   .dt-wrap .dt-stack.data-table > thead th:not(:has(button, input)) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .dt-wrap .dt-stack.data-table > thead .dt-sort { min-block-size: var(--target-min); padding-inline: var(--space-3); border-radius: var(--radius-pill); background: var(--level-2); box-shadow: var(--surface-lift); color: var(--text-2); }
+  .dt-wrap .dt-stack.data-table > thead .dt-sort { min-block-size: var(--target-min); min-inline-size: var(--target-min); justify-content: center; padding-inline: var(--space-3); border-radius: var(--radius-pill); background: var(--level-2); box-shadow: var(--surface-lift); color: var(--text-2); }
   .dt-wrap .dt-stack.data-table > thead th[aria-sort="ascending"] .dt-sort, .dt-wrap .dt-stack.data-table > thead th[aria-sort="descending"] .dt-sort { background: var(--accent-soft); color: var(--accent-text); }
   .dt-wrap .dt-stack.data-table > thead .dt-select { display: inline-flex; align-items: center; min-block-size: var(--target-min); }
   /* home has its own Sort select above the cards: no second sort bar */

@@ -205,7 +205,7 @@ test("row menu: Ban asks first, and Cancel changes nothing (#128, #185)", async 
 
   await test.step("Cancel keeps the account approved", async () => {
     await ui.actionsFor(page, username).click();
-    await ui.menuItems(page).filter({ hasText: /^ban$/i }).click();
+    await ui.menuItems(page).filter({ hasText: /^ban…$/i }).click();
     await expect(ui.confirm(page)).toContainText(username);
     await ui.confirm(page).getByRole("button", { name: /^cancel$/i }).click();
     await expect(ui.confirm(page)).toHaveCount(0);
@@ -215,7 +215,7 @@ test("row menu: Ban asks first, and Cancel changes nothing (#128, #185)", async 
 
   await test.step("confirming bans it", async () => {
     await ui.actionsFor(page, username).click();
-    await ui.menuItems(page).filter({ hasText: /^ban$/i }).click();
+    await ui.menuItems(page).filter({ hasText: /^ban…$/i }).click();
     await ui.confirm(page).getByRole("button", { name: /^ban$/i }).click();
     await expect.poll(() => accountStatus(request, username)).toBe("rejected");
   });
