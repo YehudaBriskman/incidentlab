@@ -44,9 +44,25 @@ const notFound = (): AppError => new AppError(404, "case not found", { code: "no
  */
 const withoutTips = (content: CaseContent, tipIds: ReadonlySet<string>): CaseContent => ({
   ...content,
-  questions: content.questions.map((q) =>
-    q.stage ? { ...q, stage: { ...q.stage, explorerTip: "", hasExplorerTip: tipIds.has(q.id) } } : q),
+  questions: content.questions.map((q) => {
+    // The success note is sealed too (audit D-01): it can give the stage's answer away. The game API hands it out in
+    // `progress.unlocked.notes` once the stage is finished.
+    const sealed = { ...q, successNote: "" };
+    return q.stage ? { ...sealed, stage: { ...q.stage, explorerTip: "", hasExplorerTip: tipIds.has(q.id) } } : sealed;
+  }),
 });
+
+/** The success notes by question, for the sealed part (English, with the Hebrew text when the case has one). */
+const notesOf = (en: CaseContent, he: CaseContent | null): NonNullable<CaseSealed["notes"]> => {
+  const notes: NonNullable<CaseSealed["notes"]> = {};
+  for (const q of en.questions) {
+    const id = QuestionIdSchema.safeParse(q.id);
+    const heText = he?.questions.find((o) => o.id === q.id)?.successNote ?? "";
+    if (!id.success || (q.successNote === "" && heText === "")) continue;
+    notes[id.data] = { en: q.successNote || heText, he: heText || null };
+  }
+  return notes;
+};
 
 /** The tips by question, for the sealed part: a stage has one when either language has its text. */
 const tipsOf = (en: CaseContent, he: CaseContent | null): NonNullable<CaseSealed["tips"]> => {
@@ -145,7 +161,7 @@ export class CaseService {
       this.cases.getContent(id, version, "en"),
       meta.langs.includes("he") ? this.cases.getContent(id, version, "he") : null,
     ]);
-    return sealed && en ? { ...sealed, tips: tipsOf(en, he) } : sealed;
+    return sealed && en ? { ...sealed, tips: tipsOf(en, he), notes: notesOf(en, he) } : sealed;
   }
 
   /** The evidence file list of a published public version; 404 otherwise. */

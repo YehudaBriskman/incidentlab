@@ -668,6 +668,7 @@ function startCase(root: HTMLElement, c: Case): void {
       const solved = s.status === "solved";
       // The hints were paid for, so they stay readable after the stage is over.
       const usedHints = p.unlocked.hints[id] ?? [];
+      const note = p.unlocked.notes[id] ?? q.successNote;
       const answer = s.revealedAnswer;
       const continueBtn =
         currentStage(p) !== id
@@ -704,7 +705,8 @@ function startCase(root: HTMLElement, c: Case): void {
           solved && s.solvedAnswer !== null ? h("p", { class: "answer-line own-answer" }, T().yourAnswerLabel, h("code", { class: "answer-code", dir: "ltr" }, s.solvedAnswer)) : null,
           solved && s.breakdown !== null ? breakdownTable(s.breakdown) : null,
           !solved && answer !== null ? h("p", { class: "answer-line" }, T().answerLabel, h("code", { class: "answer-code" }, answer), copyButton(() => answer)) : null,
-          prose("prose", q.successNote),
+          // The success note comes with the finished stage's progress (audit D-01); the served content has it empty.
+          note !== "" ? prose("prose", note) : null,
           continueBtn,
         ),
         // A guest is asked to save right after a solve, when the run has just shown its value (#227).

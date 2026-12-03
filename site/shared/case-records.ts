@@ -90,6 +90,8 @@ export const CaseSealedSchema = z.object({
   tools: z.record(z.string(), z.object({ command: z.string(), powershell: z.string().nullable(), lab: z.string().nullable().default(null) })),
   /** the stages' Explorer tips; not stored, CaseService fills them from the version's content when it loads this */
   tips: z.partialRecord(QuestionIdSchema, LocalizedTextSchema).optional(),
+  /** the stages' success notes (audit D-01); not stored either, CaseService fills them from the content like the tips */
+  notes: z.partialRecord(QuestionIdSchema, LocalizedTextSchema).optional(),
   estMinutes: z.number().int().positive(),
 });
 export type CaseSealed = z.infer<typeof CaseSealedSchema>;

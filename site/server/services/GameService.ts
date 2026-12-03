@@ -322,8 +322,12 @@ export class GameService {
     const hints: ProgressView["unlocked"]["hints"] = {};
     const commands: ProgressView["unlocked"]["commands"] = {};
     const tips: ProgressView["unlocked"]["tips"] = {};
+    const notes: ProgressView["unlocked"]["notes"] = {};
     if (options.includeUnlocked) {
       for (const q of QUESTION_ORDER) {
+        // A stage's success note once it is finished (audit D-01): it can name the answer.
+        const note = secrets.notes?.[q];
+        if (note && (isComplete || stages[q].status === "solved" || stages[q].status === "revealed")) notes[q] = ctx.lang === "he" && note.he ? note.he : note.en;
         const tip = secrets.tips?.[q];
         if (tip && (isComplete || stages[q].tipRevealed)) tips[q] = ctx.lang === "he" && tip.he ? tip.he : tip.en;
         const texts = secrets.hints[q] ?? [];
@@ -349,7 +353,7 @@ export class GameService {
       completionBonus: record.completionBonus,
       stages,
       commandsRevealed: record.commandsRevealed,
-      unlocked: { hints, tips, commands },
+      unlocked: { hints, tips, notes, commands },
       run: ctx.run ? { classId: ctx.run.classId, className: ctx.run.className, eventKey: ctx.run.eventKey } : null,
     };
   }

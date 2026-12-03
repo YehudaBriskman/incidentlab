@@ -76,8 +76,9 @@ export class ContentController {
         evidence: evidenceLocation(caseId, published.version, published.meta.evidenceKey),
       });
     }
-    // "t": the tips left the served content, so copies cached before that must not revalidate
-    const etag = `"${published.meta.contentSha}-v${published.version}-${published.lang}-t"`;
+    // "tn": the tips, then the success notes (audit D-01) left the served content, so copies cached before that must
+    // not revalidate
+    const etag = `"${published.meta.contentSha}-v${published.version}-${published.lang}-tn"`;
     return cacheable(req, etag, caseContentTag(caseId), {
       id: caseId, version: published.version, lang: published.lang, content: published.content,
       evidence: evidenceLocation(caseId, published.version),

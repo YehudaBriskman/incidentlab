@@ -146,6 +146,11 @@ export const ProgressViewSchema = z.object({
     hints: z.partialRecord(QuestionIdSchema, z.array(z.string())),
     /** the bought Explorer tips; older servers omit it */
     tips: z.partialRecord(QuestionIdSchema, z.string()).default({}),
+    /**
+     * additive (audit D-01): each finished (solved or revealed) stage's success note, the "why this matters" lesson;
+     * the served case content has `successNote` empty, because a note can give the answer away. Older servers omit it.
+     */
+    notes: z.partialRecord(QuestionIdSchema, z.string()).default({}),
     /** `lab`: the lab image variant (#149), null when the item has none; older servers omit it */
     commands: z.record(z.string(), z.object({ command: z.string(), powershell: z.string().nullable(), lab: z.string().nullable().default(null) })),
   }),

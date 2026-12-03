@@ -30,7 +30,7 @@ const progress = (stages: Partial<ProgressView["stages"]>, over: Partial<Progres
   completionBonus: 0,
   stages: { q1: stage(), q2: locked(), q3: locked(), q4: locked(), q5: locked(), q6: locked(), ...stages },
   commandsRevealed: {},
-  unlocked: { hints: {}, tips: {}, commands: {} },
+  unlocked: { hints: {}, tips: {}, notes: {}, commands: {} },
   run: null,
   ...over,
 });

@@ -136,7 +136,10 @@ plan allows 125,000 function calls a month.
 Hint texts and full toolbox commands are never in the public case content (`GET /api/cases/:id/content`
 serves the package's `content.<lang>.json`, which has them removed), and the site bundle carries no case at all
 (`scripts/check-bundle.mjs` fails the build otherwise). The browser only has each command's `syntax`. The server returns paid content in `progress.unlocked` only after charging for it, and
-everything once the case is completed.
+everything once the case is completed. The Explorer tip and each stage's `successNote` are sealed the same way
+(audit D-01: a note can name the answer): the served content has `explorerTip` and `successNote` empty, and
+`progress.unlocked.notes` (additive, default `{}`) carries the note of every solved or revealed stage, in the
+requested language. Content copies cached before the notes were sealed have a different ETag and never revalidate.
 
 Per stage: `max(0, base − hints − 5×commands − min(20, 2×wrong))` + time bonus (+30 within the stage's
 target time, fading linearly to 0 at 3× the target) + 10 for a clean solve (no hints, commands or wrong

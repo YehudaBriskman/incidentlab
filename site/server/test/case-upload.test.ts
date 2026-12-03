@@ -474,3 +474,24 @@ test("a stage offers the Explorer tip exactly when the server can sell it, in ei
   await expectStatus(s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] }), 200);
   assert.equal(ProgressResponseSchema.parse(await (await buy("q2", "en")).json()).progress.unlocked.tips.q2, heTip, "the Hebrew-only tip is sold too");
 });
+
+test("the success note is sealed: never in the served content, in progress once the stage is finished (audit D-01)", async () => {
+  const s = setup();
+  const f = fixture();
+  f.content.questions = f.content.questions.map((q, i) => ({ ...q, successNote: `Why stage ${i + 1} matters: fixture note.` }));
+  await uploadCasePackage(await build(f), { send: s.admin, sleep: noSleep, publish: true });
+  const anonymous = await s.call(s.as(null), `/api/cases/${ID}/content`);
+  const served = await anonymous.text();
+  assert.equal(anonymous.status, 200);
+  assert.ok(!served.includes("fixture note"), "no success note in the public content");
+  assert.ok(CaseContentResponseSchema.parse(JSON.parse(served)).content.questions.every((q) => q.successNote === ""));
+
+  const paul = await s.account("Paul", "player");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/setup-done`, "POST", {}), 200);
+  const before = ProgressResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/progress`)).json()).progress;
+  assert.deepEqual(before.unlocked.notes, {});
+  const solved = AnswerResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] })).json());
+  assert.deepEqual(solved.progress.unlocked.notes, { q1: "Why stage 1 matters: fixture note." });
+  const revealed = ProgressResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/reveal`, "POST", { questionId: "q2" })).json()).progress;
+  assert.deepEqual(Object.keys(revealed.unlocked.notes), ["q1", "q2"]);
+});
