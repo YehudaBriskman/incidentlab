@@ -109,6 +109,8 @@ const en = {
   logoHome: "IncidentLab home",
   // the descriptor beside the Latin wordmark (docs/BRAND.md): none in English, where the name already says it
   brandDescriptor: "",
+  // the tagline (docs/BRAND.md, Voice): the sign-in gate's one voice line
+  brandTagline: "Find the line.",
   navTodayCase: "Today's case",
   navCollapse: "Collapse navigation",
   navExpand: "Expand navigation",

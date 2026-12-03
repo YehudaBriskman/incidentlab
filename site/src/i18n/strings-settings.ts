@@ -42,6 +42,10 @@ const en = {
   // Display
   displayIntro: "Saved on this device only: other devices keep their own display settings.",
   language: "Language",
+  // the install row (#332): only where the browser offers to install the site as an app
+  installTitle: "Install the app",
+  installHelp: "Opens IncidentLab in its own window, from your home screen or dock.",
+  installBtn: "Install",
   // links elsewhere
   statsSettingsLink: "Password, recovery code and leaderboard: Settings",
   menuSettings: "Settings",

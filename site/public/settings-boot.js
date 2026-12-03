@@ -95,7 +95,16 @@
     return;
   }
   if (typeof s !== "object" || s === null) return;
-  if (s.theme === "light" || s.theme === "dark") root.setAttribute("data-theme", s.theme);
+  if (s.theme === "light" || s.theme === "dark") {
+    root.setAttribute("data-theme", s.theme);
+    // the browser chrome follows the chosen theme (#332): the same switch as applyThemeColor() in src/shell/settings.ts
+    var metas = document.querySelectorAll('meta[name="theme-color"][media]');
+    for (var i = 0; i < metas.length; i++) {
+      var own = metas[i].getAttribute("data-media") || metas[i].media;
+      metas[i].setAttribute("data-media", own);
+      metas[i].media = s.theme === (own.indexOf("dark") !== -1 ? "dark" : "light") ? "all" : "not all";
+    }
+  }
   if (s.textScale === 112.5 || s.textScale === 125) root.setAttribute("data-text-scale", String(s.textScale));
   if (s.reducedMotion === "reduce") root.setAttribute("data-motion", "reduce");
   if (s.highContrast === true) root.setAttribute("data-contrast", "more");

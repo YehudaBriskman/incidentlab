@@ -18,6 +18,7 @@ import { cachedMyClasses } from "../lib/class-api";
 import { classRoleKind, type ClassRoleKind } from "../lib/challenges";
 import { h, setChildren, type Child } from "../lib/dom";
 import { toast } from "../lib/overlay";
+import { canInstall, onInstallChange, promptInstall } from "../lib/install";
 import { cachedAccount, isAdmin, isGuest, loadAccount, setAccount, signOut } from "../lib/session";
 import { SETTINGS_SECTIONS, settingsHref, type SettingsSection } from "../lib/settings-route";
 import { confirmGuestSignOut } from "../shell/frame";
@@ -261,8 +262,37 @@ function displaySection(): HTMLElement {
     "div",
     { class: "settings-card" },
     groups,
+    installRow(),
     h("a", { class: "small", href: "/accessibility.html" }, TS().a11yStatement),
   );
+}
+
+/**
+ * "Install the app" (#332): present only while the browser offers its install prompt (lib/install.ts), so it is
+ * absent in Firefox and Safari and once installed. Never a popup: this row is the one way in.
+ */
+function installRow(): HTMLElement {
+  const row = h("div", { class: "settings-install", "data-testid": "install-app" });
+  const draw = (): void => {
+    if (!row.isConnected && row.childElementCount > 0) {
+      off();
+      return;
+    }
+    row.hidden = !canInstall();
+    if (row.hidden) {
+      setChildren(row);
+      return;
+    }
+    const t = TSe();
+    setChildren(
+      row,
+      h("div", {}, h("p", { class: "settings-card-title" }, t.installTitle), h("p", { class: "muted small" }, t.installHelp)),
+      h("button", { type: "button", class: "btn", onclick: () => void promptInstall().catch(() => undefined) }, t.installBtn),
+    );
+  };
+  const off = onInstallChange(draw);
+  draw();
+  return row;
 }
 
 /* ---------- the view ---------- */

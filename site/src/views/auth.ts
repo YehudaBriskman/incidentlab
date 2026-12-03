@@ -17,11 +17,53 @@ import { T } from "../i18n/strings-player";
 import { guestChoice } from "./guest";
 import { formatTimeOfDay } from "../lib/time";
 import { TS } from "../i18n/strings-shell";
-import { BRAND_NAME, brandLockup } from "../components/brand";
+import { BRAND_NAME, brandLockup, brandMark } from "../components/brand";
+import { routeSkeleton } from "../shell/skeleton";
+import { markWelcomePending, takeWelcome } from "../lib/welcome-flag";
 
-/** A form's eyebrow: the page it gates, or on the sign-in page itself the brand lockup (#320, docs/BRAND.md). */
+/**
+ * A form's eyebrow: the page it gates, or on the sign-in page itself the brand lockup with the tagline under it
+ * (#320, #332, docs/BRAND.md: the one voice line on the screen).
+ */
 function eyebrow(context: string): HTMLElement {
-  return h("p", { class: "eyebrow" }, context === BRAND_NAME ? brandLockup({ size: 20, descriptor: TS().brandDescriptor, cls: "gate-brand" }) : context);
+  if (context !== BRAND_NAME) return h("p", { class: "eyebrow" }, context);
+  return h(
+    "div",
+    { class: "gate-head" },
+    brandLockup({ size: 24, descriptor: TS().brandDescriptor, cls: "gate-brand" }),
+    h("p", { class: "gate-tagline" }, TS().brandTagline),
+  );
+}
+
+/** The mark heading a gate screen that isn't a form (pending, rejected, can't load): decorative, 40px. */
+const gateMark = (): HTMLElement => h("p", { class: "gate-mark", "aria-hidden": "true" }, brandMark(40));
+
+/**
+ * The gate card's enter motion (#332): a short fade-up when the card first appears on a route, never on a language
+ * relabel or when it replaces another gate card in place (sign in <-> sign up, Forgot password?).
+ */
+function entering(root: HTMLElement): string {
+  return isRelabel() || root.querySelector(".center-card.gate") !== null ? "" : " gate-enter";
+}
+
+/** localStorage, or null where the browser blocks it. */
+function localStore(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The first-run welcome (#332), once after a sign-up made here. A navigation that onReady started closes overlays
+ * when the router runs, so the welcome opens after that route, not before.
+ */
+function maybeWelcome(account: AccountView, hashBefore: string): void {
+  if (!takeWelcome(localStore(), account.id)) return;
+  const open = (): void => void import("./welcome").then((m) => m.openWelcome()).catch(() => undefined);
+  if (window.location.hash === hashBefore) open();
+  else window.addEventListener("hashchange", () => window.setTimeout(open, 0), { once: true });
 }
 
 const PENDING_POLL_MS = 8_000;
@@ -152,7 +194,9 @@ export function withApprovedAccount(
   const again = (): void => withApprovedAccount(root, context, onReady, options);
   // A language switch re-renders this route: keep what was typed (the loading card below would wipe it).
   draft = isRelabel() ? captureDraft(root) : null;
-  setChildren(root, options.loading?.() ?? h("section", { class: "center-card" }, h("p", { class: "muted" }, T().loading)));
+  // While the session loads: the page skeleton with the branded loader (#332), on the route's clock, so a quick
+  // answer shows nothing and the boot skeleton hands over to the form without a plain "Loading…" card between.
+  setChildren(root, options.loading?.() ?? routeSkeleton("page"));
   loadAccount()
     .then((account) => {
       // A fresh recovery code comes first: it is shown once and only lives in memory until it is saved.
@@ -194,7 +238,12 @@ export function withApprovedAccount(
         const landing = classLanding;
         classLanding = null;
         if (landing !== null && options.joinLanding === undefined) window.location.hash = `#/class/${encodeURIComponent(landing)}`;
-        else onReady(account);
+        else {
+          const hashBefore = window.location.hash;
+          onReady(account);
+          // Not over the join link's landing or on the way to a class page: the welcome waits for a plain page.
+          if (landing === null && options.joinLanding === undefined) maybeWelcome(account, hashBefore);
+        }
       }
     })
     .catch((err: unknown) => {
@@ -203,6 +252,7 @@ export function withApprovedAccount(
         h(
           "section",
           { class: "center-card", role: "alert" },
+          gateMark(),
           h("h1", {}, T().cantLoadProgress),
           h("p", { class: "muted" }, errorText(err)),
           h("button", { type: "button", class: "btn btn-primary", onclick: again }, T().tryAgain),
@@ -505,7 +555,7 @@ export function renderAuthForm(
 
   const form = h(
     "form",
-    { class: "center-card gate", novalidate: true, "data-mode": opts.mode },
+    { class: `center-card gate${entering(root)}`, novalidate: true, "data-mode": opts.mode },
     summary.el,
     opts.secondary === true || opts.joinLanding !== undefined ? null : eyebrow(opts.context),
     h(opts.titleTag ?? "h1", {}, isSignUp ? (opts.joinLanding?.signUpTitle ?? TA().authTitleSignUp) : (opts.signInTitle ?? TA().authTitleSignIn)),
@@ -595,6 +645,7 @@ export function renderAuthForm(
         if (recoveryCode !== null && !isAdmin(account)) {
           shownCode = { code: recoveryCode, username: account.username, lead: isSignUp ? () => TA().codeLeadSignUp : () => TA().codeLeadFirst, signedIn: true };
         }
+        if (isSignUp && !isAdmin(account)) markWelcomePending(localStore(), account.id);
         setAccount(account);
         if (isAdmin(account)) goToAdmin();
         else opts.onSignedIn();
@@ -691,7 +742,7 @@ function renderRecoverForm(root: HTMLElement, opts: AuthFormOptions): void {
   const back = h("button", { type: "button", class: "link-btn", onclick: () => renderAuthForm(root, { ...opts, mode: "sign-in" }) }, TO().backToSignIn);
   const form = h(
     "form",
-    { class: "center-card gate", novalidate: true, "data-mode": "recover" },
+    { class: `center-card gate${entering(root)}`, novalidate: true, "data-mode": "recover" },
     summary.el,
     eyebrow(opts.context),
     h(opts.titleTag ?? "h1", {}, TA().recoverTitle),
@@ -802,7 +853,7 @@ function renderResetRequestForm(root: HTMLElement, opts: AuthFormOptions): void 
   const backToSignIn = (): void => renderAuthForm(root, { ...opts, mode: "sign-in" });
   const form = h(
     "form",
-    { class: "center-card gate", novalidate: true, "data-mode": "ask-teacher" },
+    { class: `center-card gate${entering(root)}`, novalidate: true, "data-mode": "ask-teacher" },
     summary.el,
     eyebrow(opts.context),
     h("h1", {}, TA().askTitle),
@@ -1187,7 +1238,7 @@ function renderPending(root: HTMLElement, account: AccountView, onApproved: () =
     h(
       "section",
       { class: "center-card" },
-      h("p", { class: "pending-icon", "aria-hidden": "true" }, "⏳"),
+      gateMark(),
       h("h1", {}, TA().pendingTitle),
       h("p", {}, TO().pendingHi, h("bdi", {}, account.username), "!"),
       h("p", { class: "muted" }, TO().pendingBody),
@@ -1219,6 +1270,7 @@ function renderRejected(root: HTMLElement, username: string, onBack: () => void,
     h(
       "section",
       { class: "center-card" },
+      gateMark(),
       title,
       h("p", { class: "muted" }, TO().rejectedLead, h("bdi", {}, username), TO().rejectedTail),
       // The owner's reason (#236), their own words: plain text in the page direction, never markup.
