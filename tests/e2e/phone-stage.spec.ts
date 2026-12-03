@@ -4,7 +4,7 @@
 // never covers a focused control; command rows show title and syntax and open for details (#214); the Evidence tab
 // is the Explorer itself. Every test makes its own data through the API.
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { answerFor, approveAccount, randomUsername, scheduleToday } from "./support";
+import { adminHeaders, answerFor, approveAccount, randomUsername, scheduleToday } from "./support";
 
 const CASE_ID = "ghost-in-the-network";
 const PASSWORD = "e2e-password-123";
@@ -136,3 +136,47 @@ test("desktop: no answer bar; command rows are one line each and start closed", 
   await expect(page.locator(".ws-pane-commands").getByRole("radio", { name: "PowerShell", exact: true })).toHaveCount(1);
   for (const height of await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))) expect(height).toBeLessThan(64);
 });
+
+// A-01: a site announcement that arrives after the page is on screen docks at the bottom edge; on a phone it stacks
+// above the answer bar instead of covering it, so the player can answer without dismissing it first.
+for (const lang of ["en", "he"] as const) {
+  test(`at 390px a late site announcement stacks above the answer bar, never over it (${lang})`, async ({ page, request }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const before = await request.get("/api/admin/event", { headers: adminHeaders });
+    expect(before.status()).toBe(200);
+    const original = ((await before.json()) as { event: unknown }).event;
+    const now = Date.now();
+    const text = `e2e announcement over the answer bar ${now}, long enough to fold to one line on a phone`;
+    const put = await request.put("/api/admin/event", {
+      headers: adminHeaders,
+      data: { name: "", startsAt: new Date(now - 60_000).toISOString(), endsAt: new Date(now + 3_600_000).toISOString(), freezeAt: null, enforceWindow: false, announcement: { text, level: "info" } },
+    });
+    expect(put.status(), await put.text()).toBe(200);
+    try {
+      // the event answers late, so its announcement arrives on a painted page and docks
+      await page.route("**/api/event", async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      });
+      await onStageOne(page, request, lang);
+      await page.evaluate((id) => (window.location.hash = `#/case/${id}?tab=evidence`), CASE_ID);
+      const bar = page.locator(".answer-bar");
+      await expect(bar).toBeVisible();
+      const docked = page.locator(".announce-dock .announce");
+      await expect(docked.locator(".banner-text-body")).toHaveText(text);
+      const dockBox = await docked.boundingBox();
+      const barBox = await bar.boundingBox();
+      expect(dockBox !== null && barBox !== null && dockBox.y + dockBox.height <= barBox.y, `dock ${JSON.stringify(dockBox)} vs bar ${JSON.stringify(barBox)}`).toBe(true);
+      // the answer field is the element under its own centre: nothing lies over it
+      const input = page.locator(".answer-bar-input");
+      expect(await input.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === el;
+      })).toBe(true);
+      await input.fill("x");
+      await expect(input).toHaveValue("x");
+    } finally {
+      await request.put("/api/admin/event", { headers: adminHeaders, data: original });
+    }
+  });
+}
