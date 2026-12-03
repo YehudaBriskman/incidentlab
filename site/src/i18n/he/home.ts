@@ -32,6 +32,7 @@ export const he: HomeStrings = {
   todayTitle: "התיק של היום",
   todayNone: "לא נקבע תיק להיום. בחרו כל תיק מהרשימה.",
   todayError: "לא הצלחנו לטעון את התיק של היום.",
+  casesError: "לא הצלחנו לטעון את התיקים.",
   start: "להתחיל",
   resume: "להמשיך",
 

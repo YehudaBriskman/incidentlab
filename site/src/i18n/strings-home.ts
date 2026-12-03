@@ -32,6 +32,7 @@ const en = {
   todayTitle: "Today's case",
   todayNone: "No case is scheduled for today. Pick any case below.",
   todayError: "Couldn't load today's case.",
+  casesError: "Couldn't load the cases.",
   start: "Start",
   resume: "Resume",
 
