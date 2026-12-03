@@ -215,7 +215,7 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
   const pagerEl = h("nav", { class: "acct-pager", "aria-label": T().admPagerLabel }, pageRangeEl, h("span", { class: "acct-pager-buttons" }, prevBtn, nextBtn));
   const acctSortSelect = h(
     "select",
-    { class: "admin-input", "aria-label": T().admSortLabel },
+    { class: "admin-input", "aria-label": T().admSortUsersLabel },
     h("option", { value: "rank" }, T().admSortRank),
     h("option", { value: "newest" }, T().admSortNewest),
     h("option", { value: "seen" }, T().admSortSeen),
@@ -550,7 +550,7 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
       return;
     }
     if (page.accounts.length === 0) {
-      setChildren(acctTableEl, h("p", { class: "muted admin-empty-small" }, T().admNoMatch));
+      setChildren(acctTableEl, h("p", { class: "muted admin-empty-small" }, T().admNoUserMatch));
       return;
     }
     acctNow = Date.now();

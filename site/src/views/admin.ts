@@ -2,7 +2,7 @@
 // attributes only — never innerHTML.
 // Sections: Users (search, filters and paging on the server; ban, roles, class limits, resets, trash)
 // · Classes (every class, member limits, archive) · Live (one case, polled) · Stats (per case) · Global daily case
-// (the site schedule) · Site announcement (the site-wide clock, freeze and banner) · Audit log, plus a Reviews link
+// (the site schedule) · Site event (the site-wide clock, freeze and banner) · Audit log, plus a Reviews link
 // (the owner's review queue) with its count.
 // Budget (docs/DATA.md): only Live and the site announcement poll (every 5 s, visible tabs). Users, Classes, Stats
 // and Audit read a lot on the server, so they load on demand: opening the section, a search or filter, a page, an

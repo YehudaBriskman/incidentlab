@@ -105,7 +105,7 @@ test("accounts: a header sorts the table and the Sort select follows", async ({ 
   await score.getByRole("button").click();
   await expect(score).toHaveAttribute("aria-sort", "ascending");
   // Choosing "Sort: name" in the select sorts by the name header.
-  await page.getByRole("combobox", { name: /sort players/i }).selectOption("name");
+  await page.getByRole("combobox", { name: /sort users/i }).selectOption("name");
   await expect(ui.acctHeader(page, /username/i)).toHaveAttribute("aria-sort", "ascending");
   await expect(score).toHaveAttribute("aria-sort", "none");
 });
@@ -364,8 +364,8 @@ test.describe("tablet rail", () => {
     // Overview (#235) + seven sections + Reviews
     await expect(rail.getByRole("link")).toHaveCount(9);
     await expect.poll(async () => (await side.main(page).boundingBox())?.width).toBe(64);
-    const event = rail.getByRole("link", { name: "Site announcement" });
-    await expect(event).toHaveAttribute("title", "Site announcement");
+    const event = rail.getByRole("link", { name: "Site event" });
+    await expect(event).toHaveAttribute("title", "Site event");
     await event.click();
     await expect(side.panel(page, "event")).toBeVisible();
     await expect(event).toHaveAttribute("aria-current", "page");
