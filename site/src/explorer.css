@@ -100,10 +100,9 @@
 .ex-input, .ex-select { width: auto; color: var(--text-1); }
 .ex-quickset .ex-input, .ex-quickset .ex-select { min-block-size: var(--control-sm); }
 .ex-input.mono { font-family: var(--font-mono); }
-/* A-08: patterns are typed LTR (dir="ltr" on the input); the prose placeholder is set in the UI's own font and,
-   in Hebrew, its own direction until something is typed */
+/* A-08: patterns are typed LTR (dir="ltr" on the input, as the time field since #286); the prose placeholder is set
+   in the UI's own font */
 .ex-input.mono::placeholder { font-family: var(--font-sans); }
-[dir=rtl] .ex-input.mono[dir="ltr"]:placeholder-shown { direction: rtl; }
 .ex-year { width: 100%; }
 .ex-presets { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--type-small-size); min-inline-size: 0; }
 .ex-presets .ex-chips { margin: 0; }
