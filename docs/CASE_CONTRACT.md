@@ -59,7 +59,7 @@ Evidence rules:
 - `points`: 100 for q1–q5, 150 for q6. Exactly **3 hints** per question, costs `10`, `20`, `40`
   (hint 3 is nearly the full command, but still not the answer).
 - Every question has a `stage` block (`name`, `goal`, 2–4 `lookFor`, `tools` = toolbox item ids, and an
-  `explorerTip` (paid content: players buy it for 50 points) explaining how to do it in the browser Explorer: filters `contains`/`not`/`regex`,
+  `explorerTip` (paid content: players buy it for 50 points, or the stage's optional `tipCost`, a public integer, audit D-04; First Shift sets 15, below its hints' 35) explaining how to do it in the browser Explorer: filters `contains`/`not`/`regex`,
   first/last match, unique values by regex capture group, histogram by regex capture group, JSON pretty view, CSV table).
 - `successNote`: the "why this matters" lesson, in markdown. Sealed like the tip: the content API serves it empty and
   the player gets it in `progress.unlocked.notes` once the stage is solved or revealed, so it may name the answer.

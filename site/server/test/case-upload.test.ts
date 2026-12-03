@@ -512,3 +512,21 @@ test("a stage's full command is sold only on that stage (audit D-02)", async () 
   assert.equal(bought.commandsRevealed["count"], "q2");
   assert.equal(bought.unlocked.commands["count"]?.command, COMMAND);
 });
+
+test("a stage can set its own Explorer tip cost, which the charge and the breakdown use (audit D-04)", async () => {
+  const s = setup();
+  const f = fixture();
+  const stage = (tipCost?: number): Json => ({ name: "n", goal: "g", lookFor: [], tools: [], explorerTip: "Open `logs/app.log`.", ...(tipCost === undefined ? {} : { tipCost }) });
+  f.content.questions[0] = { ...f.content.questions[0], stage: stage(15) };
+  f.content.questions[1] = { ...f.content.questions[1], stage: stage() };
+  await uploadCasePackage(await build(f), { send: s.admin, sleep: noSleep, publish: true });
+  const paul = await s.account("Paul", "player");
+  const content = CaseContentResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/content`)).json()).content;
+  assert.deepEqual(content.questions.slice(0, 2).map((q) => q.stage?.tipCost), [15, undefined], "the cost is public: the buy button states it");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/setup-done`, "POST", {}), 200);
+  for (const q of ["q1", "q2"] as const) {
+    await expectStatus(s.call(paul.send, `/api/cases/${ID}/reveal-tip`, "POST", { questionId: q }), 200);
+    const solved = AnswerResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: q, answer: ANSWERS[q] })).json());
+    assert.equal(solved.progress.stages[q].breakdown?.hints, q === "q1" ? -15 : -SCORING.EXPLORER_TIP_COST);
+  }
+});

@@ -12,7 +12,7 @@ import { formatNumber } from "../i18n/i18n";
 import { caseSummaries } from "../content/load";
 import type { CaseTab } from "../lib/case-tabs";
 import { isCleanSoFar } from "./toolbox";
-import { stageHelpPenalty, tipsBought } from "../lib/stage-costs";
+import { stageHelpPenalty, tipCostOf, tipsBought } from "../lib/stage-costs";
 import type { Workspace } from "./caseWorkspace";
 import { TG } from "../i18n/strings-game";
 import { TP } from "../i18n/strings-play";
@@ -181,7 +181,7 @@ export function costsPopover(c: Case, player: ProgressView): HTMLElement {
   }
   const commandPts = commands * SCORING.COMMAND_COST;
   // The Explorer tip is billed on the hints line too (audit E1), so it counts here as spent help.
-  const tips = tipsBought(player);
+  const tips = tipsBought(player, (id) => tipCostOf(questionFor(c, id)?.stage));
   const now = currentStage(player);
   const q = now === "setup" || now === "debrief" ? undefined : questionFor(c, now);
   const revealedNow = now === "setup" || now === "debrief" ? 0 : (stageProgress(player, now)?.hintsRevealed ?? 0);
@@ -300,7 +300,7 @@ export function stageMeter(c: Case, q: Question, initial: StageProgress): { el: 
   const refresh = (next: StageProgress): void => {
     stage = next;
     // The hints line as the server bills it: hint costs plus a bought Explorer tip (audit E1).
-    const hp = stageHelpPenalty(q.hints.map((hint) => hint.cost), stage);
+    const hp = stageHelpPenalty(q.hints.map((hint) => hint.cost), stage, tipCostOf(q.stage));
     const cp = SCORING.COMMAND_COST * stage.commandsRevealed;
     const wp = wrongPenalty(stage.wrongAttempts);
     penalties = hp + cp + wp;

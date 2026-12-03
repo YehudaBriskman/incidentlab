@@ -90,6 +90,17 @@ const toolStagesOf = (en: CaseContent): NonNullable<CaseSealed["toolStages"]> =>
   return owners;
 };
 
+/** The stages' own tip costs (audit D-04), from the English content (a cost is the same in every language). */
+const tipCostsOf = (en: CaseContent): NonNullable<CaseSealed["tipCosts"]> => {
+  const costs: NonNullable<CaseSealed["tipCosts"]> = {};
+  for (const q of en.questions) {
+    const id = QuestionIdSchema.safeParse(q.id);
+    const cost = q.stage?.tipCost;
+    if (id.success && cost !== undefined) costs[id.data] = cost;
+  }
+  return costs;
+};
+
 const tipIdsOf = (en: CaseContent, he: CaseContent | null): ReadonlySet<string> => new Set(Object.keys(tipsOf(en, he)));
 
 export class CaseService {
@@ -173,7 +184,7 @@ export class CaseService {
       this.cases.getContent(id, version, "en"),
       meta.langs.includes("he") ? this.cases.getContent(id, version, "he") : null,
     ]);
-    return sealed && en ? { ...sealed, tips: tipsOf(en, he), notes: notesOf(en, he), toolStages: toolStagesOf(en) } : sealed;
+    return sealed && en ? { ...sealed, tips: tipsOf(en, he), notes: notesOf(en, he), toolStages: toolStagesOf(en), tipCosts: tipCostsOf(en) } : sealed;
   }
 
   /** The evidence file list of a published public version; 404 otherwise. */

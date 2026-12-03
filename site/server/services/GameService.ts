@@ -158,6 +158,7 @@ export class GameService {
           stage,
           solveSeconds,
           isFirstBlood: false,
+          tipCost: secrets.tipCosts?.[questionId],
         });
         // The player's own answer, as typed, so the solved stage can show it back to them (#133).
         const solvedAnswer = input.answer.trim().slice(0, MAX_SOLVED_ANSWER_CHARS);

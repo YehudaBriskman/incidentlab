@@ -97,6 +97,8 @@ export const CaseSealedSchema = z.object({
    * content. A full command is sold only on one of its stages; an item no stage lists is sold on any stage.
    */
   toolStages: z.record(z.string(), z.array(QuestionIdSchema)).optional(),
+  /** the stages' own Explorer tip costs (audit D-04), where the content sets `stage.tipCost`; others cost SCORING.EXPLORER_TIP_COST */
+  tipCosts: z.partialRecord(QuestionIdSchema, z.number().int().min(0)).optional(),
   estMinutes: z.number().int().positive(),
 });
 export type CaseSealed = z.infer<typeof CaseSealedSchema>;

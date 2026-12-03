@@ -7,13 +7,19 @@ import type { QuestionId, StageProgress } from "../../shared/contract.ts";
 type Help = Pick<StageProgress, "hintsRevealed" | "tipRevealed">;
 
 /** The hints line of a stage: its paid hint costs plus the Explorer tip when bought. */
-export function stageHelpPenalty(hintCosts: readonly number[], stage: Help): number {
+export function stageHelpPenalty(hintCosts: readonly number[], stage: Help, tipCost: number = SCORING.EXPLORER_TIP_COST): number {
   const hints = hintCosts.slice(0, stage.hintsRevealed).reduce((sum, cost) => sum + cost, 0);
-  return hints + (stage.tipRevealed ? SCORING.EXPLORER_TIP_COST : 0);
+  return hints + (stage.tipRevealed ? tipCost : 0);
 }
 
+/** A stage's Explorer tip cost (audit D-04): its own `tipCost` when the case sets one, else the default. */
+export const tipCostOf = (stage: { readonly tipCost?: number | undefined } | undefined): number => stage?.tipCost ?? SCORING.EXPLORER_TIP_COST;
+
 /** Explorer tips bought across the case, and the points they cost. */
-export function tipsBought(player: { readonly stages: Readonly<Partial<Record<QuestionId, Pick<StageProgress, "tipRevealed">>>> }): { count: number; points: number } {
-  const count = QUESTION_ORDER.filter((id) => player.stages[id]?.tipRevealed === true).length;
-  return { count, points: count * SCORING.EXPLORER_TIP_COST };
+export function tipsBought(
+  player: { readonly stages: Readonly<Partial<Record<QuestionId, Pick<StageProgress, "tipRevealed">>>> },
+  costOf: (id: QuestionId) => number = () => SCORING.EXPLORER_TIP_COST,
+): { count: number; points: number } {
+  const bought = QUESTION_ORDER.filter((id) => player.stages[id]?.tipRevealed === true);
+  return { count: bought.length, points: bought.reduce((sum, id) => sum + costOf(id), 0) };
 }
