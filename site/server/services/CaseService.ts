@@ -126,6 +126,11 @@ export class CaseService {
     return (await this.liveCases()).filter(isPublic).map((l) => l.meta.id);
   }
 
+  /** The live version of every published public case, by id (#314: the owner overview). Reads the metas only. */
+  async publishedVersions(): Promise<Array<{ id: string; version: number }>> {
+    return (await this.liveCases()).filter(isPublic).map((l) => ({ id: l.meta.id, version: l.version })).sort((a, b) => a.id.localeCompare(b.id));
+  }
+
   /** The metas of every live private case (#184); CaseSecretsProvider keeps their answer keys apart. */
   async privateMetas(): Promise<CaseMeta[]> {
     return (await this.liveCases()).filter((l) => !isPublic(l)).map((l) => l.meta);

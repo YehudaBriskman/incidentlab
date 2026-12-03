@@ -490,18 +490,36 @@ node --experimental-strip-types scripts/data.ts migrate --apply
 ```
 
 `./scripts/deploy.sh` does the safe sequence for you:
+0. Refuse unless HEAD is exactly a release tag `vX.Y.Z` on a clean tree (`--allow-untagged` for emergencies,
+   recorded); see "Releases and deploys" below.
 1. Build, including all tests and solvers.
 2. Check for answer-key drift.
-3. **Back up production, and abort if the backup fails.**
-4. Deploy.
+3. **Back up production, and abort if the backup fails.** The backup is named after the tag
+   (`...-pre-deploy-v1.2.3.json`).
+4. Deploy, then append `<tag> <iso time>` to `~/.incidentlab-deploys.log`.
 5. Check migrations; apply them only with `--migrate`.
+
+## Releases and deploys (#313)
+
+Production runs released tags only. The full procedure is in [RELEASING.md](RELEASING.md); in short:
+
+```bash
+./scripts/release.sh patch|minor|major [--dry-run]   # on a clean main = origin/main with green CI: bump, tag, push, GitHub release
+git checkout vX.Y.Z && ./scripts/deploy.sh           # deploy that tag (refuses an untagged or dirty tree)
+tail -n 3 ~/.incidentlab-deploys.log                 # what was deployed when; the line above the last is the rollback target
+git checkout <previous tag> && ./scripts/deploy.sh   # roll back (code only: see below for data)
+```
+
+A rollback deploys older code against the current data. Stored-record changes are additive, so older code still
+reads newer records, but a record it rewrites loses the fields it does not know, and a rollback past a data
+migration needs the restore below. Restore data only when the bad release wrote bad data or migrated it.
 
 ## Recovering from a bad deploy
 
 1. `scripts/data.ts list-backups` and the files in `~/.incidentlab-backups/`: pick the last good snapshot
-   (the `pre-deploy` one from the bad deploy is ideal).
+   (the `pre-deploy-<tag>` one from the bad deploy is ideal).
 2. `scripts/data.ts restore <snapshot>` (dry run). Read the add/overwrite list.
-3. Redeploy the previous good commit (`git checkout <sha> && ./scripts/deploy.sh`), then
+3. Redeploy the previous release tag (`git checkout <previous tag> && ./scripts/deploy.sh`), then
    `scripts/data.ts restore <snapshot> --apply`.
 4. Add `--prune` only if keys written by the bad version must go.
 

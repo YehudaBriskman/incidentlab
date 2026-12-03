@@ -6,11 +6,14 @@
 // `class:` record, the case metas (the review queue), the open reset and author-access requests, the schedule's time
 // zone, and the usage cache. No `progress:` record, no `classmember:` listing and no `score:` read: every number
 // here comes from fields on those records (createdAt, kind, role, status, lastSeenAt, the class event window).
+// The release block (#314) adds the case metas (one listing, already read for the review queue) and no other read.
 import { OVERVIEW_DAYS } from "../../shared/contract.ts";
 import type { AdminOverview } from "../../shared/contract.ts";
 import { isEventLive } from "../domain/event-run.ts";
 import type { AccountRecord } from "../domain/types.ts";
 import type { Repositories } from "../repositories/repositories.ts";
+import { releaseTag, type DeployInfo } from "../release.ts";
+import type { CaseService } from "./CaseService.ts";
 import type { AuthorAccessService } from "./AuthorAccessService.ts";
 import type { CaseAuthoringService } from "./CaseAuthoringService.ts";
 import type { PasswordResetService } from "./PasswordResetService.ts";
@@ -48,6 +51,8 @@ export class OverviewService {
   private readonly authorRequests: Pick<AuthorAccessService, "count">;
   private readonly usage: Pick<UsageService, "current">;
   private readonly now: () => Date;
+  private readonly cases: Pick<CaseService, "publishedVersions">;
+  private readonly deploy: () => DeployInfo;
 
   constructor(deps: {
     repos: Repositories;
@@ -56,7 +61,11 @@ export class OverviewService {
     authorRequests: Pick<AuthorAccessService, "count">;
     usage: Pick<UsageService, "current">;
     now: () => Date;
+    cases: Pick<CaseService, "publishedVersions">;
+    deploy: () => DeployInfo;
   }) {
+    this.cases = deps.cases;
+    this.deploy = deps.deploy;
     this.repos = deps.repos;
     this.authoring = deps.authoring;
     this.resets = deps.resets;
@@ -68,7 +77,7 @@ export class OverviewService {
   async overview(): Promise<AdminOverview> {
     const now = this.now();
     const nowMs = now.getTime();
-    const [accounts, classes, schedule, reviews, resets, authorRequests, usage] = await Promise.all([
+    const [accounts, classes, schedule, reviews, resets, authorRequests, usage, published] = await Promise.all([
       this.repos.accounts.list(),
       this.repos.classes.list(),
       this.repos.schedule.get(),
@@ -76,7 +85,9 @@ export class OverviewService {
       this.resets.forOwner(),
       this.authorRequests.count(),
       this.usage.current(),
+      this.cases.publishedVersions(),
     ]);
+    const deploy = this.deploy();
     const timezone = schedule.timezone;
     const seenWithin = (a: AccountRecord, fromDays: number, toDays: number): boolean => {
       if (a.lastSeenAt === null) return false;
@@ -113,6 +124,7 @@ export class OverviewService {
         pendingSignups: count((a) => a.status === "pending"),
       },
       usage,
+      release: { version: releaseTag(), build: deploy.build, deployedAt: deploy.deployedAt, cases: published },
     };
   }
 }

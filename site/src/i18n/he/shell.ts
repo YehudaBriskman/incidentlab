@@ -43,6 +43,7 @@ export const he: ShellStrings = {
   shortcutsOn: "פעילים",
   shortcutsOff: "כבויים",
   a11yStatement: "הצהרת נגישות",
+  versionLabel: "גרסה",
   navAbout: "אודות",
   navPrivacy: "פרטיות",
 

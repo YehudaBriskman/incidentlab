@@ -44,6 +44,8 @@ const en = {
   shortcutsOn: "On",
   shortcutsOff: "Off",
   a11yStatement: "Accessibility statement",
+  /** the running build (#314), before the stamp `v1.2.3 (sha)` */
+  versionLabel: "Version",
   // #225: the About and Privacy pages (nav foot links and crumbs)
   navAbout: "About",
   navPrivacy: "Privacy",

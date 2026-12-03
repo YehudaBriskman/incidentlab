@@ -1,15 +1,30 @@
 #!/usr/bin/env node
 // End-to-end API smoke test against a deployed IncidentLab (preview or prod).
-// Usage: node tests/smoke-api.mjs <baseUrl> [adminKeyFile] [caseId=3am-outage]
+// Usage: node tests/smoke-api.mjs <baseUrl> [adminKeyFile] [caseId=3am-outage] [--expect-version vX.Y.Z]
+// --expect-version (#314): GET /api/version and the page's <meta name="build"> must both name that release tag
+// (scripts/deploy.sh prints the command with the tag it just deployed).
 // Reads plaintext answers from build/truth/all-answers.json (instructor machine only).
 // Creates two throwaway accounts and deletes them at the end. Sign-up is limited to 20 per hour per IP,
 // so one machine can smoke-test about 10 cases an hour; a 429 on "register" means wait, not a bug.
 import { createSession, readAdminKey, readAllAnswers } from "./api-client.mjs";
 
-const base = (process.argv[2] ?? "").replace(/\/$/, "");
-if (!base) { console.error("usage: smoke-api.mjs <baseUrl> [adminKeyFile] [caseId]"); process.exit(2); }
-const adminKey = readAdminKey(process.argv[3]);
-const caseId = process.argv[4] ?? "3am-outage";
+const argv = process.argv.slice(2);
+let expectVersion = null;
+const positional = [];
+for (let i = 0; i < argv.length; i++) {
+  const a = argv[i];
+  if (a === "--expect-version") expectVersion = argv[++i] ?? "";
+  else if (a.startsWith("--expect-version=")) expectVersion = a.slice("--expect-version=".length);
+  else positional.push(a);
+}
+if (expectVersion !== null) {
+  expectVersion = expectVersion.startsWith("v") ? expectVersion : `v${expectVersion}`;
+  if (!/^v\d+\.\d+\.\d+$/.test(expectVersion)) { console.error(`--expect-version wants a release tag like v1.2.3, got "${expectVersion}"`); process.exit(2); }
+}
+const base = (positional[0] ?? "").replace(/\/$/, "");
+if (!base) { console.error("usage: smoke-api.mjs <baseUrl> [adminKeyFile] [caseId] [--expect-version vX.Y.Z]"); process.exit(2); }
+const adminKey = readAdminKey(positional[1]);
+const caseId = positional[2] ?? "3am-outage";
 const answers = readAllAnswers()[caseId];
 if (!answers) { console.error(`no answers for ${caseId}`); process.exit(2); }
 
@@ -24,7 +39,20 @@ const suffix = Math.random().toString(36).slice(2, 8);
 const home = await fetch(base + "/");
 check("home 200", home.status === 200);
 check("CSP header present", (home.headers.get("content-security-policy") ?? "").includes("connect-src"));
-check("no secrets reference in html", !(await (await fetch(base + "/")).text()).includes("secrets.json"));
+const homeHtml = await (await fetch(base + "/")).text();
+check("no secrets reference in html", !homeHtml.includes("secrets.json"));
+// The running version (#314): public and CDN-cached; with --expect-version both it and the page's build stamp must
+// name the release just deployed ("vX.Y.Z (sha)").
+const versionRes = await fetch(`${base}/api/version`);
+const version = versionRes.status === 200 ? await versionRes.json() : null;
+check("version served (public, CDN-cached)", typeof version?.version === "string" && (versionRes.headers.get("cache-control") ?? "").startsWith("public"), `${versionRes.status} ${JSON.stringify(version)}`);
+const buildMeta = /<meta name="build" content="([^"]*)"/.exec(homeHtml)?.[1] ?? null;
+console.log(`      live: ${version?.version ?? "?"}, build ${version?.build ?? "not recorded"}, page ${buildMeta ?? "no build meta"}`);
+if (expectVersion !== null) {
+  check(`api version is ${expectVersion}`, version?.version === expectVersion, JSON.stringify(version));
+  check(`page build stamp names ${expectVersion}`, buildMeta?.startsWith(`${expectVersion} (`) === true, String(buildMeta));
+  check(`recorded deploy build names ${expectVersion}`, version?.build?.startsWith(`${expectVersion} (`) === true, String(version?.build));
+}
 const today = await admin.call("GET", "/api/today");
 check("today lists the case as released", today.status === 200 && today.json?.releasedCaseIds?.includes(caseId), JSON.stringify(today.json?.releasedCaseIds));
 // Case content and evidence come only from the content API and the location it names (#68).

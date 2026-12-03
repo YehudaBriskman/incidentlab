@@ -620,6 +620,12 @@ export const TodayResponseSchema = z.object({
 });
 export type TodayResponse = z.infer<typeof TodayResponseSchema>;
 
+// GET /api/version -> public, CDN-cached (#314): the release this deploy runs, for the smoke test and anyone asking.
+//   version: "v" + the release number (server/version.ts, which scripts/release.sh keeps equal to the tag);
+//   build: the build stamp deploy.sh recorded for this deploy ("v1.2.3 (sha)"), null when it recorded none.
+export const VersionResponseSchema = z.object({ version: z.string(), build: z.string().nullable() });
+export type VersionResponse = z.infer<typeof VersionResponseSchema>;
+
 // Every /api/cases/:caseId/* route needs an APPROVED player account (403 code "pending" / "rejected" /
 // "admin" / "password-change-required" otherwise). Every route accepts ?lang=en|he for `unlocked` content.
 // Every published case can always be played (#180): no schedule or event window refuses a start or an action.
@@ -782,6 +788,16 @@ export const OverviewUsageSchema = z.object({
   error: z.string().nullable(),
 });
 export type OverviewUsage = z.infer<typeof OverviewUsageSchema>;
+/** What is live (#314): the release, the build stamp and deploy time deploy.sh recorded, and the published case versions. */
+export const OverviewReleaseSchema = z.object({
+  version: z.string(),
+  build: z.string().nullable(),
+  /** when deploy.sh deployed this build (ISO); null when it recorded none (local, tests, or an older deploy) */
+  deployedAt: z.string().nullable(),
+  /** the published public cases and their live versions, by id */
+  cases: z.array(z.object({ id: z.string(), version: z.number().int().min(0) })),
+});
+export type OverviewRelease = z.infer<typeof OverviewReleaseSchema>;
 export const AdminOverviewSchema = z.object({
   generatedAt: z.string(),
   /** the schedule's time zone: the sign-up days are calendar days there */
@@ -797,6 +813,8 @@ export const AdminOverviewSchema = z.object({
   classes: z.object({ active: OverviewCount, archived: OverviewCount, liveEvents: OverviewCount }),
   queues: z.object({ reviews: OverviewCount, resetRequests: OverviewCount, authorRequests: OverviewCount, pendingSignups: OverviewCount }),
   usage: OverviewUsageSchema,
+  /** additive (#314): null from a server that predates it */
+  release: OverviewReleaseSchema.nullable().default(null),
 });
 export type AdminOverview = z.infer<typeof AdminOverviewSchema>;
 
