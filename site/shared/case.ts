@@ -41,6 +41,7 @@ export const QuestionSchema = z.object({
   targetMinutes: z.number().positive().optional(), // time-bonus target for this stage (default estMinutes / 6)
   hints: z.array(HintSchema).min(1).max(4), // ordered, revealed one at a time
   successNote: z.string(),              // markdown shown after correct answer ("why this matters")
+  aiCoach: z.string().max(400).optional(),
 });
 
 export const ToolItemSchema = z.object({

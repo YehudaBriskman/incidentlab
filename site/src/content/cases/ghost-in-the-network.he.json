@@ -1340,7 +1340,8 @@
           "text": "```sh\nts=$(grep '\"phase\":\"response\"' app/manifest-sync.log | grep -o '\"ts\":\"[^\"]*\"' | cut -d'\"' -f4 | sort | head -1)\necho \"$ts\"\ndate -u -d \"$ts\" +%H:%M:%S\n```\nאין `date -d` של GNU (macOS)? פשוט החסירו שעתיים מהשעה שב-`ts`."
         }
       ],
-      "successNote": "שני פרטים מסתתרים בשורה האחת הזאת. ראשית, היא נרשמה 30 שניות **אחרי** שהבקשה התחילה (`duration_ms`), כך שה-packet שנעלם יצא מ-app-03 חצי דקה קודם: את ה-drop התואם ב-firewall תמצאו בזמן ההתחלה. שנית, זו לא הייתה הדקה הראשונה אחרי שינוי כלשהו. Linux שומר path MTU שנלמד לכל יעד במשך **10 דקות** (`net.ipv4.route.mtu_expires`), כך שכל host המשיך לעבוד על הידע הישן שלו עד שהרשומה ב-cache פגה, אחד אחרי השני. black hole שמופיע כמה דקות אחרי שינוי עדיין נגרם על ידי השינוי הזה."
+      "successNote": "שני פרטים מסתתרים בשורה האחת הזאת. ראשית, היא נרשמה 30 שניות **אחרי** שהבקשה התחילה (`duration_ms`), כך שה-packet שנעלם יצא מ-app-03 חצי דקה קודם: את ה-drop התואם ב-firewall תמצאו בזמן ההתחלה. שנית, זו לא הייתה הדקה הראשונה אחרי שינוי כלשהו. Linux שומר path MTU שנלמד לכל יעד במשך **10 דקות** (`net.ipv4.route.mtu_expires`), כך שכל host המשיך לעבוד על הידע הישן שלו עד שהרשומה ב-cache פגה, אחד אחרי השני. black hole שמופיע כמה דקות אחרי שינוי עדיין נגרם על ידי השינוי הזה.",
+      "aiCoach": "מקור: לוג הלקוח של manifest-sync. רעיון: שימו לב לשעון של כל מקור; לא כל כישלון נכשל באותה דרך, יש hosts שנכשלים מסיבה אחרת כל היום, והרגע שבו בקשה התחילה שונה מהרגע שבו השורה שלה נרשמה. כלים: grep -F לכישלונות, awk לשליפת שדות, sort | uniq -c לספירה, head -n 1. שאלו: במה כישלון שלא התחבר בכלל נראה שונה מכישלון שהתחבר ואז נתקע?"
     },
     {
       "stage": {
@@ -1383,7 +1384,8 @@
           "text": "```sh\ngrep -m1 'TYPE=3 CODE=4' firewall/kern-app-hosts.log\ndiff firewall/app-03_iptables-save_before.txt firewall/app-03_iptables-save_after.txt\ntag=$(grep -- '-p icmp .*-j DROP' firewall/app-03_iptables-save_after.txt | sed -E 's/.*--comment \"([^:\"]*):.*/\\1/')\ngrep -i \"$tag\" changes/change-log.csv\n```"
         }
       ],
-      "successNote": "שלושה לקחים. **tcpdump רואה packets לפני netfilter**: ה-capture מראה את ה-ICMP מגיע, אז \"אני רואה אותו, הוא לא חסום\" היה שגוי. **סדר החוקים חשוב**: החוקים החדשים הוכנסו *מעל* ה-accept של `RELATED,ESTABLISHED`, שהוא בדיוק החוק שבדרך כלל מעביר שגיאות ICMP של החיבורים שלכם. ו-**\"ping עובד\" לא מוכיח כלום על PMTUD**: echo הותר, destination-unreachable לא. ה-MTU הקטן של ה-tunnel היה התנאי המקדים; שינוי ה-firewall היה הטריגר. baseline של hardening צריך תמיד לאפשר ICMP type 3 (ו-ICMPv6 type 2, \"packet too big\", ראו RFC 4890)."
+      "successNote": "שלושה לקחים. **tcpdump רואה packets לפני netfilter**: ה-capture מראה את ה-ICMP מגיע, אז \"אני רואה אותו, הוא לא חסום\" היה שגוי. **סדר החוקים חשוב**: החוקים החדשים הוכנסו *מעל* ה-accept של `RELATED,ESTABLISHED`, שהוא בדיוק החוק שבדרך כלל מעביר שגיאות ICMP של החיבורים שלכם. ו-**\"ping עובד\" לא מוכיח כלום על PMTUD**: echo הותר, destination-unreachable לא. ה-MTU הקטן של ה-tunnel היה התנאי המקדים; שינוי ה-firewall היה הטריגר. baseline של hardening צריך תמיד לאפשר ICMP type 3 (ו-ICMPv6 type 2, \"packet too big\", ראו RFC 4890).",
+      "aiCoach": "מקור: רשומות השינויים, התצורה של ה-hosts וה-packet capture. רעיון: Path MTU Discovery עובד רק אם הודעת 'too big' של הנתב מגיעה לשולח ומתקבלת; תצורה נושאת לא פעם הפניה למי שהכניס אותה. כלים: קריאת טקסט ה-capture, grep על פני קובצי התצורה למזהי שינויים. שאלו: מי אמור להגיד 'too big', ומה על ה-host מחליט אילו חבילות נכנסות?"
     },
     {
       "stage": {
@@ -1426,7 +1428,8 @@
           "text": "```sh\ngrep -o 'MTU=[0-9]*' firewall/kern-app-hosts.log | sort | uniq -c\ngrep -A1 'wg0' network/ip-link.txt\n```\nואז MSS = MTU − 40."
         }
       ],
-      "successNote": "המספר מגיע מ-overhead מצטבר: מעגל האינטרנט של dc1 הוא PPPoE ‏(1492 בתים), ו-WireGuard מוסיף 80 בתים משלו, אז `wg-quick` קבע ל-tunnel ‏1412. שימו לב לאסימטריה ב-capture: ה-**ledger** שולח segments של 1360 בתים (ה-PMTUD שלו עובד, שום דבר לא מסנן ICMP בצד של הענן), בזמן ש-app-03 ממשיך לשלוח 1448. בגלל זה הורדות עבדו והעלאות נתקעו. התיקון העמיד הוא clamp על ה-gateway, למשל `iptables -t mangle -A FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu`, ולהפעיל `net.ipv4.tcp_mtu_probing=1` ‏(RFC 4821) ב-hosts כגיבוי."
+      "successNote": "המספר מגיע מ-overhead מצטבר: מעגל האינטרנט של dc1 הוא PPPoE ‏(1492 בתים), ו-WireGuard מוסיף 80 בתים משלו, אז `wg-quick` קבע ל-tunnel ‏1412. שימו לב לאסימטריה ב-capture: ה-**ledger** שולח segments של 1360 בתים (ה-PMTUD שלו עובד, שום דבר לא מסנן ICMP בצד של הענן), בזמן ש-app-03 ממשיך לשלוח 1448. בגלל זה הורדות עבדו והעלאות נתקעו. התיקון העמיד הוא clamp על ה-gateway, למשל `iptables -t mangle -A FORWARD -o wg0 -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu`, ולהפעיל `net.ipv4.tcp_mtu_probing=1` ‏(RFC 4821) ב-hosts כגיבוי.",
+      "aiCoach": "מקור: ה-packet capture ורשימות הממשקים של הנתבים. רעיון: MSS הוא חבילת ה-IPv4 הגדולה ביותר שהנתיב נושא, פחות כותרות IPv4 ו-TCP; החוליה הצרה ביותר בנתיב בפועל קובעת את הגבול. כלים: grep או less על טקסט ה-capture, קריאת רשימת הממשקים, ואז החשבון. שאלו: איזו חוליה בנתיב הזה הכי צרה, ואיפה הראיות מציינות את זה?"
     },
     {
       "stage": {
@@ -1468,7 +1471,8 @@
           "text": "```sh\ngrep '\"phase\":\"connect\"' app/manifest-sync.log | grep -o '\"peer\":\"[^\"]*\"' | sort | uniq -c\ngrep 'name=ledger' dns/zone-audit.log\n```"
         }
       ],
-      "successNote": "שתי רוחות הרפאים שזורות זו בזו. לפני 09:12 ה-hosts האלה נכשלו מהר עם `EHOSTUNREACH`: ה-gateway ענה בשם ה-VM שנעלם עם ICMP ‏\"host unreachable\". אחרי ה-baseline של ה-firewall גם ה-ICMP הזה נזרק, כך שאותה בעיית DNS הפכה ל-**connect timeouts** איטיים של 5 שניות. שינוי אחד שינה את הסימפטום של באג שלא קשור אליו. תמיד פצלו כשלונות לפי *phase* ולפי *יעד* לפני שאתם בונים תאוריות: \"timeouts\" הסתיר שתי בעיות שונות."
+      "successNote": "שתי רוחות הרפאים שזורות זו בזו. לפני 09:12 ה-hosts האלה נכשלו מהר עם `EHOSTUNREACH`: ה-gateway ענה בשם ה-VM שנעלם עם ICMP ‏\"host unreachable\". אחרי ה-baseline של ה-firewall גם ה-ICMP הזה נזרק, כך שאותה בעיית DNS הפכה ל-**connect timeouts** איטיים של 5 שניות. שינוי אחד שינה את הסימפטום של באג שלא קשור אליו. תמיד פצלו כשלונות לפי *phase* ולפי *יעד* לפני שאתם בונים תאוריות: \"timeouts\" הסתיר שתי בעיות שונות.",
+      "aiCoach": "מקור: לוג הלקוח, ואחר כך היסטוריית ה-DNS וה-captures. רעיון: לא כל כישלון בלוג הלקוח הוא זה משלב 1; כל בקשה מתעדת לאן היא באמת הלכה, והיסטוריית ה-DNS מספרת מה כתובת הייתה פעם. כלים: grep -v כדי להניח בצד את הכישלונות של שלב 1, awk לשליפת היעד, sort | uniq -c. שאלו: באיזה סוג כישלון עוד לא הסתכלתם, ולאן הבקשות האלה הלכו?"
     },
     {
       "stage": {
@@ -1509,7 +1513,8 @@
           "text": "```sh\npeer=$(grep '\"phase\":\"connect\"' app/manifest-sync.log | grep -o '\"peer\":\"[^\"]*\"' | sort -u | head -1)\necho \"$peer\"\ngrep -F \"$peer\" app/manifest-sync.log | grep -o '\"host\":\"[^\"]*\"' | sort | uniq -c\n```"
         }
       ],
-      "successNote": "ארבעה hosts קיבלו את ה-role החדש של ה-resolver, אבל רק חלק מהם נתקעו. אחד עבר reboot מוקדם ביום רביעי בשביל עדכון kernel, מה שרוקן את ה-cache שלו, אז הוא שאל מחדש וקיבל את הכתובת החדשה. **אותה קונפיגורציה, מצב שונה.** באג של cache נושך רק hosts שבמקרה מילאו את ה-cache ברגע הלא נכון. ה-blast radius צריך לבוא מהנתונים, לא מהמלאי, ו\"תיקון\" ב-reboot יכול להסתיר באג ב-host אחד בזמן שהוא ממשיך לפגוע באחרים."
+      "successNote": "ארבעה hosts קיבלו את ה-role החדש של ה-resolver, אבל רק חלק מהם נתקעו. אחד עבר reboot מוקדם ביום רביעי בשביל עדכון kernel, מה שרוקן את ה-cache שלו, אז הוא שאל מחדש וקיבל את הכתובת החדשה. **אותה קונפיגורציה, מצב שונה.** באג של cache נושך רק hosts שבמקרה מילאו את ה-cache ברגע הלא נכון. ה-blast radius צריך לבוא מהנתונים, לא מהמלאי, ו\"תיקון\" ב-reboot יכול להסתיר באג ב-host אחד בזמן שהוא ממשיך לפגוע באחרים.",
+      "aiCoach": "מקור: לוג הלקוח, host אחר host. רעיון: ספרו מהנתונים, לא מהתיאוריה בערוץ; אותה תצורה לא אומרת אותו מצב. כלים: grep -F לכתובת משלב 4, awk להדפסת ה-host השולח, ואז ספירת ערכים שונים. שאלו: אתם סופרים hosts או שורות, והאם בדקתם את הטענה מהערוץ מול הלוג?"
     },
     {
       "stage": {
@@ -1551,7 +1556,8 @@
           "text": "```sh\ndiff dns/unbound/node-dns-v1.conf dns/unbound/node-dns-v2.conf | grep -i ttl\ngrep -h -A1 'ANSWER SECTION' dns/dig/*.txt\n```\nלאיזו אופציה שהשתנתה יש ערך גדול מכל TTL ישן שאתם רואים?"
         }
       ],
-      "successNote": "צוות ה-DNS עשה הכול נכון: הם הורידו את ה-TTL יום מראש כדי שה-caches יעקבו אחרי ה-cutover תוך דקה. **רצפת TTL** ב-resolver המקומי, שנוספה באותו שבוע כדי להוריד עומס שאילתות, העלתה בשקט את ה-60 שניות ליממה שלמה. כל host עם v2 שמילא את ה-cache לפני ה-cutover החזיק את הכתובת המתה 24 שעות. ה-manual של unbound מזהיר שערכים מעל שעה בערך \"can lead to trouble\". תיקונים: להשאיר רצפות TTL ברמת שניות או להסיר אותן, לעשות flush ל-caches כשלב מפורש במיגרציה, להשאיר את הכתובת הישנה עונה (או מפנה) יותר זמן מה-cache הארוך ביותר, ולהתריע כשהתשובה של resolver מקומי שונה מהתשובה ה-authoritative."
+      "successNote": "צוות ה-DNS עשה הכול נכון: הם הורידו את ה-TTL יום מראש כדי שה-caches יעקבו אחרי ה-cutover תוך דקה. **רצפת TTL** ב-resolver המקומי, שנוספה באותו שבוע כדי להוריד עומס שאילתות, העלתה בשקט את ה-60 שניות ליממה שלמה. כל host עם v2 שמילא את ה-cache לפני ה-cutover החזיק את הכתובת המתה 24 שעות. ה-manual של unbound מזהיר שערכים מעל שעה בערך \"can lead to trouble\". תיקונים: להשאיר רצפות TTL ברמת שניות או להסיר אותן, לעשות flush ל-caches כשלב מפורש במיגרציה, להשאיר את הכתובת הישנה עונה (או מפנה) יותר זמן מה-cache הארוך ביותר, ולהתריע כשהתשובה של resolver מקומי שונה מהתשובה ה-authoritative.",
+      "aiCoach": "מקור: קובצי התצורה של ה-resolvers ופלטי שאילתות ה-DNS. רעיון: השוו מה ה-cache המקומי של host אומר למה שהשרת המוסמך אומר, חשבו כמה זמן תשובה הורשתה לחיות אחרי שנשמרה ב-cache, ושימו לב ששני תפקידי ה-resolver מוגדרים אחרת. כלים: קריאת פלטי השאילתות זה לצד זה, השוואת שתי התצורות. שאלו: כמה זמן חיה התשובה ב-cache, ומה יכול למתוח את זה?"
     }
   ],
   "toolbox": [

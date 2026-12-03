@@ -68,6 +68,9 @@ banner "Check packages               (scripts/check-packages.mts)"
 (cd site && { [[ -d node_modules ]] || npm ci || npm install; })
 node --experimental-strip-types scripts/check-packages.mts
 
+banner "Check: aiCoach lines carry no answer or paid detail (scripts/check-ai-coach.mts)"
+node --experimental-strip-types scripts/check-ai-coach.mts
+
 if [[ "$MODE" == "e2e" ]]; then
   banner "Build site                   (site: npm ci && npm run build)"
   (cd site && { npm ci || npm install; } && npm run build)
