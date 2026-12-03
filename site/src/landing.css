@@ -72,6 +72,9 @@
     font-family: var(--font-mono); font-size: var(--type-code-size); line-height: 2.1; white-space: pre; color: var(--text-3);
     mask-image: radial-gradient(ellipse 58% 52% at 50% 50%, black 40%, transparent 100%);
   }
+  /* the text keeps its own half, so the log never runs under the title (RTL included) */
+  .lp-hero-text { max-inline-size: min(40rem, 50%); }
+  .lp-hero-log { inline-size: 46%; }
   .lp-hero-log-line { display: block; opacity: 0.6; }
   .lp-hero-log-line::before { content: attr(data-line); }
 }
@@ -356,4 +359,34 @@
   .lp-actions, .lp-closing, .lp-teach-cta, .lp-hero-log { display: none; }
   .lp-scene { min-block-size: 0 !important; }
   .lp-scene-stick { position: static !important; }
+}
+
+/* ---------- the interactive figures (#331 follow-up): real buttons and inputs, styled as the pictures were ---------- */
+.lp-pack-item, .lp-ledger-row, .lp-tb-tab, .lp-ex-chip {
+  appearance: none; margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.lp-pack-list li { padding: 0; }
+.lp-pack-item { display: flex; justify-content: space-between; gap: var(--space-3); inline-size: 100%; padding-block: var(--space-2); padding-inline: var(--space-4) var(--space-2); border-radius: var(--radius-mark); }
+.lp-pack-item:hover, .lp-ledger-row:hover { background: var(--hover-fill); }
+.lp-pack-item.is-on { background: var(--fill-inset); font-weight: 600; }
+.lp-pack-peek { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); background: var(--code-surface); color: var(--code-text); border-radius: var(--radius-mark); font-family: var(--font-mono); font-size: var(--type-label-size); white-space: pre-wrap; overflow-wrap: anywhere; }
+.lp-ledger-list li { padding-block: 0; }
+.lp-ledger-row { display: flex; justify-content: space-between; gap: var(--space-3); inline-size: 100%; padding: var(--space-2) var(--space-1); border-radius: var(--radius-mark); }
+.lp-ledger-row.is-on { background: var(--fill-inset); font-weight: 600; }
+.lp-ledger-net { display: flex; justify-content: space-between; padding: var(--space-2) var(--space-1); font-weight: 650; }
+.lp-ledger-net .is-gain { color: var(--success-fg); }
+.lp-try { margin: var(--space-2) 0 0; color: var(--text-3); font-size: var(--type-label-size); }
+.lp-tb-tab { padding: var(--space-1) var(--space-3); border-radius: var(--radius-mark); color: var(--text-2); }
+.lp-tb-tab.is-on { background: var(--level-1); box-shadow: var(--elevation-1); color: var(--text-1); }
+.lp-tb-code { white-space: pre-wrap; }
+.lp-ex-chip { border: 1px solid var(--code-border); }
+.lp-ex-q { inline-size: 9ch; min-inline-size: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; outline-offset: 2px; }
+.lp-q-form { display: flex; gap: var(--space-2); }
+.lp-q-input { flex: 1; min-inline-size: 0; padding: var(--space-1) var(--space-3); border: 1px solid var(--edge-control); border-radius: var(--radius-control); background: var(--level-1); color: var(--text-1); font-family: var(--font-mono); }
+.lp-q-result:empty { display: none; }
+.lp-q-result.is-wrong { color: var(--danger-fg); }
+.lp-board-sim { margin: var(--space-3) 0 0; }
+.lp-board-list li.is-moved { background: var(--fill-inset); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .lp-board-list li.is-moved { animation: lp-fade-in 0.6s var(--ease-standard) both; }
 }

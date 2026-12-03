@@ -48,6 +48,11 @@ const en = {
   ledgerTip: "Explorer walkthrough",
   ledgerWrong: "Wrong answer",
   ledgerFast: "Fast solve",
+  ledgerNet: "This stage",
+  ledgerTry: "Tap a row to add it",
+  figureCheck: "Check",
+  figureWrong: "Not that one. Try again.",
+  tryIt: "Try it",
   pointsLost: (n: number): string => ltr(`−${num(n)}`),
   pointsWon: (n: number): string => ltr(`+${num(n)}`),
 
@@ -78,6 +83,8 @@ const en = {
   boardClass: "Night shift 2B",
   boardLeft: (clock: string): string => `${clock} left`,
   boardStages: (n: number): string => `${num(n)} of 6`,
+  boardSolve: "Simulate a solve",
+  explorerMatches: (n: number): string => `${num(n)} matches`,
 
   // 6. the cases
   casesTitle: "The cases",
