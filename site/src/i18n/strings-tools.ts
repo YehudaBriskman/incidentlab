@@ -95,6 +95,7 @@ const en = {
   exAssumeYear: "Year, if missing",
   exAssumeZone: "Zone, if missing",
   exLoading: "Loading…",
+  exReading: "Reading the logs…",
   exLoadingOf: (known: boolean): string => (known ? "Loading {loaded} of {total}…" : "Loading {loaded}… (total size unknown)"),
   exCopied: (cat: string, capped: boolean) => `Copied {n} ${cat === "one" ? "line" : "lines"}${capped ? " (capped at 5,000)" : ""}.`,
   exCopiedLine: (n: string) => `Line ${n} copied.`,

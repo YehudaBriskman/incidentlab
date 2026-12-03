@@ -16,6 +16,13 @@ import { TO } from "../i18n/strings-onboard";
 import { T } from "../i18n/strings-player";
 import { guestChoice } from "./guest";
 import { formatTimeOfDay } from "../lib/time";
+import { TS } from "../i18n/strings-shell";
+import { BRAND_NAME, brandLockup } from "../components/brand";
+
+/** A form's eyebrow: the page it gates, or on the sign-in page itself the brand lockup (#320, docs/BRAND.md). */
+function eyebrow(context: string): HTMLElement {
+  return h("p", { class: "eyebrow" }, context === BRAND_NAME ? brandLockup({ size: 20, descriptor: TS().brandDescriptor, cls: "gate-brand" }) : context);
+}
 
 const PENDING_POLL_MS = 8_000;
 /** How long "Password changed" stays on screen before the gate moves on. */
@@ -500,7 +507,7 @@ export function renderAuthForm(
     "form",
     { class: "center-card gate", novalidate: true, "data-mode": opts.mode },
     summary.el,
-    opts.secondary === true || opts.joinLanding !== undefined ? null : h("p", { class: "eyebrow" }, opts.context),
+    opts.secondary === true || opts.joinLanding !== undefined ? null : eyebrow(opts.context),
     h(opts.titleTag ?? "h1", {}, isSignUp ? (opts.joinLanding?.signUpTitle ?? TA().authTitleSignUp) : (opts.signInTitle ?? TA().authTitleSignIn)),
     h("p", { class: "muted" }, isSignUp ? (opts.joinLanding?.signUpHelp ?? TA().authHelpSignUp) : TA().authHelpSignIn),
     recovered !== null ? h("p", { class: "form-ok", role: "status" }, TA().recoveredNotice) : null,
@@ -686,7 +693,7 @@ function renderRecoverForm(root: HTMLElement, opts: AuthFormOptions): void {
     "form",
     { class: "center-card gate", novalidate: true, "data-mode": "recover" },
     summary.el,
-    h("p", { class: "eyebrow" }, opts.context),
+    eyebrow(opts.context),
     h(opts.titleTag ?? "h1", {}, TA().recoverTitle),
     h("p", { class: "muted" }, TA().recoverHelp),
     user.nodes,
@@ -797,7 +804,7 @@ function renderResetRequestForm(root: HTMLElement, opts: AuthFormOptions): void 
     "form",
     { class: "center-card gate", novalidate: true, "data-mode": "ask-teacher" },
     summary.el,
-    h("p", { class: "eyebrow" }, opts.context),
+    eyebrow(opts.context),
     h("h1", {}, TA().askTitle),
     h("p", { class: "muted" }, TA().askHelp),
     user.nodes,
@@ -826,7 +833,7 @@ function renderResetRequestForm(root: HTMLElement, opts: AuthFormOptions): void 
           h(
             "section",
             { class: "center-card gate", "data-testid": "reset-request-sent" },
-            h("p", { class: "eyebrow" }, opts.context),
+            eyebrow(opts.context),
             title,
             h("p", { class: "muted" }, TA().askSentLead),
             h("ol", { class: "reset-steps" }, h("li", {}, TA().askStep1), h("li", {}, TA().askStep2), h("li", {}, TA().askStep3)),
@@ -893,7 +900,7 @@ function renderRecoveryCodeScreen(root: HTMLElement, context: string, shown: Sho
     h(
       "section",
       { class: "center-card gate" },
-      h("p", { class: "eyebrow" }, context),
+      eyebrow(context),
       title,
       h("p", { class: "recovery-code-warning" }, shown.lead()),
       recoveryCodePanel(shown.code, shown.username),
@@ -1086,7 +1093,7 @@ function renderForcedPasswordChange(root: HTMLElement, context: string, onDone: 
     h(
       "section",
       { class: "center-card gate" },
-      h("p", { class: "eyebrow" }, context),
+      eyebrow(context),
       h("h1", {}, TG().pwTitleForced),
       h("p", { class: "muted" }, carried ? TO().pwHelpForcedCarried : TG().pwHelpForced),
       form,

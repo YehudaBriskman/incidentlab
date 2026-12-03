@@ -97,6 +97,7 @@ export const he: ToolsStrings = {
   exAssumeYear: "שנה, אם חסרה",
   exAssumeZone: "אזור זמן, אם חסר",
   exLoading: "טוען…",
+  exReading: "קוראים את הלוגים…",
   exLoadingOf: (known: boolean) => (known ? "טוען {loaded} מתוך {total}…" : "טוען {loaded}… (הגודל הכולל לא ידוע)"),
   exCopied: (cat: string, capped: boolean) => `${cat === "one" ? "הועתקה שורה אחת" : cat === "two" ? "הועתקו שתי שורות" : "הועתקו {n} שורות"}${capped ? " (מוגבל ל־5,000)" : ""}.`,
   exCopiedLine: (n: string) => `שורה ${n} הועתקה.`,

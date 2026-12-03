@@ -54,7 +54,7 @@ if (!args.includes("--no-cases")) {
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml",
-  ".json": "application/json", ".zip": "application/zip", ".txt": "text/plain; charset=utf-8", ".log": "text/plain; charset=utf-8",
+  ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".zip": "application/zip", ".txt": "text/plain; charset=utf-8", ".log": "text/plain; charset=utf-8",
 };
 
 const readBody = async (req: import("node:http").IncomingMessage): Promise<Buffer> => {

@@ -99,6 +99,7 @@ export const he: ShellStrings = {
 
   navHome: "בית",
   logoHome: "IncidentLab, דף הבית",
+  brandDescriptor: "מעבדת תקלות",
   navTodayCase: "התיק של היום",
   navCollapse: "כיווץ הניווט",
   navExpand: "הרחבת הניווט",

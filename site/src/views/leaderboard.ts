@@ -32,6 +32,7 @@ import { TB } from "../i18n/strings-board";
 import { TG } from "../i18n/strings-game";
 import { TO } from "../i18n/strings-onboard";
 import { delayed, tableSkeleton } from "../shell/skeleton";
+import { brandLockup } from "../components/brand";
 import { formatCountdown, formatTimeOfDay } from "../lib/time";
 
 type LeaderboardEntry = LeaderboardResponse["entries"][number];
@@ -612,7 +613,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
         h(
           "div",
           { class: "lb-head-main" },
-          projector ? h("p", { class: "lb-brand mono" }, "▲ incidentlab") : embedded ? null : backLink,
+          projector ? h("p", { class: "lb-brand" }, brandLockup({ size: 28 })) : embedded ? null : backLink,
           embedded ? null : eyebrowEl,
           headingEl,
           titleSub,

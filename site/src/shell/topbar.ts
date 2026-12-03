@@ -6,6 +6,7 @@ import { TA } from "../i18n/strings-account";
 import { TG } from "../i18n/strings-game";
 import { TS } from "../i18n/strings-shell";
 import { TL } from "../i18n/strings-landing";
+import { brandLockup } from "../components/brand";
 import { TC } from "../i18n/strings-classes";
 import { TCT } from "../i18n/strings-class-tools";
 import { classEventPhase } from "../lib/challenges";
@@ -28,7 +29,7 @@ import { getLang } from "../i18n/i18n";
 
 /* ---------- breadcrumb ---------- */
 
-type Crumb = { label: string; href?: string; bdi?: boolean };
+type Crumb = { label: string; href?: string; bdi?: boolean; brand?: boolean };
 let pageCrumb: string | null = null;
 let drawCrumbs: () => void = () => undefined;
 
@@ -58,7 +59,7 @@ function crumbsFor(parts: readonly string[]): Crumb[] {
     return [homeCrumb, { label: TSe().title, href: settingsHref("account") }, { label: settingsSectionLabel(id) }];
   }
   if (key === "home") return [{ label: TS().navHome }];
-  if (parts.length === 0) return [{ label: TL().crumb, bdi: true }]; // the landing (#279); the brand is Latin, so it clips at its end in Hebrew too
+  if (parts.length === 0) return [{ label: TL().crumb, bdi: true, brand: true }]; // the landing (#279); the brand is Latin, so it clips at its end in Hebrew too
   if (key === "classes") {
     // #182: Classes > the class (its name once loaded) > Manage > the section on screen.
     const classesCrumb: Crumb = { label: TC().navClasses, href: "#/classes" };
@@ -107,7 +108,9 @@ function createCrumbs(): HTMLElement {
         const dir = c.bdi === true ? "auto" : null;
         const inner =
           last || c.href === undefined
-            ? h("span", { class: "crumb-current", dir, "aria-current": last ? "page" : null }, c.label)
+            ? c.brand === true
+              ? h("span", { class: "crumb-current crumb-brand", "aria-current": last ? "page" : null }, brandLockup({ size: 20 }))
+              : h("span", { class: "crumb-current", dir, "aria-current": last ? "page" : null }, c.label)
             : h("a", { class: "crumb-link", dir, href: c.href }, c.label);
         return h("li", { class: `crumb${last ? " is-last" : ""}` }, inner);
       }),
