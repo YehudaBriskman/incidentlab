@@ -46,11 +46,14 @@ test("a visitor on #/ sees the landing: one h1, one primary, every section and t
   await expect(closing.getByRole("button", { name: "Play now, no sign-up" })).not.toHaveClass(/btn-primary/);
   await expect(closing.getByRole("link", { name: "Create account" })).toHaveAttribute("href", "#/signup");
   await expect(closing.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "#/login");
-  // every picture is decorative inside a captioned figure
+  // every picture is a captioned figure; the product previews are interactive (real buttons), not hidden
   for (const fig of await page.locator(".lp-fig").all()) {
-    await expect(fig.locator(":scope > [aria-hidden=true]")).toHaveCount(1);
     await expect(fig.locator("figcaption")).not.toBeEmpty();
   }
+  await page.locator(".lp-tb-tab", { hasText: "PowerShell" }).click();
+  await expect(page.locator(".lp-tb-code")).toContainText("Select-String");
+  await page.locator(".lp-ex-q").fill("503");
+  await expect(page.locator(".lp-ex-count")).toHaveText(/^\d+ matches$/);
   const foot = page.locator(".lp-foot");
   await expect(foot).toContainText("Free · No email · Nothing to install");
   await expect(foot.getByRole("link", { name: "About" })).toHaveAttribute("href", "#/about");

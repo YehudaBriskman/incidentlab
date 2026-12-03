@@ -44,6 +44,11 @@ export const he: LandingStrings = {
   ledgerTip: "הדרכה ל-Explorer",
   ledgerWrong: "תשובה שגויה",
   ledgerFast: "פתרון מהיר",
+  ledgerNet: "השלב הזה",
+  ledgerTry: "הקישו על שורה כדי להוסיף אותה",
+  figureCheck: "בדיקה",
+  figureWrong: "לא זה. נסו שוב.",
+  tryIt: "נסו",
   pointsLost: (n) => ltr(`−${num(n)}`),
   pointsWon: (n) => ltr(`+${num(n)}`),
 
@@ -72,6 +77,8 @@ export const he: LandingStrings = {
   boardClass: "משמרת לילה 2ב",
   boardLeft: (clock) => `נשארו ${ltr(clock)}`,
   boardStages: (n) => `${num(n)} מתוך 6`,
+  boardSolve: "הדמיית פתרון",
+  explorerMatches: (n) => `${num(n)} התאמות`,
 
   casesTitle: "התיקים",
   casesLead: "כל תיק הוא תקלה בדיונית שבנויה על דפוס כשל מהעולם האמיתי. חדשים כאן? התחילו בתיק שמסומן \"מתחילים כאן\": הוא קצר ומראה איך עובד תיק.",
