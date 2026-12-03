@@ -447,7 +447,7 @@ class response is personalised (`no-store`), except the public class board (belo
   - **On the case page:** while a class event is live on the case, the page asks once (per case and tab) between
     "Play the event run for <class> (counts on the class board only)" and "Continue your own run". The card says
     what "On the board" above means: once opened, the event run takes the own run's place on that class board for
-    the occurrence, including own-run stages solved during the event, while the own run itself is untouched. A
+    the occurrence, including own-run stages solved during the event, and that help bought or answers revealed in it count in the own run too (see "Help carries over"). A
     finished case opens on its debrief and gets no card; its event chip says only solves made during the event
     count on the class board. The choice lives in
     sessionStorage (`il.run.<caseId>`); the status line shows "Event run · <class>" with Switch, and cross-tab
