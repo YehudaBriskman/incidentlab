@@ -58,7 +58,7 @@ function crumbsFor(parts: readonly string[]): Crumb[] {
     return [homeCrumb, { label: TSe().title, href: settingsHref("account") }, { label: settingsSectionLabel(id) }];
   }
   if (key === "home") return [{ label: TS().navHome }];
-  if (parts.length === 0) return [{ label: TL().crumb }]; // the landing (#279)
+  if (parts.length === 0) return [{ label: TL().crumb, bdi: true }]; // the landing (#279); the brand is Latin, so it clips at its end in Hebrew too
   if (key === "classes") {
     // #182: Classes > the class (its name once loaded) > Manage > the section on screen.
     const classesCrumb: Crumb = { label: TC().navClasses, href: "#/classes" };

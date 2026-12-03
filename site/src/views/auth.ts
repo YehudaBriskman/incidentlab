@@ -350,6 +350,34 @@ function setBusy(button: HTMLButtonElement, busy: boolean, label: string): void 
 
 /* ================= sign in / sign up ================= */
 
+/** The form modes a URL can name (`#/login?mode=recover`); sign in and sign up are the routes themselves. */
+export const URL_MODES: readonly Mode[] = ["recover", "ask-teacher"];
+export const isUrlMode = (value: string | null | undefined): value is Mode => value !== null && value !== undefined && isMode(value) && URL_MODES.includes(value);
+
+/**
+ * A-15: on the #/login and #/signup routes the URL says which form is on screen, so a reload keeps the reset form,
+ * Back returns to sign in, and a link to #/login from the reset form goes back to sign in. Entering a reset form
+ * pushes an entry; leaving it replaces the URL. History calls do not fire hashchange, so nothing re-renders.
+ */
+function syncModeToUrl(mode: Mode): void {
+  const [path = "", search = ""] = window.location.hash.split("?");
+  if (path !== "#/login" && path !== "#/signup") return;
+  const query = new URLSearchParams(search);
+  const current = query.get("mode");
+  if (isUrlMode(mode)) {
+    if (current === mode) return;
+    query.set("mode", mode);
+    const url = `#/login?${query.toString()}`;
+    if (isUrlMode(current)) history.replaceState(history.state, "", url);
+    else history.pushState(history.state, "", url);
+  } else if (current !== null) {
+    query.delete("mode");
+    const rest = query.toString();
+    history.replaceState(history.state, "", `${path}${rest === "" ? "" : `?${rest}`}`);
+  }
+}
+
+
 export function renderAuthForm(
   root: HTMLElement,
   opts: {
@@ -367,6 +395,7 @@ export function renderAuthForm(
   },
 ): void {
   stopAuthTimers();
+  if (opts.titled === true) syncModeToUrl(opts.mode);
   if (opts.mode === "recover") {
     renderRecoverForm(root, opts);
     return;

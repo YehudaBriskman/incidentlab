@@ -168,6 +168,16 @@
 }
 @media (max-width: 640px) {
   .answer-bar { inset-inline: var(--space-2); }
+  /* A-01: the docked site announcement (shell/frame.ts) stacks above the answer bar instead of covering it, and
+     the content scroller gets room for both. The bar grows by one label line while it shows a note. */
+  :root:has(.answer-bar[data-shown="true"]) { --answer-dock-lift: calc(var(--answer-bar-room) + var(--space-2)); }
+  :root:has(.answer-bar[data-shown="true"] .answer-bar-note:not(:empty)) {
+    --answer-dock-lift: calc(var(--answer-bar-room) + var(--gap-tight) + var(--type-label-size) * var(--type-label-lh) + var(--space-2));
+  }
+  :root:has(.answer-bar[data-shown="true"]) .announce-dock { inset-block-end: var(--answer-dock-lift); }
+  main.app-content:not([data-layout="fit"]):has(.answer-bar[data-shown="true"]):has(.announce-dock > .announce:not([hidden])) {
+    padding-block-end: calc(var(--answer-dock-lift) + 8rem);
+  }
 }
 @media (max-width: 640px) and (forced-colors: active) {
   .answer-bar { border: 1px solid CanvasText; }

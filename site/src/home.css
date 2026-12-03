@@ -70,6 +70,9 @@ a.home-row:hover { background: var(--hover-fill); }
   font-size: var(--type-title-size); line-height: var(--type-title-lh); font-weight: 600; color: var(--text-1); text-decoration: none;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* A-03: the body is a fixed-height flex column that scrolls; its lines keep their own height instead of shrinking
+   (overflow: hidden lets a flex item shrink below its content, which cut the title and the clamped blurb) */
+.home-today :is(.home-today-title, .home-today-sub, .home-today-meta) { flex: none; }
 .home-today-title:hover { text-decoration: underline; text-decoration-color: var(--link-underline, currentColor); }
 .home-today-sub {
   margin: 0; color: var(--text-2); font-size: var(--type-small-size); line-height: var(--type-small-lh);
@@ -95,7 +98,8 @@ a.home-row:hover { background: var(--hover-fill); }
 .home-card-link:hover { color: var(--text-1); }
 .home-card-more { margin: var(--space-1) var(--space-2) 0; font-size: var(--type-label-size); }
 
-.home-class-row { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.5fr) minmax(0, 1fr) auto; }
+/* A-17: the class and event names take their full width first; the case of the day (the meta) truncates first */
+.home-class-row { grid-template-columns: minmax(0, max-content) minmax(0, max-content) minmax(0, 1fr) auto; }
 .home-class-name { font-weight: 600; }
 .home-class-event { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; color: var(--text-2); font-size: var(--type-label-size); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
 .home-class-event-name { overflow: hidden; text-overflow: ellipsis; }
@@ -185,6 +189,8 @@ a.home-row:hover { background: var(--hover-fill); }
   /* the Start-here card (#224) keeps its desktop height, so its skeleton and its case take the same room */
   .home-card.home-start { block-size: 13.5rem; }
   .home-chal-card { min-block-size: 0; }
+  /* A-03: today's card shows all of itself (the class's own case line is its last row), never an inner scroller */
+  .home-card.home-today { max-block-size: none; }
   .home-toolbar { justify-content: flex-start; }
   .home-search-wrap { flex: 1 1 100%; }
   .home-shown { order: 0; inline-size: 100%; }

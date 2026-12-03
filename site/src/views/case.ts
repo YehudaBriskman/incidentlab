@@ -944,7 +944,14 @@ function runChoiceCard(input: { className: string; onEvent: () => void; onOwn: (
     { class: "run-choice", "aria-labelledby": titleId },
     h("h2", { class: "run-choice-title", id: titleId }, TR().choiceTitle),
     h("p", { class: "run-choice-class" }, TR().choiceClass, " ", h("bdi", {}, input.className)),
-    h("p", { class: "run-choice-body" }, TR().choiceBody),
+    // A-10: on phones the explanation folds behind a summary so the card stays a few lines tall above the tab's work
+    // (the play button already names the class and says where the points count)
+    h(
+      "details",
+      { class: "run-choice-more", open: !window.matchMedia("(max-width: 640px)").matches },
+      h("summary", { class: "run-choice-summary" }, TR().choiceMore),
+      h("p", { class: "run-choice-body" }, TR().choiceBody),
+    ),
     h(
       "div",
       { class: "run-choice-actions" },

@@ -108,8 +108,8 @@ const en = {
   joinByApproval: "With approval",
   // class page
   yourRole: "Your role",
-  todayTitle: "Case of the day",
-  todayNone: "No case of the day is set for this class.",
+  todayTitle: "Today's case",
+  todayNone: "No case is set for today in this class.",
   todayDate: (date: string) => `Today, ${date}`,
   openCase: "Open the case",
   eventTitle: "Event",

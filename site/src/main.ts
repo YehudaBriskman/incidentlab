@@ -14,7 +14,7 @@ import {
   reloadCatalog,
   snapshotChanged,
 } from "./content/load";
-import { h, setChildren } from "./lib/dom";
+import { h, setChildren, type Child } from "./lib/dom";
 import type { View, ViewResult } from "./shell/types";
 import { closeOverlays, toast } from "./lib/overlay";
 import { TA } from "./i18n/strings-account";
@@ -126,7 +126,15 @@ function legacy(render: (root: HTMLElement) => void): View {
   };
 }
 
-function notFound(message: string): void {
+function titleParts(message: string, id: string | undefined): Child[] {
+  const at = id === undefined || id === "" ? -1 : message.indexOf(id);
+  if (id === undefined || at < 0) return [message];
+  return [message.slice(0, at), h("bdi", { dir: "ltr", class: "not-found-id" }, id), message.slice(at + id.length)];
+}
+
+/** `id`, when given, is the unknown case id inside the message: it renders as one isolated LTR run that does not
+ * break (A-18: in Hebrew it split at a hyphen and took the quotes with it). */
+function notFound(message: string, id?: string): void {
   document.title = T().notFoundTitle;
   showPage(null);
   fillApp(
@@ -134,7 +142,7 @@ function notFound(message: string): void {
       "section",
       { class: "center-card not-found" },
       h("p", { class: "not-found-code mono" }, "404"),
-      h("h1", {}, message),
+      h("h1", {}, ...titleParts(message, id)),
       message === TO().notOnRunbook ? h("p", { class: "muted" }, TO().notFoundHint) : null,
       h(
         "div",
@@ -359,6 +367,7 @@ function route(): void {
       const signUp = parts[0] === "signup";
       document.title = `${signUp ? TA().signUpBtn : TA().signIn} · IncidentLab`;
       const code = query.get("code")?.trim();
+      const urlMode = query.get("mode"); // #/login?mode=recover: the reset form (A-15)
       // Both routes run the account gate: signed out -> the form (a `?code=` class link prefills the class
       // code); signed in -> the pending / rejected / password screens, or the dashboard (#/home) once approved. The
       // instructor's session goes to the admin panel instead of the "sign in as a player" card.
@@ -367,7 +376,7 @@ function route(): void {
           legacy((root) =>
             auth.withApprovedAccount(root, "IncidentLab", () => void (window.location.hash = "#/home"), {
               onAdmin: () => void (window.location.hash = "#/admin"),
-              signedOutMode: signUp ? "sign-up" : "sign-in",
+              signedOutMode: auth.isUrlMode(urlMode) ? urlMode : signUp ? "sign-up" : "sign-in",
               inviteCode: code !== undefined && code.length > 0 ? code.slice(0, 40) : undefined,
               titled: true,
             }),
@@ -492,11 +501,11 @@ function route(): void {
           route();
           return;
         }
-        notFound(T().caseMissing(id));
+        notFound(T().caseMissing(id), id);
         return;
       }
       // The case's content comes from the content API (per language), fetched only now.
-      const missing: View = () => ({ main: h("div", { class: "view" }), start: () => notFound(T().caseMissing(id)) });
+      const missing: View = () => ({ main: h("div", { class: "view" }), start: () => notFound(T().caseMissing(id), id) });
       // The catalog already names the case: its nav item and the skeleton's title show at once (#237).
       const title = caseSummary(id)?.title ?? id;
       if (!isRelabel()) showPage({ nav: createCaseNav({ id, title }, sub === "present" ? "present" : "case") });

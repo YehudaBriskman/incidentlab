@@ -766,7 +766,8 @@ export function renderHome(root: HTMLElement, mode: HomeMode = "home"): void {
       if (table === null) buildTable().setState({ kind: "loading", label: TH().loadingCases, rows: Math.min(6, Math.max(3, caseSummaries().length)) });
     } else if (catalogFailed()) {
       // The case list comes only from the content API (GET /api/cases): say so, and offer a retry.
-      buildTable().setState({ kind: "error", message: T().pageFailed, retry: { label: TH().retry, run: reload } });
+      // A panel, not the page (A-19): it says what failed, as the Today card does.
+      buildTable().setState({ kind: "error", message: TH().casesError, retry: { label: TH().retry, run: reload } });
     } else {
       buildTable().setState({ kind: "ready" });
       applyRows();

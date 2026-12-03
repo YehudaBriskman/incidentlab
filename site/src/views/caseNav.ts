@@ -16,7 +16,7 @@ export function createCaseNav(c: Pick<Case, "id" | "title">, page: CasePage): Na
   const content = h(
     "ul",
     { class: "nav-sub-list" },
-    h("li", {}, navSubLink(base, { label: c.title, icon: "investigation", current: page === "case" ? "page" : null })),
+    h("li", {}, navSubLink(base, { label: c.title, bdi: true, icon: "investigation", current: page === "case" ? "page" : null })),
     // the instructor presents the case to the class (views/present.ts)
     isAdmin(cachedAccount()) ? h("li", {}, navSubLink(`${base}/present`, { label: TR().present, icon: "present", current: page === "present" ? "page" : null })) : null,
   );

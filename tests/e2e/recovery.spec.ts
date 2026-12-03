@@ -132,3 +132,24 @@ test("#/settings/security: a new recovery code needs the current password", asyn
   await section.getByRole("button", { name: /^i've saved it$/i }).click();
   await expect(section.getByTestId("recovery-code")).toHaveCount(0);
 });
+
+// A-15: the reset form is in the URL, so a reload keeps it, Back returns to sign in, and it can be linked.
+test("the reset form is in the URL: reload keeps it, Back returns to sign in", async ({ page }) => {
+  await page.goto("/#/login");
+  await expect(ui.username(page)).toBeVisible();
+  await ui.forgot(page).click();
+  await expect(ui.recoverHeading(page)).toBeVisible();
+  await expect(page).toHaveURL(/#\/login\?mode=recover$/);
+  await page.reload();
+  await expect(ui.recoverHeading(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/login$/);
+  await expect(ui.username(page)).toBeVisible();
+  await expect(ui.recoverHeading(page)).toHaveCount(0);
+  // a direct link opens the reset form
+  await page.goto("/#/login?mode=recover");
+  await expect(ui.recoverHeading(page)).toBeVisible();
+  // and a link to #/login from there goes back to sign in
+  await page.evaluate(() => (window.location.hash = "#/login"));
+  await expect(ui.username(page)).toBeVisible();
+});

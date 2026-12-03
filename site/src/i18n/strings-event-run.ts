@@ -10,6 +10,7 @@ const en = {
     "An event run starts this case fresh. Its points count on the class board only, not on the global board or in My stats. Once you open it, it takes your own run's place on this class board for tonight's event, including stages you already solved tonight. Hints, walkthroughs, commands and answers you reveal in it also count in your own run.",
   choiceDone:
     "You finished this case in your own run. On the class board only solves made during tonight's event count. Once you open the event run, it takes your own run's place on this class board for tonight; your own run itself stays as it is.",
+  choiceMore: "How the event run counts",
   choiceClass: "Class:",
   playEvent: "Play the event run for",
   playEventNote: "(counts on the class board only)",

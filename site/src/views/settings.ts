@@ -92,7 +92,7 @@ function classesCard(account: AccountView): HTMLElement {
       .then((all) => {
         const classes = all.filter((c: ClassSummary) => c.status === "active" && c.membership !== null);
         if (classes.length === 0) {
-          setChildren(body, h("p", { class: "muted small" }, TC().statsClassesEmpty), h("a", { class: "small", href: "#/classes" }, TC().allClasses));
+          setChildren(body, h("p", { class: "muted small" }, TC().statsClassesEmpty), h("a", { class: "small hit-link", href: "#/classes" }, TC().allClasses));
           return;
         }
         setChildren(
@@ -109,7 +109,7 @@ function classesCard(account: AccountView): HTMLElement {
               ),
             ),
           ),
-          h("a", { class: "small", href: "#/classes" }, TC().allClasses),
+          h("a", { class: "small hit-link", href: "#/classes" }, TC().allClasses),
         );
       })
       .catch(() => {
@@ -219,7 +219,7 @@ function privacySection(account: AccountView): Child[] {
   if (account.kind !== "user") return [card("settings-board-h", TB().sectionTitle, h("p", { class: "muted small" }, TB().guestNote))];
   return [
     boardCard(account),
-    card("settings-classboards-h", TSe().classBoardsTitle, h("p", { class: "muted small settings-note" }, TSe().classBoardsNote), h("a", { class: "small", href: "#/classes" }, TSe().openClasses)),
+    card("settings-classboards-h", TSe().classBoardsTitle, h("p", { class: "muted small settings-note" }, TSe().classBoardsNote), h("a", { class: "small hit-link", href: "#/classes" }, TSe().openClasses)),
   ];
 }
 

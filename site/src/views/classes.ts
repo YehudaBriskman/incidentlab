@@ -230,7 +230,7 @@ function renderClasses(root: HTMLElement): void {
           header: TC().colToday,
           cell: (c) => {
             const id = c.glance?.today.caseId ?? null;
-            return id === null ? "—" : h("a", { href: `#/case/${encodeURIComponent(id)}`, class: "class-case-link" }, h("bdi", {}, titleOf(id)));
+            return id === null ? "—" : h("a", { href: `#/case/${encodeURIComponent(id)}`, class: "class-case-link hit-link" }, h("bdi", {}, titleOf(id)));
           },
           sortValue: (c) => (c.glance?.today.caseId ? titleOf(c.glance.today.caseId).toLowerCase() : null),
         },
