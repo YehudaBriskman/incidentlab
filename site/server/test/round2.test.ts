@@ -46,6 +46,18 @@ test("reserved usernames can't be registered", async () => {
   }
 });
 
+test("guest names can't be taken by sign-up or an admin rename, not even a live guest's (audit C-06)", async () => {
+  const harness = createHarness();
+  const guest = harness.client("10.0.0.9");
+  const guestName = (await guest.json(await guest.call("/guest", { body: {} }), AccountResponseSchema)).account.username;
+  assert.match(guestName, /^guest-/);
+  for (const name of [guestName, "GUEST-x1y", "guest-zzz"]) {
+    await expectStatus(harness.client().call("/auth/register", { body: { username: name, password: "password1" } }), 409, "reserved");
+  }
+  const { id } = await approvedPlayer(harness, "Renamed");
+  await expectStatus(harness.admin(`/admin/accounts/${id}/username`, { method: "PUT", body: { username: "guest-abc" } }), 409, "reserved");
+});
+
 test("commands: syntax free, full command -5 on the active stage, re-reveal free, all free after completion", async () => {
   const harness = createHarness();
   const { player } = await approvedPlayer(harness, "Cmd");

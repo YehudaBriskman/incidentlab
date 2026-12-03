@@ -579,6 +579,8 @@ export const SessionResponseSchema = z.object({
 //                        (#174), like register. 409 "username-taken" / "reserved" / "not-guest".
 /** Usernames of guests: never claimed, and nobody may sign up or upgrade with one. */
 export const GUEST_USERNAME_PREFIX = "guest-";
+/** A username key nobody may take by sign-up, guest upgrade or admin rename: the reserved names and guest names. */
+export const isReservedUsernameKey = (key: string): boolean => RESERVED_USERNAMES.includes(key) || key.startsWith(GUEST_USERNAME_PREFIX);
 export const UpgradeRequestSchema = CredentialsSchema;
 export type UpgradeRequest = z.infer<typeof UpgradeRequestSchema>;
 

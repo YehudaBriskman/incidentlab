@@ -1,6 +1,6 @@
 // Instructor-side account management: approve/reject/delete, password resets, progress resets, CSV export.
 import { randomBytes } from "node:crypto";
-import { RESERVED_USERNAMES, usernameKey } from "../../shared/contract.ts";
+import { isReservedUsernameKey, usernameKey } from "../../shared/contract.ts";
 import type { AccountRecordRole, AccountStatus, AccountView, AdminProgress } from "../../shared/contract.ts";
 import { AppError } from "../domain/types.ts";
 import type { FirstBloodRepository } from "../repositories/config-repositories.ts";
@@ -110,7 +110,7 @@ export class AccountAdminService {
     if (found.data.kind === "guest") throw new AppError(409, "guests have generated names; delete the guest instead", { code: "guest" });
     const username = wanted.trim();
     const key = usernameKey(username);
-    if (RESERVED_USERNAMES.includes(key)) throw new AppError(409, "that username is reserved", { code: "reserved" });
+    if (isReservedUsernameKey(key)) throw new AppError(409, "that username is reserved", { code: "reserved" });
     const from = found.data.username;
     if (username === from) return { account: toAccountView(found.data), from };
     const sameKey = key === found.data.usernameKey; // only the case or the form changed: the index entry stays
