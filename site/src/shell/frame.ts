@@ -37,6 +37,14 @@ export function initFrame(p: Parts): void {
   parts = p;
   const dock = h("div", { class: "announce-dock" });
   p.notice.append(createAnnouncements(dock), createGuestBanner(), dock);
+  // B-10: the docked announcements' height, so the toasts stack above them (the toast host adds its own gap).
+  const root = document.documentElement;
+  const measureDock = (): void => {
+    const height = dock.getBoundingClientRect().height;
+    if (height > 0) root.style.setProperty("--announce-dock-h", `${Math.ceil(height)}px`);
+    else root.style.removeProperty("--announce-dock-h");
+  };
+  if (typeof ResizeObserver === "function") new ResizeObserver(measureDock).observe(dock);
   window.matchMedia(NARROW).addEventListener("change", (ev) => {
     if (!ev.matches) closeAsideDrawer();
   });

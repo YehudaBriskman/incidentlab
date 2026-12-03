@@ -1122,7 +1122,8 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
 :is(.toast, .banner)[data-tone="warning"] { --tone-fg: var(--warning-fg); --tone-bg: var(--warning-bg); }
 :is(.toast, .banner)[data-tone="error"] { --tone-fg: var(--danger-fg); --tone-bg: var(--danger-bg); }
 .toast-host {
-  position: fixed; z-index: var(--z-toast); inset-inline-end: var(--space-4); inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  /* B-10: --announce-dock-h (shell/frame.ts) lifts the toasts above a docked announcement instead of over it */
+  position: fixed; z-index: var(--z-toast); inset-inline-end: var(--space-4); inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom, 0px) + var(--announce-dock-h, 0px));
   display: flex; flex-direction: column; gap: var(--space-2); inline-size: min(var(--toast-size), calc(100vw - 2 * var(--space-4))); pointer-events: none;
 }
 .toast {
