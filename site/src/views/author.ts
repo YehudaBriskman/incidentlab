@@ -59,6 +59,8 @@ async function authorJson<S extends z.ZodType>(method: string, path: string, sch
 }
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err));
+/** A reason shown after a full sentence starts with a capital (only changes a lower-case Latin first letter). */
+const sentence = (text: string): string => text.replace(/^[a-z]/, (c) => c.toUpperCase());
 
 /** What a publish did: live publicly, live privately, or waiting for the owner's review (#184). */
 const publishedText = (caseId: string, version: number, result: PublishResponse): string => {
@@ -418,7 +420,8 @@ function draw(root: HTMLElement, isOwner: boolean): void {
           h(
             "div",
             { class: "notice form-error author-error", role: "alert" },
-            h("p", {}, h("strong", {}, TAu().failed), " ", errorText(err)),
+            // B-13: the server's reason is a sentence of its own ("the package is not valid" -> "The package …")
+            h("p", {}, h("strong", {}, TAu().failed), " ", sentence(errorText(err))),
             details.length > 0 ? h("ul", {}, details.map((d) => h("li", { dir: "auto" }, d))) : null,
             h("p", { class: "muted small" }, TAu().retryHint),
           ),

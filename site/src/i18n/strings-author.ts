@@ -11,7 +11,7 @@ const en = {
 
   uploadTitle: "Upload a package",
   fileLabel: "Case package (.case.zip)",
-  fileHelp: "A .case.zip package (see How to make a package below). It is checked here first, then on the server; answers must not appear in public content.",
+  fileHelp: "A .case.zip package (see How to make a package above). It is checked here first, then on the server; answers must not appear in public content.",
   guideTitle: "How to make a package",
   guideLead: "A package is one .case.zip: the evidence, the public content in English (and optionally Hebrew), and the sealed answers, hints, commands and debrief. The full format is in docs/CASE_CONTRACT.md.",
   guideStep1: "Write the case: the briefing, six questions with their answer formats, the toolbox syntax, and the evidence files. Players install nothing, so every command uses stock tools only.",
