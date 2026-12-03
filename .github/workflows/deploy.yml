@@ -1,0 +1,136 @@
+name: Deploy
+
+# Production deploys run here, from a release tag only (docs/RELEASING.md):
+#   - pushing a vX.Y.Z tag (scripts/release.sh does it) deploys that tag;
+#   - "Run workflow" with a tag redeploys any earlier release, which is how a rollback works.
+# The job runs in the "production" environment: give it required reviewers in Settings > Environments, and no
+# deploy starts until the owner approves it in the Actions tab.
+#
+# It runs scripts/deploy.sh unchanged: the release-tag gate, build-all.sh, the pre-deploy backup, the ADMIN_KEY check,
+# the build stamp and the migrations check. The backup holds player data and this repo is public, so it is uploaded
+# only encrypted (AES-256, BACKUP_PASSPHRASE). Case packages are not published here: that is publish-cases.yml.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to deploy (vX.Y.Z). An earlier tag is a rollback."
+        required: true
+      migrate:
+        description: "Apply pending data migrations after the deploy (deploy.sh --migrate)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.tag || github.ref_name }} to production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+      ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - name: Check the secrets and the tag's form
+        run: |
+          missing=""
+          for v in NETLIFY_AUTH_TOKEN NETLIFY_SITE_ID ADMIN_KEY BACKUP_PASSPHRASE SITE_URL; do
+            [[ -n "${!v}" ]] || missing="$missing $v"
+          done
+          [[ -z "$missing" ]] || { echo "::error::missing secrets or variables:$missing (docs/RELEASING.md, 'CI/CD setup')"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$TAG' is not a release tag (vX.Y.Z)"; exit 1; }
+
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+
+      - name: The tag must be a release on main
+        run: |
+          git fetch --quiet origin main
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::$TAG is not on main"; exit 1; }
+          # actions/checkout leaves a detached HEAD at the tag; deploy.sh checks that HEAD is exactly a vX.Y.Z tag.
+          git tag --points-at HEAD | grep -qx "$TAG"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: System tools, git identity and the Netlify link
+        run: |
+          if ! command -v zip > /dev/null || ! command -v gawk > /dev/null; then
+            sudo apt-get update || echo "apt-get update had errors; installing from what was fetched"
+            sudo apt-get install -y --no-install-recommends zip gawk
+          fi
+          git config --global user.name "IncidentLab CI"
+          git config --global user.email "ci@incidentlab.invalid"
+          git config --global init.defaultBranch main
+          mkdir -p .netlify
+          printf '{"siteId":"%s"}\n' "$NETLIFY_SITE_ID" > .netlify/state.json
+          # .netlify/ is git-ignored, so the tree stays clean for deploy.sh's gate.
+          git status --porcelain | (! grep .) || { echo "::error::the checkout is not clean"; git status --porcelain; exit 1; }
+
+      - name: Deploy (scripts/deploy.sh)
+        run: ./scripts/deploy.sh ${{ inputs.migrate && '--migrate' || '' }}
+
+      - name: Encrypt the pre-deploy backup
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=("$HOME"/.incidentlab-backups/*)
+          if [[ ${#files[@]} -eq 0 ]]; then echo "no backup was taken"; exit 0; fi
+          mkdir -p "$RUNNER_TEMP/backup"
+          tar -C "$HOME/.incidentlab-backups" -czf - . \
+            | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE \
+              -out "$RUNNER_TEMP/backup/pre-deploy-$TAG.tar.gz.enc"
+          rm -rf "$HOME/.incidentlab-backups"
+
+      - name: Keep the encrypted backup (90 days)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: pre-deploy-backup-${{ env.TAG }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/backup/
+          if-no-files-found: ignore
+          retention-days: 90
+
+      - name: Smoke test the live site
+        run: |
+          key_file="$RUNNER_TEMP/admin-key"
+          umask 077 && printf '%s\n' "$ADMIN_KEY" > "$key_file"
+          # Prod may lock players to today's case, so smoke-test that one (CLAUDE.md); no case today: 3am-outage.
+          case_id="$(curl -fsS "$SITE_URL/api/today" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(JSON.parse(s).caseId??"3am-outage"))')"
+          echo "smoke-testing $case_id on $SITE_URL"
+          node tests/smoke-api.mjs "$SITE_URL" "$key_file" "$case_id" --expect-version "$TAG"
+          rm -f "$key_file"
+
+      - name: Summary
+        if: success()
+        run: |
+          {
+            echo "### Deployed $TAG"
+            echo ""
+            echo "- Site: $SITE_URL"
+            echo "- Encrypted pre-deploy backup: artifact \`pre-deploy-backup-$TAG-${{ github.run_attempt }}\` (decrypt: docs/RELEASING.md)"
+            echo "- Case packages are published separately: Actions > Publish cases"
+          } >> "$GITHUB_STEP_SUMMARY"
