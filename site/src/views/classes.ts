@@ -22,6 +22,7 @@ import { routeParts } from "../shell/nav";
 import type { ViewResult } from "../shell/types";
 import { withApprovedAccount } from "./auth";
 import { delayed, routeSkeleton, tableSkeleton } from "../shell/skeleton";
+import { brandLoader } from "../components/brand";
 import { classEventPhase } from "../lib/challenges";
 import { serverNow } from "../lib/event";
 import { caseSummary, catalogReady } from "../content/load";
@@ -183,7 +184,7 @@ function renderClasses(root: HTMLElement): void {
     void load();
 
     async function load(): Promise<void> {
-      setChildren(listBody, delayed(h("div", { class: "sk" }, h("p", { class: "visually-hidden", role: "status" }, TC().loading), tableSkeleton(3, 3))));
+      setChildren(listBody, delayed(h("div", { class: "sk" }, brandLoader(TC().loading, { cls: "sk-loader" }), tableSkeleton(3, 3))));
       try {
         // A copy under a minute old answers at once; an older one shows while the server is asked (#245). The
         // catalog names today's case (#241); a catalog failure only leaves the id on screen.

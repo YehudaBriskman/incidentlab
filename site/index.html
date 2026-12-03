@@ -10,6 +10,7 @@
     <link rel="canonical" href="https://incidentlab-3am-outage.netlify.app/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <!-- Interface text uses the system font (no download); Plex Mono for code loads on demand. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="IncidentLab" />
@@ -19,12 +20,12 @@
     <meta property="og:image" content="https://incidentlab-3am-outage.netlify.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="IncidentLab logo with the line: Work a real outage, end to end, beside a terminal showing a solved case." />
+    <meta property="og:image:alt" content="The IncidentLab mark and name over the line: Find the line, beside a log pane where one line runs long." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="IncidentLab: work a real outage, end to end" />
     <meta name="twitter:description" content="CTF-style puzzles built from real-world incidents. Real evidence, real tools, your root cause." />
     <meta name="twitter:image" content="https://incidentlab-3am-outage.netlify.app/og-image.png" />
-    <meta name="twitter:image:alt" content="IncidentLab logo with the line: Work a real outage, end to end, beside a terminal showing a solved case." />
+    <meta name="twitter:image:alt" content="The IncidentLab mark and name over the line: Find the line, beside a log pane where one line runs long." />
     <title>IncidentLab: real incidents, real evidence, your RCA</title>
     <!-- Applies the saved display settings (theme, text size, motion, contrast, spacing) before first paint.
          A classic external script: the CSP (script-src 'self') blocks inline ones. -->
@@ -94,7 +95,8 @@
                  src/shell/skeleton.ts ("case" on #/case/<id>, "page" elsewhere; settings-boot.js sets data-boot-route).
                  Invisible for its first 150 ms. Keep the two in step. -->
             <div class="sk sk-wait boot-loading" aria-busy="true">
-              <p class="visually-hidden" role="status"><span class="boot-t" lang="en">Loading…</span><span class="boot-t" lang="he" dir="rtl">טוען…</span></p>
+              <!-- the branded loader (#319): brandLoader() in src/components/brand.ts, the same markup and geometry -->
+              <p class="brand-loader sk-loader" role="status"><svg class="brand-mark brand-loader-mark" viewBox="0 0 16 16" width="24" height="24" aria-hidden="true" focusable="false"><rect class="bm-line bm-line-1" x="2" y="2" width="8" height="2" rx="1"/><rect class="bm-line bm-line-2" x="2" y="5" width="5" height="2" rx="1"/><rect class="bm-outlier" x="2" y="8" width="12" height="2" rx="1"/><rect class="bm-line bm-line-4" x="2" y="11" width="7" height="2" rx="1"/></svg><span class="brand-loader-label"><span class="boot-t" lang="en">Loading…</span><span class="boot-t" lang="he" dir="rtl">טוען…</span></span></p>
               <div class="sk-body boot-sk-case" aria-hidden="true">
                 <div class="sk-case">
                   <div class="sk-case-head">

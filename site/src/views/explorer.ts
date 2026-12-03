@@ -70,6 +70,7 @@ import {
   shareRange,
 } from "../explorer/layout";
 import type { AnalyzeTab } from "../explorer/layout";
+import { brandLoader } from "../components/brand";
 
 /** A file path with line-break opportunities after "/", "_" and "-", so names wrap at word joins, never mid-word or before the extension. */
 function breakablePath(path: string): Node[] {
@@ -314,9 +315,12 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
   const progressText = h("p", { class: "ex-progress-text" });
   const cancelBtn = h("button", { class: "btn btn-sm", type: "button" }, T().exCancel);
   const retryBtn = h("button", { class: "btn btn-sm btn-primary", type: "button" }, T().exRetry);
+  // the branded loader (#319) while a file is read; its label is the status, set as a load starts
+  const loaderLabel = h("span");
+  const loader = brandLoader(loaderLabel, { cls: "ex-loader", size: 40 });
   const progress = h("div", { class: "ex-progress", hidden: true },
     h("div", { class: "ex-progress-track", role: "progressbar", "aria-label": T().exLoading }, progressBar),
-    h("div", { class: "ex-progress-body" }, progressText, h("div", { class: "ex-progress-actions" }, cancelBtn, retryBtn)));
+    h("div", { class: "ex-progress-body" }, loader, progressText, h("div", { class: "ex-progress-actions" }, cancelBtn, retryBtn)));
   const progressTrack = progress.firstElementChild as HTMLElement;
 
   const title = h("h2", { class: "ex-title" }, T().exPickFile);
@@ -651,6 +655,9 @@ export function renderExplorer(root: HTMLElement, c: Case, opts: ExplorerOptions
     cancelBtn.hidden = p.kind !== "loading";
     retryBtn.hidden = p.kind === "loading" || p.kind === "hidden";
     progressTrack.hidden = p.kind !== "loading";
+    loader.hidden = p.kind !== "loading";
+    const reading = p.kind === "loading" ? T().exReading : "";
+    if (loaderLabel.textContent !== reading) loaderLabel.textContent = reading;
     progress.classList.toggle("is-error", p.kind === "failed");
     if (p.kind === "loading") {
       // Only a known, consistent total gives a real bar; otherwise say so with an indeterminate one.

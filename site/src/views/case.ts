@@ -13,6 +13,7 @@ import { handleAuthLoss, onAuthLoss } from "../lib/auth-loss";
 import { followProgress, type ProgressFollower } from "../lib/progress-bus";
 import { cachedAccount, isAdmin, isGuest, likelyFrame, loadAccount, signOut } from "../lib/session";
 import { delayed, stageSkeleton, stepperSkeleton } from "../shell/skeleton";
+import { brandLoader } from "../components/brand";
 import { TGu } from "../i18n/strings-guest";
 import { confirmGuestSignOut } from "../shell/frame";
 import { withApprovedAccount } from "./auth";
@@ -415,7 +416,7 @@ function startCase(root: HTMLElement, c: Case): void {
 
   /** The Question tab while the session and the progress load: the stage card's skeleton, one status label (#237). */
   const questionLoading = (): HTMLElement =>
-    delayed(h("div", { class: "sk" }, h("p", { class: "visually-hidden", role: "status" }, T().loadingInvestigation), stageSkeleton()));
+    delayed(h("div", { class: "sk" }, brandLoader(T().loadingInvestigation, { cls: "sk-loader" }), stageSkeleton()));
 
   /** Signed out, pending, the instructor, a forced password change: the gate fills the Question tab. */
   const gate = (): void => {

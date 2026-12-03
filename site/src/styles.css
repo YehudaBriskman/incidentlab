@@ -580,7 +580,6 @@ body { min-height: 0; overflow: hidden; }
 }
 .nav-head { display: flex; align-items: center; flex: none; min-block-size: var(--topbar-size); padding-inline: var(--space-4); }
 .logo { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: var(--control-sm); color: var(--text-1); text-decoration: none; font-weight: 700; white-space: nowrap; }
-.logo-mark { color: var(--accent); }
 .nav-scroll { flex: 1; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-2) var(--space-3); }
 .nav-list, .nav-sub-list, .nav-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav-link, .nav-sub-link, .nav-collapse {
@@ -688,6 +687,7 @@ body { min-height: 0; overflow: hidden; }
 .crumb-link { display: inline-flex; align-items: center; min-block-size: var(--target-min); color: var(--text-2); text-decoration: none; }
 .crumb-link:hover { color: var(--text-1); text-decoration: underline; text-decoration-color: var(--link-underline); }
 .crumb-current { color: var(--text-1); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.crumb-brand { display: inline-flex; align-items: center; }
 .crumb.is-last { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; }
 @media (max-width: 640px) { .crumb:not(.is-last) { display: none; } .crumb.is-last::before { display: none; } }
 .topbar-status { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
@@ -1536,7 +1536,8 @@ p.notice.form-error { display: block; }
 .lb-updating { margin-inline-start: var(--space-2); color: var(--text-2); font-size: var(--type-small-size); font-weight: 400; }
 .lb-empty { padding: var(--space-5) 0; }
 .lb-updated { margin-top: var(--space-2); }
-.lb-brand { color: var(--text-1); margin: 0; font-weight: 700; }
+.lb-brand { color: var(--text-1); margin: 0; }
+.lb-brand .brand-mark { inline-size: 1.4em; block-size: 1.4em; }
 
 /* projector: no chrome, huge type */
 body.projector main { max-width: none; padding: 0 4vw 4vh; }
@@ -1882,6 +1883,43 @@ th[aria-sort="ascending"] .dt-sort-icon, th[aria-sort="descending"] .dt-sort-ico
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion=reduce]) .dt-skeleton { animation: skeleton-pulse 1.4s ease-in-out infinite; }
 }
+
+/* ============ brand (#316, #320; components/brand.ts, docs/BRAND.md) ============
+   The mark: text-2 lines and one accent outlier, from the tokens; never mirrored in RTL (logs run LTR). The lockup
+   puts the mark first in reading order. A host may recolour the lines through --bm-line / --bm-outlier. */
+.brand-mark { flex: none; display: block; }
+.brand-mark .bm-line { fill: var(--bm-line, var(--text-2)); }
+.brand-mark .bm-outlier { fill: var(--bm-outlier, var(--accent)); }
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; color: var(--text-1); }
+.brand-word { font-weight: 650; letter-spacing: -0.02em; white-space: nowrap; unicode-bidi: isolate; }
+.brand-desc { color: var(--text-2); font-weight: 500; white-space: nowrap; }
+.brand-desc::before { content: "·"; margin-inline-end: var(--space-2); color: var(--text-3); }
+@media (forced-colors: active) { .brand-mark :is(.bm-line, .bm-outlier) { fill: CanvasText; } }
+
+/* the branded loader (#319): the lines are read top to bottom, then the outlier runs long. 1.2s, opacity and
+   scaleX only (compositor), nothing rotates. Reduced motion (the OS or [data-motion=reduce]): the mark only fades. */
+.brand-loader { display: inline-flex; align-items: center; gap: var(--space-2); margin: 0; color: var(--text-2); font-size: var(--type-small-size); line-height: var(--type-small-lh); }
+.brand-loader-mark .bm-outlier { transform-box: fill-box; transform-origin: left center; }
+@keyframes brand-read { 0%, 100% { opacity: 0.35; } 25% { opacity: 1; } 60% { opacity: 0.35; } }
+@keyframes brand-run { 0%, 15% { transform: scaleX(0.42); opacity: 0.55; } 55%, 82% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(0.42); opacity: 0.55; } }
+@keyframes brand-fade { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .brand-loader-mark .bm-line { animation: brand-read 1.2s var(--ease-standard) infinite; }
+  :root:not([data-motion="reduce"]) .brand-loader-mark .bm-line-2 { animation-delay: 0.1s; }
+  :root:not([data-motion="reduce"]) .brand-loader-mark .bm-line-4 { animation-delay: 0.3s; }
+  :root:not([data-motion="reduce"]) .brand-loader-mark .bm-outlier { animation: brand-run 1.2s var(--ease-standard) infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .brand-loader-mark { animation: brand-fade 1.2s ease-in-out infinite; } }
+/* the request setting stops every animation (above); this fade is the one it keeps, as colour and opacity stay */
+:root[data-motion="reduce"] .brand-loader-mark { animation: brand-fade 1.2s ease-in-out infinite !important; }
+/* over a skeleton: out of flow (no layout shift), on a soft chip so it reads over the placeholder bars */
+.sk { position: relative; }
+.sk-loader {
+  position: absolute; z-index: 1; inset-block-start: 50%; inset-inline: 0; translate: 0 -50%; inline-size: max-content; max-inline-size: calc(100% - 2 * var(--space-4));
+  margin-inline: auto; padding: var(--space-2) var(--space-4) var(--space-2) var(--space-3);
+  border-radius: var(--radius-pill); background: var(--level-1); box-shadow: var(--elevation-2);
+}
+@media (forced-colors: active) { .sk-loader { border: 1px solid CanvasText; } }
 
 /* ============ route skeletons (#237; shell/skeleton.ts, index.html's first paint; DESIGN.md "Skeleton") ============
    A loading route shows its own layout in .dt-skeleton blocks, never a page-blocking card. It stays invisible for

@@ -107,6 +107,8 @@ const en = {
   // app frame (shell/frame.ts, nav.ts, topbar.ts)
   navHome: "Home",
   logoHome: "IncidentLab home",
+  // the descriptor beside the Latin wordmark (docs/BRAND.md): none in English, where the name already says it
+  brandDescriptor: "",
   navTodayCase: "Today's case",
   navCollapse: "Collapse navigation",
   navExpand: "Expand navigation",

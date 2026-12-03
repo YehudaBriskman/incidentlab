@@ -5,6 +5,7 @@
 // paint has the same markup for the case route and a generic page (public/settings-boot.js picks one).
 import { h, type Child } from "../lib/dom";
 import { T } from "../i18n/strings-player";
+import { brandLoader } from "../components/brand";
 
 export type SkeletonKind = "case" | "stats" | "board" | "classes" | "class" | "admin" | "page";
 
@@ -143,7 +144,8 @@ export function routeSkeleton(kind: SkeletonKind, opts: { title?: string | null;
   const el = h(
     "div",
     { class: `sk sk-wait sk-${kind}-page`, "data-skeleton": kind },
-    h("p", { class: "visually-hidden", role: "status" }, opts.label ?? T().loading),
+    // the branded loader (#319) is the one status: placed over the skeleton, it moves nothing
+    brandLoader(opts.label ?? T().loading, { cls: "sk-loader" }),
     h("div", { class: "sk-body", "aria-hidden": "true" }, opts.headless === true ? parts.slice(1) : parts),
   );
   el.style.setProperty("--sk-delay", `${Math.round(skeletonDelayMs())}ms`);

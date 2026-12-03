@@ -16,6 +16,7 @@ import { TC } from "../i18n/strings-classes";
 import { ICONS, type IconName } from "./icons";
 import { loadSettings, onSettingsChange, updateSettings } from "./settings";
 import type { NavKey, NavSection } from "./types";
+import { BRAND_NAME, brandMark } from "../components/brand";
 
 const KEYS: readonly NavKey[] = ["home", "cases", "leaderboard", "classes", "stats", "author", "admin"];
 const ICON_OF: Record<NavKey, IconName> = {
@@ -188,7 +189,7 @@ export function mountNav(el: HTMLElement): void {
     privacy.textContent = TS().navPrivacy;
   };
 
-  logo = h("a", { class: "logo", href: likelySignedIn() ? "#/home" : "#/", "aria-label": TS().logoHome }, h("span", { class: "logo-mark", "aria-hidden": "true" }, "▲"), h("span", { class: "logo-word mono" }, "incident", h("span", { class: "accent" }, "lab")));
+  logo = h("a", { class: "logo", href: likelySignedIn() ? "#/home" : "#/", "aria-label": TS().logoHome }, brandMark(22), h("span", { class: "logo-word brand-word", lang: "en", dir: "ltr" }, BRAND_NAME));
 
   setChildren(
     el,

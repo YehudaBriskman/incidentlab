@@ -18,6 +18,7 @@ import { likelySignedIn, loadToday, onAccountChange } from "../lib/session";
 import { TL, practiceItems, teachItems } from "../i18n/strings-landing";
 import { TO } from "../i18n/strings-onboard";
 import { TS } from "../i18n/strings-shell";
+import { brandLockup } from "../components/brand";
 import { buildLine } from "../components/buildLine";
 import type { ViewResult } from "../shell/types";
 import { difficultyCell, playNowButton } from "./home";
@@ -214,6 +215,7 @@ function renderLanding(root: HTMLElement): void {
     "footer",
     { class: "lp-foot", "aria-label": TL().footerLabel },
     closingSlot,
+    h("p", { class: "lp-foot-brand" }, brandLockup({ size: 24, descriptor: TS().brandDescriptor })),
     h("p", { class: "lp-foot-trust" }, TO().ctaNote),
     h(
       "ul",
