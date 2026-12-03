@@ -152,6 +152,11 @@ if ! existing="$("${NETLIFY[@]}" env:get ADMIN_KEY --context production 2>"$ROOT
 fi
 rm -f "$ROOT/.netlify/env-get.err"
 if [[ -z "$existing" || "$existing" == *"No value"* || "$existing" == *"not set"* || "$existing" == *"not found"* ]]; then
+  if [[ "${CI:-}" == "true" ]]; then
+    # A key minted on a CI runner would be lost with the runner and lock the owner out of the admin console.
+    echo "[deploy] ERROR: ADMIN_KEY is not set on the Netlify site; set it once (docs/RELEASING.md), then re-run" >&2
+    exit 1
+  fi
   echo "[deploy] ADMIN_KEY not set; generating a new one"
   new_key="$(openssl rand -hex 24)"
   "${NETLIFY[@]}" env:set ADMIN_KEY "$new_key" --context production >/dev/null

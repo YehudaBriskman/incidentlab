@@ -1,0 +1,92 @@
+name: Publish cases
+
+# A case (or a content fix to one) reaches players only when its package is uploaded and published; a deploy changes
+# no case (CLAUDE.md). This builds the packages from a release tag and publishes the ones named, through the same
+# admin API as `scripts/data.ts upload --publish`. Runs in the "production" environment, so it waits for approval.
+# The server refuses a package whose answer key changed unless "accept answer changes" is ticked: players mid-case
+# would be scored against a different key.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build the packages from (vX.Y.Z), normally the one just deployed"
+        required: true
+      cases:
+        description: "Case ids, space-separated (e.g. who-deleted-prod first-shift), or: all"
+        required: true
+      accept_answer_changes:
+        description: "Publish even if a case's answer key changed (players mid-case are rescored)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.cases }} from ${{ inputs.tag }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    env:
+      TAG: ${{ inputs.tag }}
+      CASES: ${{ inputs.cases }}
+      ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
+      SITE_URL: ${{ vars.SITE_URL }}
+    steps:
+      - name: Check the inputs
+        run: |
+          [[ -n "$ADMIN_KEY" && -n "$SITE_URL" ]] || { echo "::error::ADMIN_KEY secret or SITE_URL variable missing (docs/RELEASING.md)"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$TAG' is not a release tag (vX.Y.Z)"; exit 1; }
+          [[ "$CASES" =~ ^[a-z0-9\ -]+$ ]] || { echo "::error::case ids are lowercase letters, digits and dashes"; exit 1; }
+
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: System tools and git identity
+        run: |
+          command -v zip > /dev/null || { sudo apt-get update || true; sudo apt-get install -y --no-install-recommends zip; }
+          git config --global user.name "IncidentLab CI"
+          git config --global user.email "ci@incidentlab.invalid"
+          git config --global init.defaultBranch main
+
+      - name: Build the case packages
+        run: |
+          (cd site && npm ci --no-audit --no-fund --silent)
+          ./scripts/build-all.sh --e2e-prep
+
+      - name: Upload and publish
+        run: |
+          shopt -s nullglob
+          if [[ "$CASES" == "all" ]]; then
+            ids="$(for f in build/packages/*.case.zip; do basename "$f" | sed -E 's/-v[0-9]+\.case\.zip$//'; done | sort -u)"
+          else
+            ids="$CASES"
+          fi
+          accept=()
+          [[ "${{ inputs.accept_answer_changes }}" == "true" ]] && accept=(--accept-answer-changes)
+          for id in $ids; do
+            pkg="$(ls build/packages/"$id"-v*.case.zip 2>/dev/null | sort -V | tail -n1)"
+            [[ -n "$pkg" ]] || { echo "::error::no package for '$id' in build/packages"; exit 1; }
+            echo "::group::$id ($pkg)"
+            node --experimental-strip-types scripts/data.ts upload "$pkg" --publish "${accept[@]}" --url "$SITE_URL"
+            echo "::endgroup::"
+            echo "- published \`$id\` from $TAG" >> "$GITHUB_STEP_SUMMARY"
+          done

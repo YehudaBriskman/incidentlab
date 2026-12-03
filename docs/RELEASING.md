@@ -71,3 +71,53 @@ git checkout v1.2.2 && ./scripts/deploy.sh     # the previous tag, deployed like
 ```
 
 That rolls back the code. For data, see "Recovering from a bad deploy" in [DATA.md](DATA.md).
+
+## Deploy from CI/CD (the normal way)
+
+Two workflows run production changes. Both run in the GitHub environment `production`, so neither starts until the
+owner approves it in the Actions tab:
+
+- **Deploy** (`.github/workflows/deploy.yml`). Pushing a `vX.Y.Z` tag starts it, and `scripts/release.sh` pushes that
+  tag. It checks the tag is on `main`, then runs `scripts/deploy.sh` on a clean checkout of the tag: the build, the
+  pre-deploy backup, the `ADMIN_KEY` check, the build stamp and the migrations check. Then it smoke-tests the live
+  site against today's case with `--expect-version`.
+  - **Rollback:** Actions > Deploy > Run workflow, with an earlier tag.
+  - **Migrations:** tick "migrate" in the same form.
+- **Publish cases** (`.github/workflows/publish-cases.yml`). A deploy changes no case. This one builds the packages
+  from a tag and uploads and publishes the ids you name, or `all`. The server refuses a changed answer key unless you
+  tick "accept answer changes".
+
+The pre-deploy backup holds player data and this repo is public, so the workflow uploads it only encrypted: artifact
+`pre-deploy-backup-<tag>-<attempt>`, kept for 90 days. The site also keeps its own daily backups (`scripts/data.ts
+list-backups`). To decrypt a downloaded backup:
+
+```bash
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass pass:'<BACKUP_PASSPHRASE>' \
+  -in pre-deploy-vX.Y.Z.tar.gz.enc | tar -xzf - -C ./restored
+```
+
+In CI, `deploy.sh` refuses to create a missing `ADMIN_KEY`, because a key minted on a runner would be lost with it.
+The answer-key drift check reads `~/.incidentlab-deployed-fingerprints.json`, which a runner never has. On CI the
+guard is the server instead: publishing a package whose answer key changed needs "accept answer changes".
+
+### One-time setup
+
+1. **Netlify personal access token:** <https://app.netlify.com/user/applications#personal-access-tokens>, then
+   **New access token**.
+2. **Site id:** Netlify > the site > Site configuration > General > **Site ID**.
+3. **Admin key:** the site's existing `ADMIN_KEY`, from `~/.incidentlab-admin-key` on the machine that deployed
+   before, or with `npx netlify-cli@27 env:get ADMIN_KEY --context production` in a linked checkout.
+4. In the repo root, set them as secrets of the environment, plus the site URL and a new backup passphrase:
+
+   ```bash
+   gh api -X PUT repos/YehudaBriskman/incidentlab/environments/production   # creates the environment
+   gh secret set NETLIFY_AUTH_TOKEN --env production    # paste the token
+   gh secret set NETLIFY_SITE_ID    --env production    # paste the site id
+   gh secret set ADMIN_KEY          --env production    # paste the admin key
+   openssl rand -base64 32 | tee /dev/stderr | gh secret set BACKUP_PASSPHRASE --env production   # store it in your password manager too
+   gh variable set SITE_URL --env production --body "https://<your-site>.netlify.app"
+   ```
+
+5. **Approval gate:** Settings > Environments > production > **Required reviewers**, add yourself. Under
+   **Deployment branches and tags**, choose "Selected" and add the tag rule `v*` and the branch rule `main` (a
+   rollback or a case publish is started from `main` with "Run workflow").
