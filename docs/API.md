@@ -402,7 +402,7 @@ class response is personalised (`no-store`), except the public class board (belo
     fails, the old URL can still be served for at most the cache window: 10 s plus 20 s stale-while-revalidate.
 - **Live progress** (`GET /api/classes/:id/progress?caseId=`, class admins and the site admin, no-store): each
   active member's progress on that case, the same view as the admin Live tab (`AdminProgress`: stage statuses,
-  points, hints, wrong attempts; never the player's own answers or paid content). It reads only the members'
+  points, hints, wrong attempts; never the player's own answers, a revealed stage's answer or paid content). It reads only the members'
   `progress:<caseId>:<member>` records (at most `memberLimit`). Members who haven't opened the case are left out.
   404 `unknown-case` for an unknown one. Without `caseId` (#284) the server picks the case Live opens on: while
   the class event is live, the assigned case with the most event runs (one key listing of the occurrence, no

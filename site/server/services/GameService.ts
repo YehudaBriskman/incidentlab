@@ -303,8 +303,9 @@ export class GameService {
   }
 
   /**
-   * One record as a view. `includeOwnAnswers: false` blanks every stage's `solvedAnswer`: only the player
-   * themselves may see what they answered (#133).
+   * One record as a view. `includeOwnAnswers: false` blanks every stage's `solvedAnswer` and `revealedAnswer`:
+   * only the player themselves may see what they answered (#133) or the answer key they gave up their points for
+   * (audit C-03: a class admin is often a student too).
    */
   toView(
     record: ProgressRecord,
@@ -314,7 +315,7 @@ export class GameService {
     const secrets = this.caseSecrets(record.caseId);
     const stageView = (q: QuestionId): StageProgress => {
       const stage = this.stage(record, q);
-      return options.includeOwnAnswers ? stage : { ...stage, solvedAnswer: null };
+      return options.includeOwnAnswers ? stage : { ...stage, solvedAnswer: null, revealedAnswer: null };
     };
     const stages = Object.fromEntries(QUESTION_ORDER.map((q) => [q, stageView(q)])) as Record<QuestionId, StageProgress>;
     const isComplete = record.completedAt !== null;
