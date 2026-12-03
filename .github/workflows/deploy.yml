@@ -43,6 +43,8 @@ jobs:
       NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
       ADMIN_KEY: ${{ secrets.ADMIN_KEY }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      # Secret-seeded cases (generator/seeds.json) rebuild their answer keys from it; without it the drift check would trip.
+      CASE_SEED: ${{ secrets.CASE_SEED }}
       SITE_URL: ${{ vars.SITE_URL }}
     steps:
       - name: Check the secrets and the tag's form
