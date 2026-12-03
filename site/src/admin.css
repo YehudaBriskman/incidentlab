@@ -33,6 +33,7 @@
 }
 .admin-info:hover { background: var(--fill-track); color: var(--text-1); }
 .admin-hint.is-touch-only { display: none; }
+.reset-requests-panel.is-empty .admin-hint.is-touch-only { display: none; }
 @media (hover: none) {
   .admin-info { display: none; }
   .admin-hint.is-touch-only { display: block; }
