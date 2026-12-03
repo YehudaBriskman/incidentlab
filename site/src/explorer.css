@@ -125,6 +125,7 @@
 .ex-chips:empty { display: none; }
 .ex-chip { --pill-bg: var(--fill-inset); --pill-fg: var(--text-2); min-height: 28px; padding: 2px var(--space-3); font-family: inherit; font-weight: 500; cursor: pointer;
   transition: background-color var(--motion-settle) var(--ease-standard), color var(--motion-settle) var(--ease-standard); }
+@media (pointer: coarse) { .ex-chip { min-height: var(--target-min); } } /* A-16: 44px on touch */
 .ex-chip:hover { --pill-bg: var(--accent-soft); --pill-fg: var(--accent-text); }
 .ex-chip:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .ex-jsonbar { display: grid; grid-template-columns: 1fr; gap: var(--space-3); }
