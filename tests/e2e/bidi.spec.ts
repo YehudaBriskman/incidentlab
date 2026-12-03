@@ -96,9 +96,9 @@ test("Hebrew: the Explorer mirrors (files at the right, Analyze at the left), wi
   expect(await x(".ex-files-btn")).toBeGreaterThan(await x(".ex-title"));
   await expect(page.locator("header.case-status h1")).toHaveCount(1);
   await expect(page.locator(".ex-title")).toHaveAttribute("dir", "ltr");
-  // the quick filter: the Hebrew placeholder reads right to left, a typed pattern left to right
+  // the quick filter is a pattern input: left to right, empty or typed (A-08, like the time field since #286)
   const quick = page.getByRole("textbox", { name: "טקסט הסינון בשלב 1" });
-  await expect(quick).toHaveCSS("direction", "rtl");
+  await expect(quick).toHaveCSS("direction", "ltr");
   await quick.fill("GET /");
   await expect(quick).toHaveCSS("direction", "ltr");
   // Analyze opens at the inline end, which is the left; the files pane is at the right
