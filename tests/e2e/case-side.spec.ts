@@ -226,7 +226,11 @@ test("every evidence file has docs: the Explorer's Docs sheet names the source a
   const sheet = page.getByRole("dialog", { name: `Docs: ${TIP_FILE}` });
   await expect(sheet.locator(".ev-doc-source")).not.toBeEmpty();
   await expect(sheet.locator(".ev-doc-fields tbody tr").first()).toBeVisible();
-  // inside the viewport, no sideways scroll on the sheet itself
-  const box = await sheet.boundingBox();
-  expect(box !== null && box.x >= 0 && box.x + box.width <= (page.viewportSize()?.width ?? 0) + 1).toBe(true);
+  // inside the viewport, no sideways scroll on the sheet itself (polled: the sheet slides in from the edge)
+  await expect
+    .poll(async () => {
+      const box = await sheet.boundingBox();
+      return box !== null && box.x >= 0 && box.x + box.width <= (page.viewportSize()?.width ?? 0) + 1;
+    })
+    .toBe(true);
 });

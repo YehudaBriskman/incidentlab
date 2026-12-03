@@ -462,7 +462,7 @@
         ],
         "notes": [
           "`-N` treats a missing file as empty: a file that exists on only one side is shown against an empty file dated `1970-01-01 00:00:00`.",
-          "Release tarballs normally contain autotools output that git does not: `configure`, `Makefile.in`, `aclocal.m4`, `build-aux/*`, libtool's `m4/*.m4`. Git-only files are typically CI and ignore files.",
+          "Release tarballs normally contain generated build files that git does not have; git-only files are typically CI and ignore files.",
           "Binary files are reported as `Binary files … differ` with no content.",
           "Long generated files are abbreviated by SecOps with a `[…]` marker."
         ]
@@ -969,9 +969,9 @@
         "name": "Where the payload hides",
         "goal": "Work out which test file the new build macro decodes.",
         "lookFor": [
-          "Read the macro in the diff: it never names the file",
-          "It finds its input by **content**, not by name",
-          "`release/fixture-strings.txt` lists the printable strings in every test file",
+          "Read the new macro line by line, as the shell will run it",
+          "Ask what the macro reads, and how it chooses it",
+          "Decide exactly what the macro searches for before you search for it yourself",
           "Some strings are near misses: count the characters"
         ],
         "tools": [
@@ -1053,7 +1053,7 @@
         "goal": "Find the upstream commit that first put the payload file into git.",
         "lookFor": [
           "The text log (or the bundle) is the full upstream history",
-          "More than one commit touches that file; you want the one that added it",
+          "Know which way the history is ordered before you trust a first or last match",
           "The mailing list shows how its author got commit rights"
         ],
         "tools": [
