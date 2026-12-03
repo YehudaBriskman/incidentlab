@@ -1212,6 +1212,7 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
 .pill-success, .chip-completed { --pill-fg: var(--success-fg); --pill-bg: var(--success-bg); }
 .pill-warning { --pill-fg: var(--warning-fg); --pill-bg: var(--warning-bg); }
 .pill-info { --pill-fg: var(--info-fg); --pill-bg: var(--info-bg); }
+.pill-danger { --pill-fg: var(--danger-fg); --pill-bg: var(--danger-bg); }
 .chip-muted { --pill-fg: var(--text-2); }
 
 /* ============ table: one header style ============ */

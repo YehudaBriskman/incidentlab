@@ -472,7 +472,7 @@ class response is personalised (`no-store`), except the public class board (belo
 | POST | `/api/classes/:id/restore` | `{}` | owner | `{class}` (409 `class-limit` if the owner is at the limit; the site admin may go past it) |
 | POST | `/api/classes/:id/join-code/rotate` | `{}` | class admin | `{class}`; the old code stops working at once |
 | POST | `/api/classes/:id/board-token/rotate` | `{}` | class admin | `{class}`; old board links stop working |
-| GET | `/api/classes/:id/members` | | class admin | `{members: [{accountId, username, role, status, isOwner, joinedAt, decidedAt}]}` |
+| GET | `/api/classes/:id/members` | | class admin | `{members: [{accountId, username, role, status, isOwner, joinedAt, decidedAt, banned}]}`; `banned` (additive, B-17) is true when the site owner banned the account (never the reason) |
 | GET | `/api/classes/:id/progress?caseId=` | | class admin | `{generatedAt, caseId, players: AdminProgress[]}` (active members only; without `caseId` the server picks, #284) |
 | GET | `/api/classes/:id/reset-requests` | | class admin | `{requests: [{accountId, username, createdAt, expiresAt, vouchedByMe}]}` (#254): open requests of the class's active members. No password or credential in it |
 | POST | `/api/classes/:id/reset-requests/:accountId/vouch` | `{}` | active class admin (not the site owner) | `{request}`; idempotent; 404 unless the player is an active member with an open request |

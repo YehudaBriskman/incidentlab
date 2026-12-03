@@ -59,9 +59,11 @@ export type ClassMembersPanel = {
   render(): void;
 };
 
-export function roleChip(m: Pick<ClassMember, "role" | "isOwner">): HTMLElement {
-  if (m.isOwner) return h("span", { class: "chip pill-info" }, TC().roleOwner);
-  return m.role === "admin" ? h("span", { class: "chip pill-info" }, TC().roleAdmin) : h("span", { class: "chip" }, TC().roleMember);
+export function roleChip(m: Pick<ClassMember, "role" | "isOwner"> & { readonly banned?: boolean }): HTMLElement {
+  const role = m.isOwner ? h("span", { class: "chip pill-info" }, TC().roleOwner) : m.role === "admin" ? h("span", { class: "chip pill-info" }, TC().roleAdmin) : h("span", { class: "chip" }, TC().roleMember);
+  if (m.banned !== true) return role;
+  // B-17: why the student cannot sign in (the site owner's ban; the reason stays with the owner)
+  return h("span", { class: "class-role-cell" }, role, " ", h("span", { class: "chip pill-danger", title: TC().bannedHelp }, TC().banned));
 }
 
 export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembersPanel {

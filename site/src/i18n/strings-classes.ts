@@ -183,6 +183,8 @@ const en = {
   colJoined: "Joined",
   colActions: "Actions",
   actionsFor: (name: string) => `Actions for ${name}`,
+  banned: "Banned from the site",
+  bannedHelp: "The site owner banned this account, so it cannot sign in. Ask the site owner if this looks wrong.",
   makeAdmin: "Make co-admin…",
   makeMember: "Make member",
   makeAdminTitle: (name: string) => `Make ${name} a co-admin?`,

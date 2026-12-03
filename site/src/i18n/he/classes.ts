@@ -176,6 +176,8 @@ export const he: ClassesStrings = {
   colJoined: "הצטרף",
   colActions: "פעולות",
   actionsFor: (name: string) => `פעולות עבור ${name}`,
+  banned: "חסום באתר",
+  bannedHelp: "הנהלת האתר חסמה את החשבון הזה, ולכן אי אפשר להתחבר אליו. פנו להנהלת האתר אם זו נראית טעות.",
   makeAdmin: "מינוי למנהל משותף…",
   makeMember: "החזרה לחבר",
   makeAdminTitle: (name: string) => `למנות את ${name} למנהל משותף?`,
