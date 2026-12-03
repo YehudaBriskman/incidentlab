@@ -40,11 +40,20 @@ function card(n: number, extra: Child = null): HTMLElement {
 }
 
 /** KPI tiles in the stat grid's own geometry (components/statGrid.ts). */
-function tiles(n: number): HTMLElement {
+function tiles(n: number, subs = 0): HTMLElement {
   return h(
     "div",
     { class: n > 4 ? "kpi-grid sk-kpi-wide" : "kpi-grid" },
-    Array.from({ length: n }, () => h("div", { class: "stat-tile kpi is-loading" }, bar("sk-label"), h("p", { class: "stat-value-row" }, bar("stat-skeleton")))),
+    Array.from({ length: n }, () =>
+      h(
+        "div",
+        { class: "stat-tile kpi is-loading" },
+        bar("sk-label"),
+        h("p", { class: "stat-value-row" }, bar("stat-skeleton")),
+        // the sub lines a loaded tile carries (My stats: three), so the tiles hold their height (A-14)
+        Array.from({ length: subs }, (_, i) => h("p", { class: "stat-sub small" }, bar(i === subs - 1 ? "sk-line is-short" : "sk-line"))),
+      ),
+    ),
   );
 }
 
@@ -110,7 +119,7 @@ function body(kind: SkeletonKind, title: string | null): Child[] {
     case "case":
       return [casePage(title)];
     case "stats":
-      return [head(), tiles(4), table(8, 6)];
+      return [h("div", { class: "stats-page sk-stats" }, head(), tiles(4, 3), table(8, 6))];
     case "board":
       return [head(), h("div", { class: "sk-controls" }, bar("sk-control"), bar("sk-control")), table(6, 5)];
     case "classes":

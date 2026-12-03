@@ -1387,8 +1387,9 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
 @keyframes skeleton-pulse { 50% { opacity: 0.55; } }
 
 /* ============ stats page ============ */
-.stats-page { max-width: none; padding: var(--space-6) 0; }
-.stats-page h1 { margin: var(--space-3) 0 var(--space-1); }
+/* A-14: the shell owns the gutter above a page title, as on home: no extra padding or margin on top */
+.stats-page { max-width: none; padding: 0 0 var(--space-6); }
+.stats-page h1 { margin: 0 0 var(--space-1); }
 .stat-tile { background: var(--level-1); border: 1px solid var(--edge-subtle); border-radius: var(--radius-card); padding: var(--space-3) var(--space-4); }
 .stat-label { margin: 0; color: var(--text-2); font-size: var(--type-label-size); text-transform: var(--label-case); letter-spacing: var(--type-label-track); }
 .stat-value {
@@ -1496,9 +1497,9 @@ p.notice.form-error { display: block; }
 /* ============ header event clock + announcement ============ */
 
 /* ============ leaderboard ============ */
-.lb-page { max-width: none; margin: 0; padding: var(--space-5) 0; }
+.lb-page { max-width: none; margin: 0; padding: 0 0 var(--space-5); }
 .lb-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-4); margin-bottom: var(--space-4); }
-.lb-head h1 { margin: var(--space-2) 0 2px; }
+.lb-head h1 { margin: 0 0 2px; }
 .lb-case-title { margin: 0; color: var(--text-2); }
 .lb-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .lb-select { width: auto; min-height: var(--control-sm); padding: var(--space-1) var(--space-3); max-width: 70vw; }
