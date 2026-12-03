@@ -41,6 +41,8 @@ export type ClassMembersOptions = {
   memberLimit(): number | null;
   /** How people join (a tile): with the code at once, or with approval. */
   joinMode(): "code" | "approval" | null;
+  /** Whether co-admins are ranked on the class board (the class setting, #232); false when unknown. */
+  boardIncludesAdmins?(): boolean;
   /** Open password reset requests of active members (#254); null before the first load or when it failed. */
   resetRequests: Slot<readonly ClassResetRequest[] | null>;
   /** #230: the invite panel (link, code, QR), shown first on the tab. */
@@ -172,6 +174,40 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
   const approve = (m: ClassMember): Promise<void> => run(m, () => opts.api.approve(m.accountId));
   const setRole = (m: ClassMember, role: ClassRole): Promise<void> => run(m, () => opts.api.setRole(m.accountId, role));
 
+  /**
+   * B-03: a role change says what it does to the class board. Promoting asks first (the student leaves the
+   * board unless the class ranks its admins), and either change ends with a toast; promoting offers Undo.
+   */
+  function askPromote(m: ClassMember, returnKey: string): void {
+    const ranked = opts.boardIncludesAdmins?.() === true;
+    void host
+      .askConfirm({
+        title: TC().makeAdminTitle(m.username),
+        body: ranked ? TC().makeAdminBodyRanked : TC().makeAdminBody,
+        confirmLabel: TC().makeAdminConfirm(m.username),
+        cancelLabel: TC().cancel,
+        tone: "primary",
+        returnFocus: () => host.menuTriggerEl(returnKey) ?? host.container.querySelector<HTMLElement>("#class-members-title"),
+      })
+      .then(async (ok) => {
+        if (!ok) return;
+        await setRole(m, "admin");
+        if (roleOf(m.accountId) !== "admin") return;
+        toast({
+          tone: "success",
+          text: ranked ? TC().madeAdminRanked(m.username) : TC().madeAdmin(m.username),
+          action: { label: TC().undo, run: () => void demote(m) },
+        });
+      });
+  }
+
+  async function demote(m: ClassMember): Promise<void> {
+    await setRole(m, "member");
+    if (roleOf(m.accountId) === "member") toast({ tone: "success", text: TC().madeMember(m.username) });
+  }
+
+  const roleOf = (accountId: string): ClassRole | null => opts.members.get()?.find((x) => x.accountId === accountId)?.role ?? null;
+
   /** Remove (or decline) asks first; the confirm stays busy until the call settles. */
   function askRemove(m: ClassMember, returnKey: string): void {
     const pending = m.status === "pending";
@@ -196,8 +232,8 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     const key = `cm:${m.accountId}`;
     const items: MenuItem[] = [];
     for (const action of memberActions(opts.caller(), m)) {
-      if (action === "promote") items.push({ label: TC().makeAdmin, run: () => void setRole(m, "admin") });
-      if (action === "demote") items.push({ label: TC().makeMember, run: () => void setRole(m, "member") });
+      if (action === "promote") items.push({ label: TC().makeAdmin, run: () => askPromote(m, key) });
+      if (action === "demote") items.push({ label: TC().makeMember, run: () => void demote(m) });
       if (action === "remove") items.push({ label: TC().remove, tone: "danger", run: () => askRemove(m, key) });
     }
     return items;

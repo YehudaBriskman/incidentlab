@@ -245,3 +245,45 @@ test("during an event Manage opens on Live with the event's case and clock; the 
   await owner.context.close();
   await member.context.close();
 });
+
+test("making a member a co-admin asks first, says they leave the class board, and offers Undo (B-03)", async ({ browser }, testInfo) => {
+  test.setTimeout(90_000);
+  const owner = await signedIn(browser, "e2ecao");
+  const student = await signedIn(browser, "e2ecas");
+  const klass = await createClass(owner, "E2E co-admin class");
+  await join(student, klass.code);
+
+  await owner.page.goto(`/#/class/${klass.id}/manage?tab=members`);
+  const actions = owner.page.locator(`button[aria-haspopup="menu"][aria-label="Actions for ${student.username}"]:visible`);
+  await actions.click();
+  await owner.page.getByRole("menuitem", { name: "Make co-admin…" }).click();
+  const confirmDialog = owner.page.getByRole("alertdialog", { name: `Make ${student.username} a co-admin?` });
+  await expect(confirmDialog).toContainText("they leave the class board");
+  await axe(owner.page, testInfo, "make co-admin confirm");
+  // Cancel changes nothing
+  await confirmDialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirmDialog).toBeHidden();
+  const row = owner.page.locator("#class-members-title ~ * tr, .class-members-table tr").filter({ hasText: student.username });
+  await expect(row).toContainText("Member");
+
+  await actions.click();
+  await owner.page.getByRole("menuitem", { name: "Make co-admin…" }).click();
+  await confirmDialog.getByRole("button", { name: `Make ${student.username} a co-admin` }).click();
+  const toastEl = owner.page.locator(".toast").filter({ hasText: `${student.username} is now a co-admin` });
+  await expect(toastEl).toContainText("not ranked on the class board");
+  await expect(row).toContainText("Co-admin");
+  await toastEl.getByRole("button", { name: "Undo" }).click();
+  await expect(row).toContainText("Member");
+  await expect(owner.page.locator(".toast").filter({ hasText: `${student.username} is a member again` })).toBeVisible();
+
+  // With admins ranked, the confirm says they stay on the board.
+  await patchClass(owner, klass.id, { boardIncludesAdmins: true });
+  await owner.page.reload();
+  await actions.click();
+  await owner.page.getByRole("menuitem", { name: "Make co-admin…" }).click();
+  await expect(confirmDialog).toContainText("they stay on the class board");
+  await owner.page.keyboard.press("Escape");
+
+  await owner.context.close();
+  await student.context.close();
+});

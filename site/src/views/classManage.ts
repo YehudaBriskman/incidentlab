@@ -387,6 +387,7 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
     caller,
     memberLimit: () => state.cls?.admin?.memberLimit ?? null,
     joinMode: () => state.cls?.admin?.joinMode ?? null,
+    boardIncludesAdmins: () => state.cls?.admin?.boardIncludesAdmins === true,
     resetRequests: { get: () => state.resetRequests, set: (list) => void (state.resetRequests = list === null ? null : [...list]) },
     invite: invite.el,
     onRefresh: () => void loadMembers(true),
