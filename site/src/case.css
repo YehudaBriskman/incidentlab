@@ -298,13 +298,14 @@ main.app-content:has(.ws-head) { scroll-padding-block-start: calc(var(--case-sti
 @media (max-width: 640px) {
   /* the top bar's crumb names the case on phones: the h1 stays for screen readers */
   .cs-title { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .cs-line { gap: var(--space-2); }
-  .cs-stage::before { content: none; }
+  /* A-09: the title is hidden here, so a dot could open the line (the assigned chip comes first) or a wrapped row;
+     phones separate the items by the gap alone */
+  .cs-line { gap: var(--space-2) var(--space-3); }
+  .cs-item::before { content: none; }
   .cs-name { display: none; }
   .cs-class, .cs-event .home-class-event-name { display: none; }
   /* on an event run the run chip takes the clock's place on phones (#253) */
   .cs-line:has(.cs-run) .cs-time { display: none; }
-  .cs-item::before { margin-inline-end: var(--space-1); }
   /* A live class event gets its own row on phones (#275): the line wraps and the event takes the full second row. */
   .cs-line { flex-wrap: wrap; row-gap: 0; }
   .cs-stage { flex: none; }
