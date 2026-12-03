@@ -33,6 +33,7 @@ export const he: GameStrings = {
   labOpenTemplate: "תבנית Codespaces",
   labNote: "מעבדה: לאימג' המעבדה, מעטפת לינוקס עם tcpdump, dig, jq ו-gawk והראיות של התיק ב-/case. מריצים מתוך /case.",
   syntaxHelp: "השלימו את ה-<placeholders> בעצמכם, או חשפו את הפקודה המדויקת.",
+  cmdForStage: (n: number): string => `לשלב ${n}: אפשר לחשוף אותה כשהשלב הזה פעיל.`,
   revealCommand: (cost: number): string => `חשיפת הפקודה המלאה (${ltr(`−${cost}`)} נק')`,
   revealing: "חושפים…",
   revealedTag: (stage: string): string => `נחשפה · ${stage}`,

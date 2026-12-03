@@ -146,6 +146,11 @@ export const ProgressViewSchema = z.object({
     hints: z.partialRecord(QuestionIdSchema, z.array(z.string())),
     /** the bought Explorer tips; older servers omit it */
     tips: z.partialRecord(QuestionIdSchema, z.string()).default({}),
+    /**
+     * additive (audit D-01): each finished (solved or revealed) stage's success note, the "why this matters" lesson;
+     * the served case content has `successNote` empty, because a note can give the answer away. Older servers omit it.
+     */
+    notes: z.partialRecord(QuestionIdSchema, z.string()).default({}),
     /** `lab`: the lab image variant (#149), null when the item has none; older servers omit it */
     commands: z.record(z.string(), z.object({ command: z.string(), powershell: z.string().nullable(), lab: z.string().nullable().default(null) })),
   }),
@@ -293,8 +298,15 @@ export type Announcement = z.infer<typeof AnnouncementSchema>;
 export const announcementText = (a: Pick<Announcement, "text" | "textHe">, lang: "en" | "he"): string =>
   lang === "he" ? (a.textHe !== "" ? a.textHe : a.text) : a.text !== "" ? a.text : a.textHe;
 
+/**
+ * Unicode bidi embedding, override and isolate controls (U+202A-202E, U+2066-2069). Invisible, and they can reverse how
+ * a name reads on invites, boards and the projector (audit C-10), so names drop them. Usernames never allow them.
+ */
+const BIDI_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/g;
+export const stripBidiControls = (text: string): string => text.replace(BIDI_CONTROLS, "");
+
 export const EventSchema = z.object({
-  name: z.string().trim().max(80),
+  name: z.string().transform(stripBidiControls).pipe(z.string().trim().max(80)),
   startsAt: z.string().datetime().nullable(),
   endsAt: z.string().datetime().nullable(),
   /** after this moment the public leaderboard shows the standings as of freezeAt */
@@ -579,6 +591,8 @@ export const SessionResponseSchema = z.object({
 //                        (#174), like register. 409 "username-taken" / "reserved" / "not-guest".
 /** Usernames of guests: never claimed, and nobody may sign up or upgrade with one. */
 export const GUEST_USERNAME_PREFIX = "guest-";
+/** A username key nobody may take by sign-up, guest upgrade or admin rename: the reserved names and guest names. */
+export const isReservedUsernameKey = (key: string): boolean => RESERVED_USERNAMES.includes(key) || key.startsWith(GUEST_USERNAME_PREFIX);
 export const UpgradeRequestSchema = CredentialsSchema;
 export type UpgradeRequest = z.infer<typeof UpgradeRequestSchema>;
 
@@ -852,7 +866,10 @@ export const AuditCursorSchema = z.string().max(64).regex(/^\d{4}-\d{2}-\d{2}T[\
 // PUT  /api/admin/accounts/:id/class-limit {classLimit} -> {accountId, classLimit}
 export const CLASS_DEFAULTS = { OWNED_LIMIT: 3, MEMBER_LIMIT: 60, MAX_MEMBER_LIMIT: 1000, MAX_CLASS_LIMIT: 100 } as const;
 export const ClassIdSchema = z.string().regex(/^[0-9A-Za-z]{12}$/, "invalid class id");
-export const ClassNameSchema = z.string().trim().min(1, "Name the class").max(60, "Class names are at most 60 characters");
+export const ClassNameSchema = z
+  .string()
+  .transform(stripBidiControls)
+  .pipe(z.string().trim().min(1, "Name the class").max(60, "Class names are at most 60 characters"));
 export const ClassStatusSchema = z.enum(["active", "archived"]);
 export const ClassJoinModeSchema = z.enum(["code", "approval"]);
 export const ClassRoleSchema = z.enum(["member", "admin"]);

@@ -29,7 +29,7 @@ const progress = (q1: Partial<StageProgress> = {}, over: Partial<ProgressView> =
   completionBonus: 0,
   stages: Object.fromEntries(QUESTION_ORDER.map((q) => [q, q === "q1" ? stage({ status: "active", ...q1 }) : stage()])) as ProgressView["stages"],
   commandsRevealed: {},
-  unlocked: { hints: {}, tips: {}, commands: {} },
+  unlocked: { hints: {}, tips: {}, notes: {}, commands: {} },
   run: null,
   ...over,
 });

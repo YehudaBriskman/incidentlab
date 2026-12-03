@@ -4,9 +4,10 @@
 // bundled content: production builds strip `command` / `powershell` / `lab` from the case JSON.
 // A command has up to three shells: Bash (always), PowerShell and Lab (the lab image, lab/README.md, #149), each
 // shown only when the item has that variant. One switch per list picks the shell for every row (#214).
-import { QUESTION_ORDER, SCORING, type ProgressView, type StageProgress } from "../../shared/contract";
+import { QUESTION_ORDER, SCORING, type ProgressView, type QuestionId, type StageProgress } from "../../shared/contract";
 import type { Case } from "../../shared/case";
 import { revealCommand } from "../lib/api";
+import { commandLockedUntil, toolStages } from "../lib/command-stage";
 import { announce, copyButton, h, html, setChildren, type Child } from "../lib/dom";
 import { bidiProse } from "../lib/bidi";
 import { confirm, tooltip } from "../lib/overlay";
@@ -35,6 +36,8 @@ export type CommandContext = {
   readonly progress: ProgressView | null;
   /** `revealedTool`: the command just bought, so the page can keep the player at that card (#210). */
   readonly onProgress: (next: ProgressView, revealedTool?: string) => void;
+  /** toolbox item id -> the stages that list it (audit D-02): such a command is sold only on one of them */
+  readonly toolStages?: ReadonlyMap<string, readonly QuestionId[]>;
 };
 
 function readShell(): Shell {
@@ -201,7 +204,11 @@ export function commandCard(item: ToolItem, ctx: CommandContext): HTMLElement {
     const stageNo = activeStageNumber(progress);
     const activeId = stageNo !== null ? QUESTION_ORDER[stageNo - 1] : undefined;
     const active = activeId !== undefined ? progress.stages[activeId] : undefined;
-    if (stageNo !== null && activeId !== undefined && active !== undefined) {
+    const lockedUntil = activeId !== undefined ? commandLockedUntil(ctx.toolStages?.get(toolId), activeId) : null;
+    if (lockedUntil !== null) {
+      // Another stage's command (audit D-02): its output can give that stage away, so it is sold only there.
+      action = h("p", { class: "muted small cmd-locked" }, TG().cmdForStage(lockedUntil));
+    } else if (stageNo !== null && activeId !== undefined && active !== undefined) {
       // The confirm states the full cost; the row re-renders with the command once the server has charged it.
       const reveal = h("button", { type: "button", class: "btn btn-sm btn-reveal" }, TG().revealCommand(SCORING.COMMAND_COST));
       reveal.addEventListener("click", () => {
@@ -345,7 +352,7 @@ export function commandsPane(opts: CommandsPaneOptions): CommandsPane {
 
   const draw = (): void => {
     const progress = state.kind === "player" ? state.progress : null;
-    const ctx: CommandContext = { caseId: c.id, progress, onProgress: opts.onProgress };
+    const ctx: CommandContext = { caseId: c.id, progress, onProgress: opts.onProgress, toolStages: toolStages(c.questions) };
     const stageTools = stageToolIds(c, progress);
     const allItems = c.toolbox.flatMap((sec) => sec.items);
     const stageCount = allItems.filter((it) => it.id !== undefined && stageTools.includes(it.id)).length;

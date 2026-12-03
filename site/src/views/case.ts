@@ -323,7 +323,6 @@ function startCase(root: HTMLElement, c: Case): void {
       ws.notice,
       runChoiceCard({
         className: picked.className,
-        finishedOwn: p.completedAt !== null,
         onEvent: () => switchRun({ kind: "event", classId: picked.classId }),
         onOwn: () => {
           setChildren(ws.notice);
@@ -669,6 +668,7 @@ function startCase(root: HTMLElement, c: Case): void {
       const solved = s.status === "solved";
       // The hints were paid for, so they stay readable after the stage is over.
       const usedHints = p.unlocked.hints[id] ?? [];
+      const note = p.unlocked.notes[id] ?? q.successNote;
       const answer = s.revealedAnswer;
       const continueBtn =
         currentStage(p) !== id
@@ -705,7 +705,8 @@ function startCase(root: HTMLElement, c: Case): void {
           solved && s.solvedAnswer !== null ? h("p", { class: "answer-line own-answer" }, T().yourAnswerLabel, h("code", { class: "answer-code", dir: "ltr" }, s.solvedAnswer)) : null,
           solved && s.breakdown !== null ? breakdownTable(s.breakdown) : null,
           !solved && answer !== null ? h("p", { class: "answer-line" }, T().answerLabel, h("code", { class: "answer-code" }, answer), copyButton(() => answer)) : null,
-          prose("prose", q.successNote),
+          // The success note comes with the finished stage's progress (audit D-01); the served content has it empty.
+          note !== "" ? prose("prose", note) : null,
           continueBtn,
         ),
         // A guest is asked to save right after a solve, when the run has just shown its value (#227).
@@ -933,17 +934,17 @@ function startCase(root: HTMLElement, c: Case): void {
 
 /**
  * The choice on the own run while a class event is open on this case: play the event run (counts on the class
- * board only) or continue the own run. A player who already finished the case is told that solve doesn't count
- * tonight. Shown on the first visit only (F6); the status line's event chip keeps the same choice after that.
+ * board only) or continue the own run. Never for a finished case (the status line's event chip tells that player
+ * how the event run counts). Shown on the first visit only (F6); the event chip keeps the same choice after that.
  */
-function runChoiceCard(input: { className: string; finishedOwn: boolean; onEvent: () => void; onOwn: () => void }): HTMLElement {
+function runChoiceCard(input: { className: string; onEvent: () => void; onOwn: () => void }): HTMLElement {
   const titleId = "run-choice-title";
   return h(
     "section",
     { class: "run-choice", "aria-labelledby": titleId },
     h("h2", { class: "run-choice-title", id: titleId }, TR().choiceTitle),
     h("p", { class: "run-choice-class" }, TR().choiceClass, " ", h("bdi", {}, input.className)),
-    h("p", { class: "run-choice-body" }, input.finishedOwn ? TR().choiceDone : TR().choiceBody),
+    h("p", { class: "run-choice-body" }, TR().choiceBody),
     h(
       "div",
       { class: "run-choice-actions" },

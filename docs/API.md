@@ -46,7 +46,7 @@ plan allows 125,000 function calls a month.
   hidden tab, and not after 15 minutes without pointer or key input until the viewer presses Resume. A projector
   during a live event keeps polling. An answer that shows the same standings is not redrawn.
 - Errors are non-2xx with body `{ "error": string, "code"?: string, "retryAfterSeconds"?: number, "details"?: string[] }` (`details` lists every failed check of a rejected upload). Status codes: 400 validation, 401 signed out, 403 forbidden (see codes), 404, 405, 409 conflict (username taken, no more hints, concurrent update: retry; code `stale` from a play route also carries `progress`, see below), 413, 415, 429 rate limit (also sends `Retry-After`), 500 `{"error":"internal"}`, 503 admin disabled.
-- Error codes the UI acts on (also, for private cases and review, #184: `not-admin`, `not-published`, `already-public`, `not-submitted`): `signed-out`, `bad-credentials`, `bad-recovery-code`, `signup-refused`, `username-taken`, `reserved`, `bad-class-code` (`bad-invite-code` before #204), `pending`, `rejected`, `admin`, `password-change-required`, `no-vouch` and `no-reset-request` (#254), `locked`, `unknown-case`, `unknown-command`, `rate-limited`, and for classes (#179) `guest`, `not-class-admin`, `not-class-owner`, `class-limit`, `class-full`, `class-archived`, `owner-locked`, `pending-member`.
+- Error codes the UI acts on (also, for private cases and review, #184: `not-admin`, `not-published`, `already-public`, `not-submitted`): `signed-out`, `bad-credentials`, `bad-recovery-code`, `signup-refused`, `username-taken`, `reserved`, `bad-class-code` (`bad-invite-code` before #204), `pending`, `rejected`, `admin`, `guest-reveal`, `command-other-stage`, `password-change-required`, `no-vouch` and `no-reset-request` (#254), `locked`, `unknown-case`, `unknown-command`, `rate-limited`, and for classes (#179) `guest`, `not-class-admin`, `not-class-owner`, `class-limit`, `class-full`, `class-archived`, `owner-locked`, `pending-member`.
 
 ## Accounts and sessions
 
@@ -137,11 +137,15 @@ plan allows 125,000 function calls a month.
 Hint texts and full toolbox commands are never in the public case content (`GET /api/cases/:id/content`
 serves the package's `content.<lang>.json`, which has them removed), and the site bundle carries no case at all
 (`scripts/check-bundle.mjs` fails the build otherwise). The browser only has each command's `syntax`. The server returns paid content in `progress.unlocked` only after charging for it, and
-everything once the case is completed.
+everything once the case is completed. The Explorer tip and each stage's `successNote` are sealed the same way
+(audit D-01: a note can name the answer): the served content has `explorerTip` and `successNote` empty, and
+`progress.unlocked.notes` (additive, default `{}`) carries the note of every solved or revealed stage, in the
+requested language. Content copies cached before the notes were sealed have a different ETag and never revalidate.
 
 Per stage: `max(0, base − hints − 5×commands − min(20, 2×wrong))` + time bonus (+30 within the stage's
 target time, fading linearly to 0 at 3× the target) + 10 for a clean solve (no hints, commands or wrong
-answers) + 15 first blood (first solver of that stage; reset with the case). Per case: +50 when all six
+answers) + 15 first blood (first solver of that stage whose solve is accepted and saved: an answer refused by the rate limit
+or a stale guard never claims it; reset with the case). Per case: +50 when all six
 stages are solved without revealing an answer. A revealed stage scores 0. `maxScore` is par (every stage
 at base + 30 + 10, plus 50); first blood can push a score above par. Each solved stage stores its
 `breakdown`, and the answer the player typed (trimmed) as `solvedAnswer` (#133; null for stages solved before
@@ -154,7 +158,7 @@ it, and no public or CDN-cached response carries stage records. Constants: `SCOR
 
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
-| POST | `/api/auth/register` | none | `{username, password, inviteCode?, website?, elapsedMs?}` | 201 `{account, recoveryCode, class?}` + cookie (`class` when `inviteCode` was a class code) |
+| POST | `/api/auth/register` | none | `{username, password, inviteCode?, website?, elapsedMs?}` | 201 `{account, recoveryCode, class?}` + cookie (`class` when `inviteCode` was a class code). 409 `reserved` for a reserved name or any `guest-` name |
 | POST | `/api/auth/login` | none | `{username, password, mergeGuest?}` | `{account, recoveryCode?, merged?}` + cookie (`recoveryCode` only when this sign-in issued the account's first one; `merged: {cases}` only for `mergeGuest` from a guest session, #227) |
 | POST | `/api/auth/recover` | none | `{username, recoveryCode, newPassword}` | `{recoveryCode}` (the new code; no cookie) |
 | POST | `/api/auth/reset-request` | none | `{username, website?}` | 202 `{status: "received"}`, always the same (#254, see above) |
@@ -165,7 +169,7 @@ it, and no public or CDN-cached response carries stage records. Constants: `SCOR
 | GET | `/api/session` | optional cookie | | `{account, privateCases, announcement, notices}` or `{account: null, privateCases: false}`, always 200. The browser uses this to probe sign-in without logging a 401. `privateCases` (#184) says the account may have private cases to play; only then does the browser call `GET /api/me/cases`. `announcement` (#228) is the site announcement when its audience is `signed-in` (full accounts and the owner) or `class` (active members of that class, and the owner), else null: those never ride on the public `GET /api/event`. `notices` (#233) is the inbox, `{unread, items: Notice[]}` newest first, at most 20, none older than 60 days; empty for guests and the owner. |
 | POST | `/api/me/notices/read` | cookie | `{}` | `{notices}`: marks every notice read (one account write, `noticesReadAt`). 401 signed out. |
 | GET | `/api/me/cases` | optional cookie | | `{cases: CatalogEntry[]}`, `no-store`: the live private cases this session may see (#184; the site admin: all of them). The browser merges them into its catalog. Signed out: `{cases: []}`. |
-| GET | `/api/me/stats` | cookie | | `{stats: UserStats}`. `stagesNoHints` (additive, #240) counts solved stages with no hint bought, the progress toward "no-hints-5". `rank` is the place on the live overall public board, null when not on it; `onGlobalBoard` says whether the player opted in (#175). Reads only the player's own progress plus the opted-in players' score summaries. |
+| GET | `/api/me/stats` | cookie | | `{stats: UserStats}`. `stagesNoHints` (additive, #240) counts solved stages with no hint and no Explorer tip bought, the progress toward "no-hints-5"; `hintsUsed` counts a bought tip as one hint, and "clean-case" and "speedrun" need every stage solved (a tip ends "clean"). `rank` is the place on the live overall public board, null when not on it; `onGlobalBoard` says whether the player opted in (#175). Reads only the player's own progress plus the opted-in players' score summaries. |
 | PUT | `/api/me/board` | approved | `{show: boolean}` | `{account}` with `showOnGlobalBoard`. Opts in to or out of the public global leaderboard (off by default; your username and score become public). 403 `guest` for guests. Purges the `leaderboard` CDN tag. |
 | GET | `/api/today` | none | | `{date, timezone, caseId, lockToToday, releasedCaseIds}` (`lockToToday` is deprecated: returned, never enforced) |
 | GET | `/api/version` | none | | `{version, build}` (#314): `version` is `v` + the release number in `server/version.ts` (equal to the release tag); `build` is the stamp `scripts/deploy.sh` recorded for this deploy (`v1.2.3 (sha)`, the site's `INCIDENTLAB_BUILD`), `null` when none was recorded. CDN-cached. |
@@ -173,9 +177,9 @@ it, and no public or CDN-cached response carries stage records. Constants: `SCOR
 | POST | `/api/cases/:caseId/setup-done` | approved | `{}` | `{progress}` (q1 becomes active; idempotent) |
 | POST | `/api/cases/:caseId/answer` | approved | `{questionId, answer}` | `{correct, progress}` (the same wrong answer twice in a row is counted once, #202) |
 | POST | `/api/cases/:caseId/hint` | approved | `{questionId, expectedHint?}` | `{progress}` (`hintsRevealed` +1). `expectedHint` (0-based, additive): buy only that hint, else 409 `stale` |
-| POST | `/api/cases/:caseId/reveal` | approved | `{questionId}` | `{progress}` (0 points, `revealedAnswer` set, next stage active) |
-| POST | `/api/cases/:caseId/reveal-command` | approved | `{toolId, expectedStage?}` | `{progress}` (−5 on the active stage; free if already paid or the case is done). `expectedStage` (additive): charge only if that stage is active, else 409 `stale` |
-| POST | `/api/cases/:caseId/reveal-tip` | approved | `{questionId}` | `{progress}` (buys the stage's Explorer tip for 50 points on the active stage; free if already bought or the case is done; 404 when the stage has none). The text arrives in `unlocked.tips`; served case content has `explorerTip` empty and `hasExplorerTip` set. |
+| POST | `/api/cases/:caseId/reveal` | approved | `{questionId}` | `{progress}` (0 points, `revealedAnswer` set, next stage active). A guest account gets 403 `guest-reveal` (owner decision C-12): guests buy hints and tips but reveal no answer until they create an account; the Hints tab shows them a note instead of the button |
+| POST | `/api/cases/:caseId/reveal-command` | approved | `{toolId, expectedStage?}` | `{progress}` (−5 on the active stage; free if already paid or the case is done). `expectedStage` (additive): charge only if that stage is active, else 409 `stale`. A command that stages list in `stage.tools` is sold only while one of them is active (audit D-02: its output can print a later answer), else 403 `command-other-stage` and nothing is charged; an item no stage lists is sold on any stage |
+| POST | `/api/cases/:caseId/reveal-tip` | approved | `{questionId}` | `{progress}` (buys the stage's Explorer tip on the active stage for its cost: the content's `stage.tipCost` when set (audit D-04), else 50, charged on the hints line of the breakdown; free if already bought or the case is done; 404 when the stage has none). The text arrives in `unlocked.tips`; served case content has `explorerTip` empty and `hasExplorerTip` set. |
 | GET | `/api/cases/:caseId/debrief?lang=en\|he` | approved | | `{markdown}`, 403 until every stage is finished |
 
 Every play route above also takes an optional **event run** (#253): `run: {classId}` in a POST body, `?run=<classId>`
@@ -184,7 +188,7 @@ progress view's `run` (`{classId, className, eventKey}`, null for the own run) s
 | POST | `/api/me/password` | cookie | `{currentPassword, newPassword}` | `{account, recoveryCode?}` + fresh cookie (other sessions end; `recoveryCode` when the change cleared `mustChangePassword`, #254) |
 | POST | `/api/me/recovery-code` | cookie | `{currentPassword}` | `{recoveryCode}` (replaces the old code; 400 `bad-credentials`; wrong passwords count against the username's sign-in limit) |
 | GET | `/api/event` | none | | `{event, serverTime}`. The announcement (#228) is here only when its audience is `everyone` or `guests` (the browser shows a guests one to guests only); a `signed-in` or `class` one is `null` here and rides on `GET /api/session`. `PUT /api/admin/event` and `GET /api/admin/event` carry it whole. |
-| GET | `/api/leaderboard?caseId=&period=` | none | | `{caseId, period, periodStart, frozen, frozenAt, generatedAt, entries}` (overall without caseId). `period` (#239) is `all` (default, also when omitted), `week` (from Sunday 00:00, the Israeli week) or `month` (from the 1st, 00:00), both in the schedule's time zone; `periodStart` is that instant (null for all time); anything else is a 400. A period board counts only the solves and completions timed from `periodStart`, from the same summaries, so it costs no extra record read per player. The client always sends `caseId` before `period` and omits `period=all`, so every viewer shares one CDN copy per board. Search and "Jump to me" (±5 rows) are cut from this list in the browser: no personalised call. Lists only approved, non-guest players who opted in and solved a stage (in the period). Built from the `globalboard:` markers and those players' `score:` summaries, never from every account or progress record. The summaries keep each solve's time, so the frozen board needs no progress record either. |
+| GET | `/api/leaderboard?caseId=&period=` | none | | `{caseId, period, periodStart, frozen, frozenAt, generatedAt, entries}` (overall without caseId; 404 `unknown-case`, no-store, for a caseId that names no published case). `period` (#239) is `all` (default, also when omitted), `week` (from Sunday 00:00, the Israeli week) or `month` (from the 1st, 00:00), both in the schedule's time zone; `periodStart` is that instant (null for all time); anything else is a 400. A period board counts only the solves and completions timed from `periodStart`, from the same summaries, so it costs no extra record read per player. The client always sends `caseId` before `period` and omits `period=all`, so every viewer shares one CDN copy per board. Search and "Jump to me" (±5 rows) are cut from this list in the browser: no personalised call. Lists only approved, non-guest players who opted in and solved a stage (in the period). Built from the `globalboard:` markers and those players' `score:` summaries, never from every account or progress record. The summaries keep each solve's time, so the frozen board needs no progress record either. |
 
 ### DB-stored case content (#64)
 
@@ -329,8 +333,8 @@ pending sign-ups); its counts load with the console and on Refresh, never on the
 | GET | `/api/admin/accounts` | | `{generatedAt, accounts: UserStats[]}` (every account with stats and rank; `rank` is null until the account solves a stage, #238; cached 2 s). A full scan of accounts and progress: scripts and tests only, the console uses `/api/admin/users`. |
 | GET | `/api/admin/users?q=&kind=&role=&status=&sort=&offset=&limit=` | | `AdminUsersResponse` (#185): `{generatedAt, total, matched, offset, limit, counts, accounts, pending}`. `q` matches part of the username (case-insensitive); `kind` `user`/`guest`, `role` `player`/`author`, `status` `pending`/`approved`/`rejected` (empty = any); `sort` `rank` (default), `newest`, `seen`, `name`; `limit` 1–200 (default 50). `counts` (users, guests, authors, pending, approved, rejected, active24h) cover every account; `pending` is the 50 oldest pending sign-ups. Reads every `account:` and `score:` record (cached 2 s, dropped by any admin write) and only the page's progress records. `UserStats` gains `kind` and `classLimit`. The console fetches it on demand, never on a timer. |
 | POST | `/api/admin/accounts/:id/approve` | `{}` | `{account}` |
-| POST | `/api/admin/accounts/:id/reject` | `{reason?}` (≤ 200 chars, #236) | `{account}` (a ban: the player sees the "not approved" screen and can't sign in again). The reason is stored (`banReason`), audited, and shown to the player: in their own `GET /api/session`/`/api/me` (`account.banReason`) and as `banReason` on the 403 `rejected` of a sign-in with the right password (a wrong password learns nothing). Approving clears it. |
-| PUT | `/api/admin/accounts/:id/username` | `{username}` (#236) | `{account}`: a forced rename. 409 `username-taken` (any case), `reserved`, `guest`; 400 for an invalid name. The new name is claimed in the `username:` index first (conditional write), then the account is saved (conditional), then the old name is released; a lost race releases the new claim (409). Sessions stay; the player signs in with the new name. Audited as `account.rename` with `old -> new`; the leaderboard and the account's class boards are purged. |
+| POST | `/api/admin/accounts/:id/reject` | `{reason?}` (≤ 200 chars, #236) | `{account}` (a ban: it ends every session of the account (`sessionEpoch` + 1), so the player is signed out, and a sign-in then answers 403 `rejected`). The reason is stored (`banReason`), audited, and shown to the player as `banReason` on the 403 `rejected` of a sign-in with the right password (a wrong password learns nothing). Approving clears it. |
+| PUT | `/api/admin/accounts/:id/username` | `{username}` (#236) | `{account}`: a forced rename. 409 `username-taken` (any case), `reserved` (also any `guest-` name), `guest`; 400 for an invalid name. The new name is claimed in the `username:` index first (conditional write), then the account is saved (conditional), then the old name is released; a lost race releases the new claim (409). Sessions stay; the player signs in with the new name. Audited as `account.rename` with `old -> new`; the leaderboard and the account's class boards are purged. |
 | PUT | `/api/admin/accounts/:id/board-visibility` | `{hidden}` (#236) | `{accountId, hiddenFromBoards}`: hides the account from every board (global, per case, class boards and projector) without a ban: it still plays, its `rank` is null. Audited as `account.board-hide` / `account.board-show`; the boards' CDN copies are purged. |
 | GET | `/api/admin/overview` | | `AdminOverview` (#235, `no-store`): `signups` (30 calendar days in the schedule's time zone, users and guests), `accounts` (users, guests, authors, banned, hidden), `active` (last seen within 1/7/30 days), `classes` (active, archived, live events now), `queues` (reviews, vouched resets, author requests, pending sign-ups) and `usage` (function calls this period against 125,000: `ok`, `not-configured`, `not-reported` when Netlify reports 0 on the legacy plan, or `error`), and `release` (#314: `version`, the `build` stamp and `deployedAt` that deploy.sh recorded, and the published public cases with their live `version`; `null` from an older server). Reads account, class and case-meta records and the request queues; never `progress:` or `score:`. Usage comes from the Netlify API only when `NETLIFY_USAGE_TOKEN` is set, at most once an hour (kept in `config:usage`). Fetched when the owner opens the Overview or presses Refresh. |
 | GET | `/api/admin/author-requests` | | `{requests: [{accountId, username, note, createdAt}]}` (#234), oldest first |
@@ -403,7 +407,7 @@ class response is personalised (`no-store`), except the public class board (belo
     fails, the old URL can still be served for at most the cache window: 10 s plus 20 s stale-while-revalidate.
 - **Live progress** (`GET /api/classes/:id/progress?caseId=`, class admins and the site admin, no-store): each
   active member's progress on that case, the same view as the admin Live tab (`AdminProgress`: stage statuses,
-  points, hints, wrong attempts; never the player's own answers or paid content). It reads only the members'
+  points, hints, wrong attempts; never the player's own answers, a revealed stage's answer or paid content). It reads only the members'
   `progress:<caseId>:<member>` records (at most `memberLimit`). Members who haven't opened the case are left out.
   404 `unknown-case` for an unknown one. Without `caseId` (#284) the server picks the case Live opens on: while
   the class event is live, the assigned case with the most event runs (one key listing of the occurrence, no
@@ -427,6 +431,14 @@ class response is personalised (`no-store`), except the public class board (belo
   action (progress, setup-done, answer, hint, reveal-command, reveal, the debrief gate) with the same scoring,
   penalties, rate limit, idempotency and 409 `stale` guards. It never claims `firstblood:` and never writes
   `score:`, so it stays off the global board, My stats, achievements and streaks.
+  - **Help carries over to the own run** (owner decision on C-12): whatever an event run buys or reveals counts in
+    the player's own run of the same case too, on the same stage: hints (up to the number bought), the Explorer tip
+    and a full command add their costs there (and end that stage's clean bonus), and a revealed answer reveals the
+    stage there (0 points, no completion bonus). Only a stage the own run has not finished takes them, so points
+    already earned stay; a locked stage keeps them until it opens, and a stage revealed this way is skipped when
+    the own run moves on. The own run is created if it doesn't exist. The carry-over is a second write after the
+    event-run action has been saved: idempotent, and a failure is logged, never returned. Its score summary
+    (`score:`) is re-derived as after any own-run reveal.
   - **`eventKey`** names one occurrence of the class event: the first 16 hex characters of sha256 over `startsAt`
     as an ISO instant (`server/domain/event-run.ts`). Renaming the event or moving its end or freeze keeps it;
     moving `startsAt` starts a new occurrence, and the earlier records stay stored but no longer count.
@@ -435,8 +447,11 @@ class response is personalised (`no-store`), except the public class board (belo
     run's solves inside the window (the rules above), so a class that played the old way keeps its scores. The
     window, the freeze and the class first-solver bonus apply to both kinds.
   - **On the case page:** while a class event is live on the case, the page asks once (per case and tab) between
-    "Play the event run for <class> (counts on the class board only)" and "Continue your own run", and tells a
-    player who finished the case that the earlier solve doesn't count tonight. The choice lives in
+    "Play the event run for <class> (counts on the class board only)" and "Continue your own run". The card says
+    what "On the board" above means: once opened, the event run takes the own run's place on that class board for
+    the occurrence, including own-run stages solved during the event, and that help bought or answers revealed in it count in the own run too (see "Help carries over"). A
+    finished case opens on its debrief and gets no card; its event chip says only solves made during the event
+    count on the class board. The choice lives in
     sessionStorage (`il.run.<caseId>`); the status line shows "Event run · <class>" with Switch, and cross-tab
     sync ignores progress of another run.
 - **No class admin may reset a password** or see anything of an account beyond its username and (later) its class
@@ -447,7 +462,7 @@ class response is personalised (`no-store`), except the public class board (belo
 
 | Method | Path | Body | Who | Response |
 |---|---|---|---|---|
-| POST | `/api/classes` | `{name}` (1–60 chars) | approved user, site admin | 201 `{class: ClassDetail}`; the creator becomes the active owner admin (the site admin's classes are owned by `admin`, with no member row) |
+| POST | `/api/classes` | `{name}` (1–60 chars; bidi override and isolate controls U+202A–202E, U+2066–2069 are dropped, as in event names) | approved user, site admin | 201 `{class: ClassDetail}`; the creator becomes the active owner admin (the site admin's classes are owned by `admin`, with no member row) |
 | GET | `/api/classes` | | any player | `{classes: ClassSummary[]}`, mine, from `memberof:` (sorted by name); active memberships of active classes carry `glance` (#231); every active membership also carries `memberCount` (members and requests, what the cap counts) and `ownerName` (null for the site owner or a deleted account), #241 |
 | POST | `/api/classes/join` | `{code}` | approved user | `{class: ClassSummary}` |
 | POST | `/api/classes/lookup` | `{code}` | anyone (no session) | `{invite: {name, ownerName}}` (#226): what the join link names before sign-in. Only the class name and the owner's username (null for the site's own class or a deleted owner), never members, codes or settings. `no-store`. 404 for an unknown or archived code; misses are limited to 60 per IP per hour in their own bucket (never the join limit, so a classroom that opened a stale link can still join), and every lookup counts toward 300 per IP per hour (429 `rate-limited`) |

@@ -43,6 +43,7 @@ const en = {
   lbEmptyMonth: "No scores this month yet. Solve a stage to appear here.",
   lbUnrankedWeek: "No points this week yet: solve a stage to get on this board.",
   lbUnrankedMonth: "No points this month yet: solve a stage to get on this board.",
+  lbUnrankedClassAdmin: "Class admins are left off this board. To rank them, turn on “Rank class admins on the class board” in the class settings.",
   // #245: the player's own row shows points the cached board hasn't counted yet
   lbUpdating: "updating…",
 };

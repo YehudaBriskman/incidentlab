@@ -8,6 +8,7 @@ import { confirm } from "../lib/overlay";
 import { playErrorText, recoverFromWrite } from "../lib/errors";
 import { handleAuthLoss } from "../lib/auth-loss";
 import { isCleanSoFar } from "./toolbox";
+import { tipCostOf } from "../lib/stage-costs";
 import { stageProgress } from "./caseParts";
 import { TP } from "../i18n/strings-play";
 
@@ -27,14 +28,15 @@ export function tipOffer({ caseId, id, q, progress, onProgress }: TipInput): Chi
   const stage = stageProgress(progress, id);
   if (q.stage?.hasExplorerTip !== true || boughtTip(progress, id) !== null || stage?.status !== "active") return null;
   const errorEl = h("p", { class: "form-error", role: "alert" });
-  const button = h("button", { type: "button", class: "btn btn-sm btn-reveal q-tip-buy" }, TP().tipBuy(SCORING.EXPLORER_TIP_COST));
+  const cost = tipCostOf(q.stage); // per stage (audit D-04)
+  const button = h("button", { type: "button", class: "btn btn-sm btn-reveal q-tip-buy" }, TP().tipBuy(cost));
   button.addEventListener("click", () => {
     errorEl.textContent = "";
     const charged: { progress: ProgressView | null } = { progress: null };
     confirm({
       title: TP().tipTitle,
-      body: TP().cmdPrompt(SCORING.EXPLORER_TIP_COST, QUESTION_ORDER.indexOf(id) + 1, SCORING.CLEAN_BONUS, isCleanSoFar(stage)),
-      confirmLabel: TP().cmdConfirm(SCORING.EXPLORER_TIP_COST),
+      body: TP().cmdPrompt(cost, QUESTION_ORDER.indexOf(id) + 1, SCORING.CLEAN_BONUS, isCleanSoFar(stage)),
+      confirmLabel: TP().cmdConfirm(cost),
       run: async () => {
         charged.progress = await revealTip(caseId, id);
       },

@@ -151,13 +151,13 @@ test("trash entries expire after 7 days", async () => {
   assert.equal((TrashResponseSchema.parse(await (await harness.admin("/admin/trash")).json())).entries.length, 0);
 });
 
-test("a rejected player keeps the session and sees the rejected state", async () => {
+test("a ban ends the player's sessions; sign-in then shows the rejected state (audit C-08)", async () => {
   const harness = createHarness();
   const { player, id } = await approved(harness, "Rejectee");
   await harness.admin(`/admin/accounts/${id}/reject`, { body: {} });
-  const me = await player.json(await player.call("/me"), AccountResponseSchema);
-  assert.equal(me.account.status, "rejected");
-  await expectStatus(player.call("/cases/alpha/progress"), 403, "rejected");
+  await expectStatus(player.call("/me"), 401);
+  await expectStatus(player.call("/cases/alpha/progress"), 401);
+  await expectStatus(player.call("/auth/login", { body: { username: "Rejectee", password: "password1" } }), 403, "rejected");
   const list = await player.json(await harness.admin("/admin/accounts"), AdminAccountsResponseSchema);
   assert.equal(list.accounts[0]?.status, "rejected");
 });

@@ -16,8 +16,8 @@ import {
 import { caseSummaries, caseSummary } from "../content/load";
 import { ApiError, fetchLeaderboard } from "../lib/api";
 import { boardPollDecision, boardSignature } from "../lib/boardPoll";
-import { nearWindow, searchEntries } from "../lib/boardView";
-import { fetchClassBoard } from "../lib/class-api";
+import { nearWindow, searchEntries, unrankedReason } from "../lib/boardView";
+import { cachedMyClasses, fetchClassBoard } from "../lib/class-api";
 import { ownGains, withOwnGains } from "../lib/own-score";
 import { TC } from "../i18n/strings-classes";
 import { dataTable, type Column } from "../components/dataTable";
@@ -150,6 +150,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
       if (nextKey === myKey && canPlay(account) === canPlay(me)) return;
       me = account;
       myKey = nextKey;
+      if (boardClassId !== null) learnClassRole(boardClassId);
       drawOptIn();
       if (lastRaw !== null && root.contains(body)) drawTable(withMine(lastRaw)); // the raw answer: never merge twice
     },
@@ -285,6 +286,8 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
   };
   const applyClass = (data: ClassBoardResponse): void => {
     classCases = data.caseIds;
+    boardClassId = data.classId;
+    learnClassRole(data.classId);
     classEvent = asLiveEvent(data.event);
     if (!embedded && className !== data.className) {
       headingEl.textContent = data.className; // textContent only: a class admin chose it
@@ -294,6 +297,25 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
     className = data.className;
     syncClassOptions();
     drawEvent();
+  };
+  /** The signed-in player's role in this board's class (from the cached My classes list), for the unranked note. */
+  let myClassRole: "admin" | "member" | null = null;
+  let boardClassId: string | null = null;
+  let roleAskedFor: string | null = null;
+  const learnClassRole = (classId: string): void => {
+    const account = me;
+    if (!canPlay(account) || roleAskedFor === `${account.id}:${classId}`) return;
+    roleAskedFor = `${account.id}:${classId}`;
+    void cachedMyClasses(account.id).then(
+      (classes) => {
+        const membership = classes.find((c) => c.id === classId)?.membership;
+        const role = membership?.status === "active" ? membership.role : null;
+        if (role === myClassRole) return;
+        myClassRole = role;
+        if (lastRaw !== null && root.contains(body)) drawTable(withMine(lastRaw));
+      },
+      () => undefined,
+    );
   };
   let lastFrozen: string | null | undefined; // undefined = not drawn yet
   let lastData: LeaderboardResponse | null = null;
@@ -373,6 +395,9 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
     );
   };
 
+  const unrankedNote = (reason: ReturnType<typeof unrankedReason>): string =>
+    reason === "class-admin" ? TB().lbUnrankedClassAdmin : reason === "week" ? TB().lbUnrankedWeek : reason === "month" ? TB().lbUnrankedMonth : TO().lbUnrankedRow;
+
   /** The signed-in player below the list: their real row when it's past the cut, or "not ranked yet". */
   const meRow = (data: LeaderboardResponse, shown: readonly LeaderboardEntry[], overall: boolean): HTMLElement | null => {
     if (myKey === null || me === null || projector) return null;
@@ -388,7 +413,7 @@ export function renderLeaderboard(root: HTMLElement, query: URLSearchParams, opt
       h(
         "td",
         { class: "lb-unranked-note", colspan: String(span) },
-        data.period === "week" ? TB().lbUnrankedWeek : data.period === "month" ? TB().lbUnrankedMonth : TO().lbUnrankedRow,
+        unrankedNote(unrankedReason({ classBoard: board !== null, classRole: myClassRole, period: data.period })),
       ),
     );
   };

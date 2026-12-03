@@ -7,6 +7,7 @@ import { summarize } from "../../shared/catalog.ts";
 import type { CatalogEntry } from "../../shared/catalog.ts";
 import type { CaseContent, CaseLang, CaseMeta, CaseSealed, EvidenceEntry } from "../../shared/case-records.ts";
 import { QuestionIdSchema } from "../../shared/contract.ts";
+import type { QuestionId } from "../../shared/contract.ts";
 import { AppError } from "../domain/types.ts";
 import type { CaseRepository } from "../repositories/case-repository.ts";
 import { mapWithConcurrency } from "../repositories/KvStore.ts";
@@ -37,24 +38,70 @@ const isPublic = (l: Live): boolean => isPublicVersion(l.meta, l.version);
 
 const notFound = (): AppError => new AppError(404, "case not found", { code: "not-found" });
 
-/** The public form of a case's content: the Explorer tips are paid, so only whether each stage has one. */
-const withoutTips = (content: CaseContent): CaseContent => ({
+/**
+ * The public form of a case's content: the Explorer tips are paid, so only whether each stage has one. That flag
+ * comes from the sealed tips (`tipIds`), never from the localized text alone, so a stage offers a tip exactly when
+ * the server can sell it, in either language (audit E9).
+ */
+const withoutTips = (content: CaseContent, tipIds: ReadonlySet<string>): CaseContent => ({
   ...content,
-  questions: content.questions.map((q) =>
-    q.stage ? { ...q, stage: { ...q.stage, explorerTip: "", hasExplorerTip: q.stage.explorerTip !== "" } } : q),
+  questions: content.questions.map((q) => {
+    // The success note is sealed too (audit D-01): it can give the stage's answer away. The game API hands it out in
+    // `progress.unlocked.notes` once the stage is finished.
+    const sealed = { ...q, successNote: "" };
+    return q.stage ? { ...sealed, stage: { ...q.stage, explorerTip: "", hasExplorerTip: tipIds.has(q.id) } } : sealed;
+  }),
 });
 
-/** The tips by question, for the sealed part. */
+/** The success notes by question, for the sealed part (English, with the Hebrew text when the case has one). */
+const notesOf = (en: CaseContent, he: CaseContent | null): NonNullable<CaseSealed["notes"]> => {
+  const notes: NonNullable<CaseSealed["notes"]> = {};
+  for (const q of en.questions) {
+    const id = QuestionIdSchema.safeParse(q.id);
+    const heText = he?.questions.find((o) => o.id === q.id)?.successNote ?? "";
+    if (!id.success || (q.successNote === "" && heText === "")) continue;
+    notes[id.data] = { en: q.successNote || heText, he: heText || null };
+  }
+  return notes;
+};
+
+/** The tips by question, for the sealed part: a stage has one when either language has its text. */
 const tipsOf = (en: CaseContent, he: CaseContent | null): NonNullable<CaseSealed["tips"]> => {
   const tips: NonNullable<CaseSealed["tips"]> = {};
   for (const q of en.questions) {
     const id = QuestionIdSchema.safeParse(q.id);
-    const text = q.stage?.explorerTip ?? "";
-    if (!id.success || text === "") continue;
-    tips[id.data] = { en: text, he: he?.questions.find((o) => o.id === q.id)?.stage?.explorerTip || null };
+    const enText = q.stage?.explorerTip ?? "";
+    const heText = he?.questions.find((o) => o.id === q.id)?.stage?.explorerTip ?? "";
+    if (!id.success || (enText === "" && heText === "")) continue;
+    // An English player gets the Hebrew text when only Hebrew has one, as hints fall back the other way.
+    tips[id.data] = { en: enText || heText, he: heText || null };
   }
   return tips;
 };
+
+/** Which stages list each toolbox item in their `stage.tools` (English content: the ids are the same in both). */
+const toolStagesOf = (en: CaseContent): NonNullable<CaseSealed["toolStages"]> => {
+  const owners: Record<string, QuestionId[]> = {};
+  for (const q of en.questions) {
+    const id = QuestionIdSchema.safeParse(q.id);
+    if (!id.success) continue;
+    for (const tool of q.stage?.tools ?? []) owners[tool] = [...(owners[tool] ?? []), id.data];
+  }
+  return owners;
+};
+
+/** The stages' own tip costs (audit D-04), from the English content (a cost is the same in every language). */
+const tipCostsOf = (en: CaseContent): NonNullable<CaseSealed["tipCosts"]> => {
+  const costs: NonNullable<CaseSealed["tipCosts"]> = {};
+  for (const q of en.questions) {
+    const id = QuestionIdSchema.safeParse(q.id);
+    const cost = q.stage?.tipCost;
+    if (id.success && cost !== undefined) costs[id.data] = cost;
+  }
+  return costs;
+};
+
+const tipIdsOf = (en: CaseContent, he: CaseContent | null): ReadonlySet<string> => new Set(Object.keys(tipsOf(en, he)));
 
 export class CaseService {
   private readonly cases: CaseRepository;
@@ -122,13 +169,14 @@ export class CaseService {
     const found = await this.liveVersion(id);
     if (!found) throw notFound();
     const { meta, version } = found;
-    if (lang !== "en" && meta.langs.includes(lang)) {
-      const localized = await this.cases.getContent(id, version, lang);
-      if (localized) return { meta, version, lang, content: withoutTips(localized) };
-    }
-    const en = await this.cases.getContent(id, version, "en");
+    const [en, he] = await Promise.all([
+      this.cases.getContent(id, version, "en"),
+      meta.langs.includes("he") ? this.cases.getContent(id, version, "he") : null,
+    ]);
     if (!en) throw notFound();
-    return { meta, version, lang: "en", content: withoutTips(en) };
+    const tipIds = tipIdsOf(en, he);
+    if (lang === "he" && he) return { meta, version, lang, content: withoutTips(he, tipIds) };
+    return { meta, version, lang: "en", content: withoutTips(en, tipIds) };
   }
 
   /** Server-only: answers, hint texts, commands and debriefs of the live version, public or private (null when not published). */
@@ -141,7 +189,7 @@ export class CaseService {
       this.cases.getContent(id, version, "en"),
       meta.langs.includes("he") ? this.cases.getContent(id, version, "he") : null,
     ]);
-    return sealed && en ? { ...sealed, tips: tipsOf(en, he) } : sealed;
+    return sealed && en ? { ...sealed, tips: tipsOf(en, he), notes: notesOf(en, he), toolStages: toolStagesOf(en), tipCosts: tipCostsOf(en) } : sealed;
   }
 
   /** The evidence file list of a published public version; 404 otherwise. */

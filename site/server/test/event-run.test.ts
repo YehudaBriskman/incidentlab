@@ -307,3 +307,66 @@ test("a progress reset clears event runs of that case, and the weekly sweep drop
   assert.equal((await sweep.run({ apply: true })).oldEventRuns, 1);
   assert.deepEqual(await keysOf(kv, "eventprogress:"), []);
 });
+
+test("what an event run buys or reveals also counts in the own run (owner decision C-12)", async () => {
+  const { seed, at } = setup();
+  const ada = await seed("Ada");
+  const bob = await seed("Bob");
+  const cls = await classWith(ada, [bob]);
+  at("2026-12-01T18:30:00Z");
+  const run = { classId: cls.id };
+  // Own run: q1 solved before the event run opens; q2 active.
+  await expectStatus(bob.call("/cases/alpha/setup-done", { body: {} }), 200);
+  await expectStatus(bob.call("/cases/alpha/answer", { body: { questionId: "q1", answer: "alpha-a1" } }), 200);
+  const ownBefore = await progressOf(bob.call("/cases/alpha/progress"));
+
+  await expectStatus(bob.call("/cases/alpha/setup-done", { body: { run } }), 200);
+  // q1 in the event run: a hint, the command; the own run's q1 is already solved, so its points stay.
+  await expectStatus(bob.call("/cases/alpha/hint", { body: { questionId: "q1", run } }), 200);
+  await expectStatus(bob.call("/cases/alpha/answer", { body: { questionId: "q1", answer: "alpha-a1", run } }), 200);
+  // q2 in the event run: two hints and a command carry to the own run's active q2.
+  await expectStatus(bob.call("/cases/alpha/hint", { body: { questionId: "q2", run } }), 200);
+  await expectStatus(bob.call("/cases/alpha/hint", { body: { questionId: "q2", run } }), 200);
+  await expectStatus(bob.call("/cases/alpha/reveal-command", { body: { toolId: "grep-5xx", run } }), 200);
+  await expectStatus(bob.call("/cases/alpha/hint", { body: { questionId: "q2", run, expectedHint: 1 } }), 409, "stale"); // a retry adds nothing
+  // q2 revealed in the event run, then q3 too: the own run's q2 (active) and q3 (locked) are revealed there.
+  await expectStatus(bob.call("/cases/alpha/reveal", { body: { questionId: "q2", run } }), 200);
+  await expectStatus(bob.call("/cases/alpha/reveal", { body: { questionId: "q3", run } }), 200);
+
+  const own = await progressOf(bob.call("/cases/alpha/progress"));
+  assert.deepEqual(own.stages.q1, ownBefore.stages.q1, "a stage the own run already solved keeps its points");
+  assert.equal(own.stages.q2.status, "revealed");
+  assert.equal(own.stages.q2.hintsRevealed, 2);
+  assert.equal(own.stages.q2.commandsRevealed, 1);
+  assert.equal(own.commandsRevealed["grep-5xx"], "q2");
+  assert.equal(own.stages.q2.revealedAnswer, "a2");
+  assert.equal(own.stages.q3.status, "revealed", "the event run's reveal of q3 reveals it in the own run too");
+  assert.equal(own.stages.q4.status, "active", "the own run goes on at the first stage still open");
+  assert.equal(own.completionBonus, 0);
+  assert.equal(own.score, ownBefore.score, "revealed stages score 0");
+  assert.deepEqual(own.unlocked.hints.q2?.length, 2, "the carried hints are readable in the own run");
+});
+
+test("event-run purchases reach an own run not yet started, and setup opens the first stage still open (C-12)", async () => {
+  const { seed, at } = setup();
+  const ada = await seed("Ada");
+  const bob = await seed("Bob");
+  const cls = await classWith(ada, [bob]);
+  at("2026-12-01T18:30:00Z");
+  const run = { classId: cls.id };
+  await expectStatus(bob.call("/cases/alpha/setup-done", { body: { run } }), 200);
+  await expectStatus(bob.call("/cases/alpha/reveal", { body: { questionId: "q1", run } }), 200);
+  await expectStatus(bob.call("/cases/alpha/hint", { body: { questionId: "q2", run } }), 200);
+  // The own run was never opened: it now exists, with q1 revealed and q2's hint waiting.
+  const before = await progressOf(bob.call("/cases/alpha/progress"));
+  assert.equal(before.setupDoneAt, null);
+  assert.equal(before.stages.q1.status, "revealed");
+  assert.equal(before.stages.q2.status, "locked");
+  assert.equal(before.stages.q2.hintsRevealed, 1);
+  const started = await progressOf(bob.call("/cases/alpha/setup-done", { body: {} }));
+  assert.equal(started.stages.q1.status, "revealed");
+  assert.equal(started.stages.q2.status, "active", "setup opens the first stage still open");
+  const solved = AnswerResponseSchema.parse(await (await bob.call("/cases/alpha/answer", { body: { questionId: "q2", answer: ALL_ANSWERS[0] } })).json());
+  assert.equal(solved.progress.stages.q2.breakdown?.hints, -10, "the carried hint is charged");
+  assert.equal(solved.progress.stages.q2.breakdown?.clean, 0);
+});

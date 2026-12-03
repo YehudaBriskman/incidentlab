@@ -54,6 +54,11 @@ for (const file of caseFiles) {
   }
   const paid = [];
   for (const q of data.questions ?? []) for (const h of q.hints ?? []) if (h.text) paid.push([`hint ${q.id}`, h.text]);
+  // Sealed like paid content: the success note can give an answer away (audit D-01), the Explorer tip is bought.
+  for (const q of data.questions ?? []) {
+    if (typeof q.successNote === "string") paid.push([`successNote ${q.id}`, q.successNote]);
+    if (typeof q.stage?.explorerTip === "string") paid.push([`explorerTip ${q.id}`, q.stage.explorerTip]);
+  }
   for (const s of data.toolbox ?? []) for (const it of s.items ?? []) {
     if (it.command) paid.push([`command ${it.id}`, it.command]);
     if (it.powershell) paid.push([`powershell ${it.id}`, it.powershell]);
