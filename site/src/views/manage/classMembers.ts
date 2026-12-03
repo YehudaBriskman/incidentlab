@@ -401,7 +401,8 @@ export function createClassMembersPanel(opts: ClassMembersOptions): ClassMembers
     // Members are the players (#284): the count Live's "of n members" uses; admins have their own tile.
     setChildren(
       tilesEl,
-      tile(TC().tileMembers, fmtInt(active.length - admins), limit === null ? undefined : TC().tileMembersSub(limit)),
+      // B-06: the tile says "Students" (admins are not counted), and its context line the places the cap counts.
+      tile(TC().tileMembers, fmtInt(active.length - admins), limit === null ? undefined : TC().tileMembersSub(active.length + pending.length, limit)),
       tile(TC().tileAdmins, fmtInt(admins)),
       tile(TC().tileRequests, fmtInt(pending.length)),
       tile(TC().tileJoin, opts.joinMode() === "approval" ? TC().joinByApproval : TC().joinByCode),

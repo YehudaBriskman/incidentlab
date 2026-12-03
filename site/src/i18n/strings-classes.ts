@@ -199,12 +199,12 @@ const en = {
   declineBody: "They can ask again with the code.",
   declineConfirm: (name: string) => `Decline ${name}`,
   you: "you",
-  tileMembers: "Members",
-  tileMembersSub: (limit: number) => `of ${limit}, counting requests`,
+  tileMembers: "Students",
+  tileMembersSub: (used: number, limit: number) => `${used} of ${limit} places used (everyone in the class and the requests)`,
   tileAdmins: "Admins",
   tileRequests: "Requests",
   membersSummary: (members: number, requests: number) =>
-    `${plural("en", members, { one: "# member", other: "# members" })} · ${plural("en", requests, { one: "# request", other: "# requests" })}`,
+    `${plural("en", members, { one: "# student", other: "# students" })} · ${plural("en", requests, { one: "# request", other: "# requests" })}`,
   // assigned cases
   casesHint: "Pick the cases that count on the class board. With none picked, any public case counts.",
   casesLegend: "Cases on the board",
