@@ -155,6 +155,10 @@ const en = {
   exMaximizeHelp: "Hides everything but the log and the active filters. Escape restores the layout.",
   exQuickFilter: "Quick filter",
   exBrowseFiles: "Browse files",
+  // the pack's notes for AI assistants (#336): not evidence, so not in the file list; one link opens AGENTS.md
+  exAboutPack: "About this pack (notes for AI assistants)",
+  exAboutPackFormat: "Notes for AI assistants",
+  exAboutPackDesc: "Not evidence. The pack asks AI assistants to coach you, not to give you the answers.",
   exEmptyDesk: "Choose an evidence file from the list beside the log.",
   exRemoveFilter: (label: string): string => `Remove filter: ${label}`,
   exStep: "Step {n}",

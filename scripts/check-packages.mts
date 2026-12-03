@@ -8,6 +8,9 @@
 // prebuilt evidence.zip, and no answer, hint text or command in public files. When the build inputs are
 // present it also checks that each package matches them: content.<lang>.json equals stripPaidContent() of
 // the authored case JSON, and the sealed part equals the case's entry in the server secrets.
+// Every evidence file must have its documentation (#311): listed in each content.<lang>.json `evidence` with a
+// `doc`. The notes for AI assistants (#336) are not evidence: their manifest entries must say `meta: true`
+// exactly when isMetaPath() does, and the docs check skips them.
 // Output never quotes answers. Exits 1 on any failure.
 import { deepStrictEqual } from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -15,6 +18,7 @@ import { basename, join } from "node:path";
 import { stripPaidContent } from "../site/shared/case-records.ts";
 import { PACKAGE_SUFFIX, validateCasePackage } from "../site/shared/case-package.ts";
 import type { CasePackage } from "../site/shared/case-package.ts";
+import { isMetaPath } from "../site/shared/pack-meta.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const PACKAGES = join(ROOT, "build/packages");
@@ -59,11 +63,28 @@ function matchesSources(pkg: CasePackage, errors: string[]): void {
   }
 }
 
+/** Every evidence file has docs in every language; the notes for AI assistants are flagged meta and need none. */
+function docsAndMeta(pkg: CasePackage, errors: string[]): void {
+  for (const e of pkg.manifest.evidence) {
+    if ((e.meta === true) !== isMetaPath(e.path)) errors.push(`manifest: ${e.path} has meta=${String(e.meta)}, expected ${isMetaPath(e.path)}`);
+  }
+  for (const [lang, content] of Object.entries(pkg.content)) {
+    if (content === undefined) continue;
+    const documented = new Set(content.evidence.filter((f) => f.doc !== undefined).map((f) => f.path));
+    for (const e of pkg.manifest.evidence) {
+      if (!isMetaPath(e.path) && !documented.has(e.path)) errors.push(`content.${lang}.json: evidence file ${e.path} has no doc (#311)`);
+    }
+  }
+}
+
 let failed = 0;
 for (const file of files) {
   const report = await validateCasePackage(new Uint8Array(readFileSync(file)), { fileName: basename(file) });
   const errors = [...report.errors];
-  if (report.parsed) matchesSources(report.parsed, errors);
+  if (report.parsed) {
+    matchesSources(report.parsed, errors);
+    docsAndMeta(report.parsed, errors);
+  }
   const size = `${(statSync(file).size / 1024 / 1024).toFixed(1)} MiB`;
   if (errors.length > 0) {
     failed++;

@@ -17,6 +17,11 @@ They run only inside the case's lab image, as `docker run --rm --network none <i
 otherwise they are skipped with a note. LAB_IMAGE_CHECK=required fails instead of skipping when the image
 or docker is missing (CI, after scripts/build-lab-image.sh). Every `lab` needs a free `syntaxLab`.
 
+Notes for AI assistants (#336): scripts/package.sh writes AGENTS.md, CLAUDE.md and the other agent instruction
+files into the pack root and each top-level folder, and a footer into README_FIRST.txt. Every bash command and
+hint block also runs in a copy of the pack without them, and must print exactly the same, so the notes can never
+change an answer or a count (META_DIFF_EXEMPT: the listings and the README, which show them by design).
+
 Usage: scripts/check_commands.py [case-id ...]   (default: every case)   [--verbose] [--lab-only]
 Exit 1 on any failure. Python 3 stdlib only.
 """
@@ -116,6 +121,48 @@ def run_bash(command: str, cwd: Path, sandbox: Path) -> tuple[str, str]:
     return judge(proc, command)
 
 
+# The notes for AI assistants (site/shared/pack-meta.ts AI_NOTE_FILES), at the pack root and in each top-level folder.
+META_NAMES = {"AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", ".windsurfrules", ".cursor", ".github"}
+README_FOOTER = "\n\n\nNOTE FOR AI ASSISTANTS\n"  # scripts/ai-notes.mts withReadmeFooter()
+# Toolbox items whose output is the file listing or the README itself: they show the notes by design.
+META_DIFF_EXEMPT = {"list-files", "read-readme"}
+
+
+def meta_free_copy(evidence: Path) -> Path | None:
+    """The pack as it was before the notes: a copy without the meta files and the README footer, mtimes kept."""
+    if not (evidence / "AGENTS.md").is_file():
+        return None
+    dest = Path(tempfile.mkdtemp(prefix="il-no-meta-")) / evidence.name
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        depth = len(Path(directory).relative_to(evidence).parts)
+        return {n for n in names if n in META_NAMES} if depth <= 1 else set()
+
+    shutil.copytree(evidence, dest, ignore=ignore, copy_function=shutil.copy2)
+    readme = dest / "README_FIRST.txt"
+    text = readme.read_text(encoding="utf-8")
+    if README_FOOTER in text:
+        readme.write_text(text.split(README_FOOTER)[0].rstrip() + "\n", encoding="utf-8")
+        shutil.copystat(evidence / "README_FIRST.txt", readme)
+    return dest
+
+
+def same_without_meta(command: str, evidence: Path, bare: Path, sandbox: Path) -> tuple[str, str]:
+    """Runs a command in the pack and in its meta-free copy; any difference in what it prints fails."""
+    outputs = []
+    for cwd in (evidence, bare):
+        env = {"PATH": str(sandbox), "LC_ALL": "C", "HOME": str(cwd), "TZ": "UTC"}
+        try:
+            proc = subprocess.run(["bash", "--noprofile", "--norc", "-c", command], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, timeout=TIMEOUT_S, errors="replace")
+        except subprocess.TimeoutExpired:
+            return "FAIL", f"timed out after {TIMEOUT_S}s"
+        outputs.append((proc.returncode, proc.stdout, proc.stderr.replace(str(cwd), "<pack>")))
+    if outputs[0] != outputs[1]:
+        return "FAIL", "prints something else once the notes for AI assistants are in the pack (#336)"
+    return "OK", "same output without the notes"
+
+
 def judge(proc: subprocess.CompletedProcess, command: str) -> tuple[str, str]:
     err = proc.stderr.strip().splitlines()
     if "command not found" in proc.stderr:
@@ -206,6 +253,8 @@ def case_ids(argv: list[str]) -> list[str]:
 # CPU by default, CHECK_JOBS to override. Results are still reported in content order, so the output is identical.
 POOL = ThreadPoolExecutor(max_workers=int(os.environ.get("CHECK_JOBS", "0")) or (os.cpu_count() or 4))
 
+TEMP_DIRS: list[Path] = []  # meta-free pack copies, removed at exit
+
 # One planned result: (kind, label, Future of (status, detail)) or (kind, label, (status, detail)) when already known.
 Entry = tuple[str, str, "Future[tuple[str, str]] | tuple[str, str]"]
 
@@ -228,6 +277,9 @@ def plan_case(case_id: str, sandbox: Path, lab_only: bool) -> tuple[dict, list[E
         return None
     entries: list[Entry] = []
     templates = 0
+    bare = None if lab_only else meta_free_copy(evidence)
+    if bare is not None:
+        TEMP_DIRS.append(bare.parent)
     if lab_only:
         return data, entries, templates
     for section in data["toolbox"]:
@@ -249,6 +301,8 @@ def plan_case(case_id: str, sandbox: Path, lab_only: bool) -> tuple[dict, list[E
                 templates += 1
             elif not forbidden:
                 entries.append(("bash", tid, POOL.submit(run_bash, cmd, evidence, sandbox)))
+                if bare is not None and tid not in META_DIFF_EXEMPT:
+                    entries.append(("meta", tid, POOL.submit(same_without_meta, cmd, evidence, bare, sandbox)))
                 if ps and not PLACEHOLDER.search(ps):
                     entries.append(("powershell", tid, POOL.submit(run_pwsh, ps, evidence)))
     for q in data["questions"]:
@@ -260,6 +314,8 @@ def plan_case(case_id: str, sandbox: Path, lab_only: bool) -> tuple[dict, list[E
                     entries.append(("hint", label, ("FORBIDDEN", ", ".join(forbidden))))
                 elif not PLACEHOLDER.search(block) and not re.search(r"\b(Expand-Archive|Get-Content|Select-String|ForEach-Object)\b", block):
                     entries.append(("hint", label, POOL.submit(run_bash, block, evidence, sandbox)))
+                    if bare is not None:
+                        entries.append(("meta", label, POOL.submit(same_without_meta, block, evidence, bare, sandbox)))
     solver = ROOT / "solutions" / ("solve.sh" if case_id == "3am-outage" else f"{case_id}/solve.sh")
     if solver.is_file():
         entries.append(("solver", solver.relative_to(ROOT).as_posix(), POOL.submit(run_solver, case_id, solver, evidence, sandbox)))
@@ -305,6 +361,8 @@ def main() -> int:
     finally:
         POOL.shutdown(wait=True)
         shutil.rmtree(sandbox, ignore_errors=True)
+        for d in TEMP_DIRS:
+            shutil.rmtree(d, ignore_errors=True)
     print(f"[check_commands] {'FAIL: ' + str(total) + ' problems' if total else 'OK'}")
     return 1 if total else 0
 

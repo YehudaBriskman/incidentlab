@@ -67,6 +67,8 @@ banner "Package cases                (scripts/make_package.py -> build/packages/
 banner "Check packages               (scripts/check-packages.mts)"
 (cd site && { [[ -d node_modules ]] || npm ci || npm install; })
 node --experimental-strip-types scripts/check-packages.mts
+banner "Check: notes for AI assistants match content-ai/coach-policy.md (scripts/ai-notes.mts --check)"
+node --experimental-strip-types scripts/ai-notes.mts --check
 
 banner "Check: aiCoach lines carry no answer or paid detail (scripts/check-ai-coach.mts)"
 node --experimental-strip-types scripts/check-ai-coach.mts
