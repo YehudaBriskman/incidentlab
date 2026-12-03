@@ -19,7 +19,7 @@ import { formatTimeOfDay } from "../lib/time";
 import { TS } from "../i18n/strings-shell";
 import { BRAND_NAME, brandLockup, brandMark } from "../components/brand";
 import { routeSkeleton } from "../shell/skeleton";
-import { markWelcomePending, takeWelcome } from "../lib/welcome-flag";
+import { markWelcomePending, takeWelcome, welcomePending } from "../lib/welcome-flag";
 
 /**
  * A form's eyebrow: the page it gates, or on the sign-in page itself the brand lockup with the tagline under it
@@ -57,11 +57,21 @@ function localStore(): Storage | null {
 
 /**
  * The first-run welcome (#332), once after a sign-up made here. A navigation that onReady started closes overlays
- * when the router runs, so the welcome opens after that route, not before.
+ * when the router runs, so the welcome opens after that route, not before. It opens only if the player is still on
+ * that page when its code has loaded; otherwise it stays pending for the next plain page the gate lets through.
  */
 function maybeWelcome(account: AccountView, hashBefore: string): void {
-  if (!takeWelcome(localStore(), account.id)) return;
-  const open = (): void => void import("./welcome").then((m) => m.openWelcome()).catch(() => undefined);
+  const store = localStore();
+  if (!welcomePending(store, account.id)) return;
+  const open = (): void => {
+    const target = window.location.hash;
+    void import("./welcome")
+      .then((m) => {
+        if (window.location.hash !== target || !takeWelcome(store, account.id)) return;
+        return m.openWelcome();
+      })
+      .catch(() => undefined);
+  };
   if (window.location.hash === hashBefore) open();
   else window.addEventListener("hashchange", () => window.setTimeout(open, 0), { once: true });
 }
