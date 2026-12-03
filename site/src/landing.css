@@ -314,6 +314,9 @@
 @media (prefers-reduced-motion: no-preference) {
   /* the hero's log fades in, line by line, once (time-based; it is decorative and moves nothing) */
   :root:not([data-motion="reduce"]) .lp-hero-log-line { animation: lp-fade-in 1.2s var(--ease-standard) calc(200ms + var(--i, 0) * 70ms) both; }
+  /* the hero is in view at load, so its parts fade in on load (time-based), staggered; opacity
+     only, so the static hero in index.html is replaced with nothing moving (CLS stays 0) */
+  :root:not([data-motion="reduce"]) .lp-in { animation: lp-fade-in 0.7s var(--ease-standard) calc(60ms + var(--i, 0) * 80ms) both; }
 
   @supports (animation-timeline: view()) {
     :root:not([data-motion="reduce"]) .lp-rv {
