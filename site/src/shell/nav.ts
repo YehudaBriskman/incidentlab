@@ -179,7 +179,7 @@ export function mountNav(el: HTMLElement): void {
     updateSettings({ navCollapsed: !loadSettings().navCollapsed });
     collapseBtn?.focus();
   });
-  const a11y = h("a", { class: "nav-foot-link", href: "/accessibility.html" });
+  const a11y = h("a", { class: "nav-foot-link", href: "#/accessibility" });
   // #225: who runs this and what it stores, one tap from every page
   const about = h("a", { class: "nav-foot-link", href: "#/about" });
   const privacy = h("a", { class: "nav-foot-link", href: "#/privacy" });

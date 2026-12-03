@@ -76,6 +76,7 @@ function crumbsFor(parts: readonly string[]): Crumb[] {
   if (section === "about") return [homeCrumb, { label: TS().navAbout }];
   if (section === "privacy") return [homeCrumb, { label: TS().navPrivacy }];
   if (section === "terms") return [homeCrumb, { label: TS().navTerms }];
+  if (section === "accessibility") return [homeCrumb, { label: TS().a11yStatement }];
   if (section === "login") return [homeCrumb, { label: TS().crumbSignIn }];
   if (section === "signup") return [homeCrumb, { label: TS().crumbSignUp }];
   // #221: the review queue sits inside the platform console

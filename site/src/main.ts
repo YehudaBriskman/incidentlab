@@ -422,9 +422,14 @@ function route(): void {
     }
     // #225: the static About and Privacy pages (no API calls).
     // #336: the Terms of Use, beside them.
-    if ((parts[0] === "about" || parts[0] === "privacy" || parts[0] === "terms") && parts.length === 1) {
+    // The accessibility statement too (was the standalone public/accessibility.html, now a redirect here).
+    if ((parts[0] === "about" || parts[0] === "privacy" || parts[0] === "terms" || parts[0] === "accessibility") && parts.length === 1) {
       const which = parts[0];
-      lazyView(() => import("./views/pages").then((m): View => (which === "about" ? m.aboutView : which === "privacy" ? m.privacyView : m.termsView)));
+      lazyView(() =>
+        import("./views/pages").then(
+          (m): View => (which === "about" ? m.aboutView : which === "privacy" ? m.privacyView : which === "terms" ? m.termsView : m.accessibilityView),
+        ),
+      );
       return;
     }
     // #223: "Play now" as an address (the static hero's link in index.html works before the app boots): a guest

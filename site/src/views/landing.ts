@@ -237,7 +237,7 @@ function renderLanding(root: HTMLElement): void {
       { class: "lp-foot-links lp-rv", style: "--i: 2" },
       h("li", {}, h("a", { href: "#/about" }, TS().navAbout)),
       h("li", {}, h("a", { href: "#/privacy" }, TS().navPrivacy)),
-      h("li", {}, h("a", { href: "/accessibility.html" }, TS().a11yStatement)),
+      h("li", {}, h("a", { href: "#/accessibility" }, TS().a11yStatement)),
     ),
     h("p", { class: "lp-foot-tag lp-rv", style: "--i: 3" }, TO().footerTagline),
     buildLine("lp-foot-tag"),

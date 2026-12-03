@@ -88,7 +88,7 @@ test("a signed-in navigation asks for the session, stats and classes once", asyn
   expect(api.take()).toEqual([`GET /api/classes/${classIds[0] ?? ""}`]);
 
   // Coming back to the app within the minute (here from a static page) needs no session, stats or classes call.
-  await page.goto("/accessibility.html");
+  await page.goto("/llms.txt");
   await page.goto("/#/home");
   await expect(page.getByRole("region", { name: "Your classes" })).toContainText("E2E calls A");
   await settle(page);

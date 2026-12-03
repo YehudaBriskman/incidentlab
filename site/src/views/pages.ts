@@ -1,4 +1,5 @@
-// The About, Privacy and Terms of Use pages (#225, #336): #/about, #/privacy and #/terms. Static and bilingual: no API calls, so they cost
+// The About, Privacy, Terms of Use and accessibility statement pages (#225, #336): #/about, #/privacy, #/terms and
+// #/accessibility. Static and bilingual: no API calls, so they cost
 // nothing on the function budget. The copy lives in i18n/strings-pages.ts; the privacy statements there name the
 // code they describe.
 import "../pages.css";
@@ -39,15 +40,16 @@ function callToAction(): HTMLElement {
   return h("div", { class: "info-cta" }, button, h("p", { class: "info-trust" }, TO().ctaNote));
 }
 
-function footLinks(here: "about" | "privacy" | "terms"): HTMLElement {
+function footLinks(here: "about" | "privacy" | "terms" | "accessibility"): HTMLElement {
   const sep = (): HTMLElement => h("span", { "aria-hidden": "true" }, " · ");
   const pages = [
     ["about", "#/about", TS().navAbout],
     ["privacy", "#/privacy", TS().navPrivacy],
     ["terms", "#/terms", TS().navTerms],
+    ["accessibility", "#/accessibility", TS().a11yStatement],
   ] as const;
-  const links = pages.filter(([id]) => id !== here).flatMap(([, href, label]) => [h("a", { href }, label), sep()]);
-  return h("p", { class: "info-links" }, links, h("a", { href: "/accessibility.html" }, TS().a11yStatement));
+  const links = pages.filter(([id]) => id !== here).flatMap(([, href, label]) => [sep(), h("a", { href }, label)]);
+  return h("p", { class: "info-links" }, links.slice(1));
 }
 
 export function aboutView(): ViewResult {
@@ -103,6 +105,36 @@ export function termsView(): ViewResult {
     termsSections().map((s, i) => section(`terms-${i}`, s.title, h("ul", { class: "info-list" }, s.items.map((item) => h("li", {}, item))))),
     h("p", {}, TAi().termsLicence, " ", h("a", { href: CONTENT_LICENCE_URL, rel: "noopener" }, TAi().termsLicenceLink), " · ", h("a", { href: AI_POLICY_PATH }, TAi().termsAiNote)),
     footLinks("terms"),
+  );
+  return { main };
+}
+
+/** The accessibility statement (IS 5568 / WCAG 2.2 AA), in the interface language only. */
+export function accessibilityView(): ViewResult {
+  const t = TPg();
+  document.title = pageTitle(TS().a11yStatement);
+  const list = (items: readonly string[]): HTMLElement => h("ul", { class: "info-list" }, items.map((item) => h("li", {}, item)));
+  const main = h(
+    "article",
+    { class: "view info-page" },
+    h("h1", {}, TS().a11yStatement),
+    h("p", { class: "info-lead" }, t.a11yUpdated),
+    section("a11y-scope", t.a11yScopeTitle, h("p", {}, t.a11yScopeBody)),
+    section("a11y-standard", t.a11yStandardTitle, [
+      h("p", {}, t.a11yStandardTarget),
+      h("p", {}, h("strong", {}, t.a11yStatus), " ", t.a11yStatusNote),
+    ]),
+    section("a11y-done", t.a11yDoneTitle, list([t.a11yDone1, t.a11yDone2, t.a11yDone3, t.a11yDone4, t.a11yDone5, t.a11yDone6, t.a11yDone7])),
+    section("a11y-gaps", t.a11yGapsTitle, list([t.a11yGap1, t.a11yGap2])),
+    section("a11y-eval", t.a11yEvalTitle, h("p", {}, t.a11yEvalBody)),
+    section("a11y-contact", t.a11yContactTitle, [
+      h("p", {}, t.a11yContactBody),
+      // TODO(owner): replace the placeholder below with a real, monitored accessibility contact address.
+      h("p", {}, t.a11yContactEmail, " ", h("code", { lang: "en", dir: "ltr" }, "TODO: accessibility contact email")),
+      h("p", {}, t.a11yReply),
+      h("p", {}, t.a11yEscalate),
+    ]),
+    footLinks("accessibility"),
   );
   return { main };
 }

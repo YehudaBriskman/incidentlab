@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fails when a stylesheet, view or the first paint uses a retired token name, or a corner radius that is not a
-// role (DESIGN.md "Tokens" and "Shapes"). public/accessibility.html is standalone, with its own few variables.
+// role (DESIGN.md "Tokens" and "Shapes").
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";

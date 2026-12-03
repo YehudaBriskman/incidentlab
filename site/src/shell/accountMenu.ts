@@ -148,7 +148,7 @@ function signOutRow(account: AccountView, parts: MenuParts): HTMLLIElement {
 }
 
 function footer(): HTMLElement {
-  return h("a", { class: "account-foot", href: "/accessibility.html" }, TS().a11yStatement);
+  return h("a", { class: "account-foot", href: "#/accessibility" }, TS().a11yStatement);
 }
 
 /** What the panel shows for `account` (null: signed out, the preferences only). */
