@@ -78,7 +78,7 @@ function lineSection(): HTMLElement {
   return h(
     "section",
     { class: "lp-section lp-scene", "aria-labelledby": "lp-line-h" },
-    h("div", { class: "lp-scene-stick" }, h("div", { class: "lp-scene-text" }, h("h2", { id: "lp-line-h", class: "lp-h2 lp-h2-big" }, TL().lineTitle), h("p", { class: "lp-lead" }, TL().lineLead)), lineScene()),
+    h("div", { class: "lp-scene-stick" }, h("div", { class: "lp-scene-text" }, h("h2", { id: "lp-line-h", class: "lp-h2 lp-h2-big lp-rv" }, TL().lineTitle), h("p", { class: "lp-lead lp-rv", style: "--i: 1" }, TL().lineLead)), lineScene()),
   );
 }
 
@@ -128,6 +128,14 @@ function teachSection(): HTMLElement {
     h("div", { class: "lp-teach-fig lp-rv", style: "--i: 1" }, boardFigure()),
   );
 }
+
+/** Marks an element (an SVG mark) to reveal on scroll (.lp-rv) or rise in on load (.lp-in), staggered by --i. */
+function rvAt<T extends Element>(el: T, i: number, cls = "lp-rv"): T {
+  el.classList.add(cls);
+  el.setAttribute("style", `--i: ${i}`);
+  return el;
+}
+const inAt = <T extends Element>(el: T, i: number): T => rvAt(el, i, "lp-in");
 
 /** One case as a card: the title links to the case; difficulty, time, stages and a few tags. */
 function caseCard(c: CaseSummary, startHere: boolean, i: number): HTMLElement {
@@ -187,8 +195,8 @@ function renderLanding(root: HTMLElement): void {
 
   // 1: the hero. The same markup as index.html's static copy; the quiet log behind it is the app's alone and is
   // absolutely placed, so adding it moves nothing.
-  const proof = h("p", { class: "lp-proof", "aria-label": TO().proofLabel });
-  const actionsSlot = h("div", { class: "lp-actions-slot" }, heroActions(signedIn));
+  const proof = h("p", { class: "lp-proof lp-in", style: "--i: 5", "aria-label": TO().proofLabel });
+  const actionsSlot = h("div", { class: "lp-actions-slot lp-in", style: "--i: 3" }, heroActions(signedIn));
   const hero = h(
     "section",
     { class: "lp-hero", "aria-labelledby": "lp-h1" },
@@ -196,11 +204,11 @@ function renderLanding(root: HTMLElement): void {
     h(
       "div",
       { class: "lp-hero-text" },
-      brandMark(48),
-      h("h1", { id: "lp-h1", class: "lp-title" }, TL().heroTitle),
-      h("p", { class: "lp-sub" }, TL().heroLead),
+      inAt(brandMark(48), 0),
+      h("h1", { id: "lp-h1", class: "lp-title lp-in", style: "--i: 1" }, TL().heroTitle),
+      h("p", { class: "lp-sub lp-in", style: "--i: 2" }, TL().heroLead),
       actionsSlot,
-      h("p", { class: "lp-trust" }, TO().ctaNote),
+      h("p", { class: "lp-trust lp-in", style: "--i: 4" }, TO().ctaNote),
       proof,
     ),
   );
@@ -214,24 +222,24 @@ function renderLanding(root: HTMLElement): void {
     head("lp-cases-h", TL().casesTitle, TL().casesLead),
     caseList,
     caseNote,
-    h("p", { class: "lp-more" }, h("a", { class: "hit-link", href: "#/cases" }, TL().casesAll)),
+    h("p", { class: "lp-more lp-rv", style: "--i: 1" }, h("a", { class: "hit-link", href: "#/cases" }, TL().casesAll)),
   );
 
   // 7: the close and the footer
-  const closingSlot = h("div", { class: "lp-closing lp-rv" });
+  const closingSlot = h("div", { class: "lp-closing" });
   const footer = h(
     "footer",
     { class: "lp-foot", "aria-label": TL().footerLabel },
-    h("p", { class: "lp-foot-brand" }, brandLockup({ size: 24, descriptor: TS().brandDescriptor })),
-    h("p", { class: "lp-foot-trust" }, TO().ctaNote),
+    h("p", { class: "lp-foot-brand lp-rv" }, brandLockup({ size: 24, descriptor: TS().brandDescriptor })),
+    h("p", { class: "lp-foot-trust lp-rv", style: "--i: 1" }, TO().ctaNote),
     h(
       "ul",
-      { class: "lp-foot-links" },
+      { class: "lp-foot-links lp-rv", style: "--i: 2" },
       h("li", {}, h("a", { href: "#/about" }, TS().navAbout)),
       h("li", {}, h("a", { href: "#/privacy" }, TS().navPrivacy)),
       h("li", {}, h("a", { href: "/accessibility.html" }, TS().a11yStatement)),
     ),
-    h("p", { class: "lp-foot-tag" }, TO().footerTagline),
+    h("p", { class: "lp-foot-tag lp-rv", style: "--i: 3" }, TO().footerTagline),
     buildLine("lp-foot-tag"),
   );
 
@@ -241,14 +249,14 @@ function renderLanding(root: HTMLElement): void {
   const drawClosing = (): void => {
     setChildren(
       closingSlot,
-      brandMark(40),
-      h("h2", { class: "lp-h2 lp-h2-big", id: "lp-closing-h" }, signedIn ? TL().closingTitleIn : TL().closingTitle),
-      signedIn ? null : h("p", { class: "lp-lead" }, TL().closingLead),
+      rvAt(brandMark(40), 0),
+      h("h2", { class: "lp-h2 lp-h2-big lp-rv", style: "--i: 1", id: "lp-closing-h" }, signedIn ? TL().closingTitleIn : TL().closingTitle),
+      signedIn ? null : h("p", { class: "lp-lead lp-rv", style: "--i: 2" }, TL().closingLead),
       signedIn
-        ? h("div", { class: "lp-actions" }, h("a", { class: "btn btn-lg", href: "#/home" }, TL().goDashboard))
+        ? h("div", { class: "lp-actions lp-rv", style: "--i: 3" }, h("a", { class: "btn btn-lg", href: "#/home" }, TL().goDashboard))
         : h(
             "div",
-            { class: "lp-actions" },
+            { class: "lp-actions lp-rv", style: "--i: 3" },
             playNowButton("btn btn-lg lp-play-again", TO().playNow),
             h("a", { class: "btn btn-lg lp-create", href: "#/signup" }, TL().closingCreate),
             h("a", { class: "lp-signin hit-link", href: "#/login" }, TO().signInLink),
