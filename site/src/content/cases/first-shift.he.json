@@ -10,7 +10,7 @@
   "title": "משמרת ראשונה",
   "subtitle": "עשר הדקות הראשונות שלכם בתורנות. תפריט החורף החדש של המאפייה עלה לאוויר, ועכשיו המסך ליד הקופה מציג \"404 Not Found\". לומדים את העבודה תוך כדי שמגלים למה.",
   "difficulty": "easy",
-  "estMinutes": 10,
+  "estMinutes": 12,
   "tags": [
     "tutorial",
     "beginner",
@@ -50,17 +50,17 @@
         "record": "203.0.113.7 - - [14/Nov/2026:08:12:05 +0000] \"GET /contact.html HTTP/1.1\" 200 3951 \"https://juniper-rye.example/\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) …\"",
         "fields": [
           {
-            "name": "$remote_addr (column 1)",
+            "name": "$remote_addr (עמודה 1)",
             "example": "203.0.113.7",
             "meaning": "כתובת ה-IP של הלקוח ששלח את הבקשה."
           },
           {
-            "name": "$remote_ident / $remote_user (columns 2-3)",
+            "name": "$remote_ident / $remote_user (עמודות 2-3)",
             "example": "- -",
             "meaning": "לא בשימוש באתר הזה: תמיד `-`."
           },
           {
-            "name": "[$time_local] (column 4-5)",
+            "name": "[$time_local] (עמודות 4-5)",
             "example": "[14/Nov/2026:08:12:05 +0000]",
             "meaning": "מתי הבקשה נרשמה, ברמת שנייה. `+0000` פירושו UTC."
           },
@@ -110,12 +110,12 @@
         "record": "2026-11-07T16:02:11Z INFO  changed          id=dep-0409 M about.html",
         "fields": [
           {
-            "name": "time (column 1)",
+            "name": "time (עמודה 1)",
             "example": "2026-11-07T16:02:11Z",
             "meaning": "מתי השלב הסתיים, ISO-8601. ‏`Z` פירושו UTC."
           },
           {
-            "name": "level (column 2)",
+            "name": "level (עמודה 2)",
             "example": "INFO",
             "meaning": "רמת הלוג."
           },

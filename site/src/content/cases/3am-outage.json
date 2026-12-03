@@ -655,7 +655,7 @@
         "goal": "Find the function in the bad release that can block Node's event loop.",
         "lookFor": [
           "Look at what the bad release changed, not the whole repo",
-          "Nested quantifiers like `(x+)*` can backtrack catastrophically",
+          "Some input handling costs time that grows much faster than the input",
           "The poison order's log line hints at what kind of input it carried",
           "The answer is a function name, not a file name"
         ],
@@ -1430,5 +1430,5 @@
       ]
     }
   ],
-  "debrief": "_Sealed._ Solve all six questions to decrypt the debrief: it is AES-GCM encrypted with a key derived from your answers."
+  "debrief": "_Sealed._ Finish all six stages to unlock the debrief."
 }

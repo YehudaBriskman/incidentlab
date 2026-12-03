@@ -98,9 +98,9 @@ const en = {
   // setup: every gain and cost, stated before the clock starts
   scoringHead: "How scoring works",
   scoringGain: (time: number, clean: number, first: number): string =>
-    `Each stage pays its base points, a time bonus of up to +${time} for a quick solve, +${clean} for a clean solve (no hints, commands or wrong answers) and +${first} if you are the first player to solve it.`,
+    `Each stage pays its base points, a time bonus of up to +${time} for a quick solve, +${clean} for a clean solve (no hints, Explorer walkthrough, commands or wrong answers) and +${first} if you are the first player to solve it.`,
   scoringCost: (cmd: number, wrong: number, cap: number, clean: number): string =>
-    `Hints cost what their button says. A full command costs ${cmd} pts. A wrong answer costs ${wrong} pts (at most −${cap} per stage); an answer in the wrong format is free. Your first hint, command or wrong answer on a stage also ends its +${clean} clean bonus.`,
+    `Hints cost what their button says, and so does the stage's Explorer walkthrough. A full command costs ${cmd} pts. A wrong answer costs ${wrong} pts (at most −${cap} per stage); an answer in the wrong format is free. Your first hint, walkthrough, command or wrong answer on a stage also ends its +${clean} clean bonus.`,
   scoringReveal: (completion: number): string =>
     `If you're stuck you can reveal a stage's answer: that stage scores 0, and you lose the +${completion} completion bonus for solving every stage yourself.`,
   scoringPar: (par: string): string =>

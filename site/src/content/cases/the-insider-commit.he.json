@@ -342,17 +342,17 @@
         "record": "web-07 2026-11-01 06:01:07 status installed rsyslog:amd64 8.2504.0-2",
         "fields": [
           {
-            "name": "column 1",
+            "name": "עמודה 1",
             "example": "`web-07`, `bench-01`",
             "meaning": "שם השרת (נוסף על ידי האוסף)."
           },
           {
-            "name": "columns 2–3",
+            "name": "עמודות 2–3",
             "example": "`2026-11-01 06:01:07`",
             "meaning": "זמן מקומי של השרת, **CET = UTC+01:00**."
           },
           {
-            "name": "column 4",
+            "name": "עמודה 4",
             "example": "`startup`, `upgrade`, `install`, `configure`, `status`, `trigproc`, `remove`",
             "meaning": "סוג האירוע של dpkg."
           },
@@ -462,7 +462,7 @@
         ],
         "notes": [
           "`-N` מתייחס לקובץ חסר כריק: קובץ שקיים רק בצד אחד מוצג מול קובץ ריק עם תאריך `1970-01-01 00:00:00`.",
-          "tarballs של release מכילים בדרך כלל פלט של autotools שאין ב-git: `configure`, `Makefile.in`, `aclocal.m4`, `build-aux/*`, קבצי `m4/*.m4` של libtool. קבצים שרק ב-git הם בדרך כלל קבצי CI ו-ignore.",
+          "tarballs של release מכילים בדרך כלל קבצי build שנוצרו אוטומטית ואין ב-git; קבצים שרק ב-git הם בדרך כלל קבצי CI ו-ignore.",
           "קבצים בינאריים מדווחים כ-`Binary files … differ` בלי תוכן.",
           "קבצים ארוכים שנוצרו אוטומטית קוצרו על ידי SecOps עם סימון `[…]`."
         ]
@@ -539,22 +539,22 @@
             "meaning": "כותרת קטע: איזה build ואיזו רשימה."
           },
           {
-            "name": "column 1 (address)",
+            "name": "עמודה 1 (כתובת)",
             "example": "`000000000001a310`",
             "meaning": "ה-offset של הסמל בתוך הספרייה, hex."
           },
           {
-            "name": "column 2 (size)",
+            "name": "עמודה 2 (גודל)",
             "example": "`000000000000002c`",
             "meaning": "הגודל בבתים, hex; חסר בחלק מסוגי הסמלים."
           },
           {
-            "name": "column 3 (type)",
+            "name": "עמודה 3 (סוג)",
             "example": "`T`, `t`, `i`, `D`, `d`, `B`, `b`, `R`, `r`",
             "meaning": "`T`/`t` קוד (גלובלי/מקומי), `i` פונקציה עקיפה של GNU (ifunc), `D`/`d` data, `B`/`b` bss, `R`/`r` data לקריאה בלבד."
           },
           {
-            "name": "column 4 (name)",
+            "name": "עמודה 4 (שם)",
             "example": "`zf_end`",
             "meaning": "שם הסמל."
           },
@@ -969,9 +969,9 @@
         "name": "איפה ה-payload מתחבא",
         "goal": "להבין איזה קובץ בדיקה ה-macro החדש מפענח.",
         "lookFor": [
-          "קראו את ה-macro ב-diff: הוא אף פעם לא מציין את שם הקובץ",
-          "הוא מוצא את הקלט שלו לפי **תוכן**, לא לפי שם",
-          "`release/fixture-strings.txt` מפרט את המחרוזות הקריאות בכל קובץ בדיקה",
+          "קראו את ה-macro החדש שורה אחר שורה, כמו שה-shell יריץ אותו",
+          "שאלו מה ה-macro קורא, ואיך הוא בוחר את זה",
+          "הבינו בדיוק מה ה-macro מחפש לפני שאתם מחפשים את זה בעצמכם",
           "חלק מהמחרוזות הן כמעט-התאמות: ספרו תווים"
         ],
         "tools": [
@@ -1053,7 +1053,7 @@
         "goal": "למצוא את ה-commit ב-upstream שהכניס לראשונה את קובץ ה-payload ל-git.",
         "lookFor": [
           "הלוג הטקסטואלי (או ה-bundle) הוא ההיסטוריה המלאה של ה-upstream",
-          "יותר מ-commit אחד נוגע בקובץ הזה; אתם צריכים את זה שהוסיף אותו",
+          "דעו לאיזה כיוון ההיסטוריה ממוינת לפני שאתם סומכים על התאמה ראשונה או אחרונה",
           "רשימת התפוצה מראה איך ה-author שלו קיבל הרשאות commit"
         ],
         "tools": [
@@ -1091,7 +1091,7 @@
     },
     {
       "stage": {
-        "name": "Blast radius",
+        "name": "היקף הפגיעה",
         "goal": "לספור את השרתים בצי שאי פעם הותקן עליהם ה-build הרע.",
         "lookFor": [
           "להתחיל שדרוג זה לא כמו לסיים אותו",
@@ -1108,7 +1108,7 @@
         "explorerTip": "פתחו את `fleet/dpkg-all-hosts.log` והוסיפו פילטר **regex** `status installed libzfold5:amd64 <version>-1$` (עם escape לנקודות). אחר כך השתמשו ב-**Count unique** עם ה-regex `^(\\S+)` כדי לספור שרתים ייחודיים."
       },
       "id": "q6",
-      "title": "Blast radius",
+      "title": "היקף הפגיעה",
       "prompt": "כמה שרתים של Halyard **הריצו אי פעם** את הספרייה עם ה-backdoor?\n\nספרו את **השרתים הייחודיים** ב-`fleet/dpkg-all-hosts.log` שיש להם לפחות שורת `status installed` אחת של `libzfold5:amd64` בגרסת Corvid הרעה **בדיוק** (הגרסה משלב 1 ועוד ה-revision `-1`).\n\nשרתים שקיבלו אחר כך את ה-rollback עדיין נספרים. ענו עם **מספר שלם**.",
       "answerFormat": "מספר שלם (שרתים ייחודיים)",
       "placeholder": "7",
