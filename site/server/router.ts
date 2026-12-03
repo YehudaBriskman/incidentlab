@@ -53,6 +53,8 @@ import { OverviewService } from "./services/OverviewService.ts";
 import { NoticeService } from "./services/NoticeService.ts";
 import { UsageService } from "./services/UsageService.ts";
 import type { UsageSource } from "./services/UsageService.ts";
+import { NO_DEPLOY_INFO, type DeployInfo } from "./release.ts";
+import { VersionController } from "./controllers/VersionController.ts";
 
 export type AppDeps = {
   readonly store: KvStore;
@@ -70,6 +72,8 @@ export type AppDeps = {
   readonly cachePurger?: CachePurger;
   /** the Netlify usage API behind the owner overview's budget tile (#235); without it the tile says "not configured" */
   readonly usage?: UsageSource;
+  /** the build stamp and deploy time deploy.sh recorded (#314); api.mts reads them from the environment */
+  readonly deploy?: () => DeployInfo;
 };
 
 export type App = { handle(req: Request, ip: string): Promise<Response> };
@@ -145,8 +149,10 @@ export const createApp = (deps: AppDeps): App => {
   const contentController = new ContentController({ cases, access });
   const adminGuard = new AdminAuthService({ adminKey: deps.adminKey, auth });
   const authorAccess = new AuthorAccessService({ requests: new AuthorRequestRepository(deps.store), accounts: repos.accounts, limiter, now, notices });
+  const deploy = deps.deploy ?? (() => NO_DEPLOY_INFO);
+  const versionController = new VersionController({ deploy });
   const overview = new OverviewService({
-    repos, authoring, resets, authorRequests: authorAccess, now,
+    repos, authoring, resets, authorRequests: authorAccess, now, cases, deploy,
     usage: new UsageService({ cache: new UsageCacheRepository(deps.store), source: deps.usage, now }),
   });
   const adminController = new AdminController({ accounts, schedule, stats, events, audit, trash, guard: adminGuard, now, resets, overview });
@@ -185,6 +191,7 @@ export const createApp = (deps: AppDeps): App => {
       "/api/admin/author-requests": { GET: () => authorAccessController.list(req) },
       "/api/me/author-request": { GET: () => authorAccessController.mine(req), POST: () => authorAccessController.create(req) },
       "/api/today": { GET: () => authController.today() },
+      "/api/version": { GET: () => versionController.version() },
       "/api/event": { GET: () => authController.event() },
       "/api/leaderboard": { GET: () => authController.leaderboard(req) },
       "/api/cases": { GET: () => contentController.catalog(req) },

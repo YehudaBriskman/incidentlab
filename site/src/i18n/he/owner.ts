@@ -65,6 +65,11 @@ export const he: OwnerStrings = {
   qSignups: "הרשמות שמחכות לאישור",
   qNone: "שום דבר לא מחכה לכם.",
   accountsTitle: "חשבונות",
+  releaseTitle: "הגרסה שרצה",
+  deployedAgo: (rel: string) => `נפרסה ${rel}`,
+  deployNotRecorded: "זמן הפריסה לא נרשם",
+  liveCases: "תיקים שפורסמו:",
+  liveCasesNone: "אין תיקים שפורסמו.",
   accountsLine: (users: number, guests: number, authors: number, banned: number, hidden: number) =>
     `${pl(users, { one: `משתמש אחד`, two: `שני משתמשים`, other: `# משתמשים` })}, ${pl(guests, { one: `אורח אחד`, two: `שני אורחים`, other: `# אורחים` })}, ${pl(authors, { one: `כותב אחד`, two: `שני כותבים`, other: `# כותבים` })}, ${num(banned)} חסומים, ${num(hidden)} מוסתרים מהלוחות`,
 

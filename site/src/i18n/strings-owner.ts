@@ -64,6 +64,12 @@ const en = {
   qSignups: "Sign-ups waiting for approval",
   qNone: "Nothing is waiting on you.",
   accountsTitle: "Accounts",
+  /** #314: what is live */
+  releaseTitle: "Running version",
+  deployedAgo: (rel: string) => `deployed ${rel}`,
+  deployNotRecorded: "deploy time not recorded",
+  liveCases: "Published cases:",
+  liveCasesNone: "No published cases.",
   accountsLine: (users: number, guests: number, authors: number, banned: number, hidden: number) =>
     `${pl(users, { one: `# user`, other: `# users` })}, ${pl(guests, { one: `# guest`, other: `# guests` })}, ${pl(authors, { one: `# author`, other: `# authors` })}, ${num(banned)} banned, ${num(hidden)} hidden from boards`,
 

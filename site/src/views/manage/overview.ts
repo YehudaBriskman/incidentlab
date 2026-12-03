@@ -214,6 +214,21 @@ export function createOverviewPanel(opts: OverviewOptions): OverviewPanel {
       ),
       h("h3", { class: "ov-h3" }, TOw().accountsTitle),
       h("p", { class: "muted small" }, TOw().accountsLine(o.accounts.users, o.accounts.guests, o.accounts.authors, o.accounts.banned, o.accounts.hidden)),
+      ...release(o),
+    ];
+  }
+
+  /** What is live (#314): the build stamp (or the release), when it was deployed, and each published case's version. */
+  function release(o: AdminOverview): Child[] {
+    const r = o.release;
+    if (r === null) return [];
+    const nowMs = Date.parse(o.generatedAt);
+    const when = r.deployedAt === null ? TOw().deployNotRecorded : h("span", { title: formatDateTime(r.deployedAt) }, TOw().deployedAgo(relativeAgo(r.deployedAt, nowMs)));
+    const cases = r.cases.flatMap((c, i) => [i === 0 ? " " : ", ", h("span", { dir: "ltr", translate: "no" }, `${c.id} v${c.version}`)]);
+    return [
+      h("h3", { class: "ov-h3" }, TOw().releaseTitle),
+      h("p", { class: "small ov-release" }, h("code", { dir: "ltr", translate: "no" }, r.build ?? r.version), h("span", { class: "muted" }, " · ", when)),
+      h("p", { class: "muted small ov-release-cases" }, r.cases.length === 0 ? TOw().liveCasesNone : [TOw().liveCases, ...cases]),
     ];
   }
 

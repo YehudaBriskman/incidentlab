@@ -8,6 +8,7 @@ import { playNow } from "../lib/playNow";
 import { TO } from "../i18n/strings-onboard";
 import { T } from "../i18n/strings-player";
 import { TS } from "../i18n/strings-shell";
+import { buildLine } from "../components/buildLine";
 import { TPg, privacySections } from "../i18n/strings-pages";
 import type { ViewResult } from "../shell/types";
 
@@ -67,6 +68,7 @@ export function aboutView(): ViewResult {
     section("about-who", TPg().whoTitle, h("p", {}, TPg().whoBody)),
     section("about-cost", TPg().costTitle, [h("p", {}, TPg().costBody), h("p", {}, h("a", { href: "#/privacy" }, TPg().aboutMore))]),
     footLinks("about"),
+    buildLine("muted small"),
   );
   return { main };
 }

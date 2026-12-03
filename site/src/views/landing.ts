@@ -18,6 +18,7 @@ import { likelySignedIn, loadToday, onAccountChange } from "../lib/session";
 import { TL, practiceItems, teachItems } from "../i18n/strings-landing";
 import { TO } from "../i18n/strings-onboard";
 import { TS } from "../i18n/strings-shell";
+import { buildLine } from "../components/buildLine";
 import type { ViewResult } from "../shell/types";
 import { difficultyCell, playNowButton } from "./home";
 
@@ -222,6 +223,7 @@ function renderLanding(root: HTMLElement): void {
       h("li", {}, h("a", { href: "/accessibility.html" }, TS().a11yStatement)),
     ),
     h("p", { class: "lp-foot-tag" }, TO().footerTagline),
+    buildLine("lp-foot-tag"),
   );
 
   setChildren(root, hero, howSection(), cases, practice, teach, footer);
