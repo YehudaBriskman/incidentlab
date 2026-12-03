@@ -398,7 +398,10 @@ input.admin-input[type="search"]:dir(rtl) { background-position: right var(--spa
 .acct-row.is-expanded > :is(td, th) { background: var(--fill-inset); }
 .admin-table tr.acct-detail:hover > td,
 .acct-detail > td { background: var(--fill-inset); padding-top: 0; }
-.acct-detail-inner { padding-block: var(--space-1) var(--space-2); padding-inline: var(--space-5) 0; overflow-x: auto; }
+/* B-08: width 0 + min-width 100% keeps the detail out of the users table's width (it scrolls on its own, below). */
+.acct-detail-inner { padding-block: var(--space-1) var(--space-2); padding-inline: var(--space-5) 0; inline-size: 0; min-inline-size: 100%; box-sizing: border-box; }
+.acct-detail-scroll { max-inline-size: 100%; overflow-x: auto; contain: inline-size; }
+.acct-detail-scroll .admin-subtable td:first-child { white-space: nowrap; }
 .admin-subtable { font-size: var(--type-label-size); }
 .admin-subtable thead th { position: static; background: transparent; }
 .case-status.is-completed { color: var(--success-fg); font-weight: 600; }

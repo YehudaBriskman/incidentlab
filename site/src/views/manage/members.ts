@@ -356,8 +356,9 @@ export function createMembersPanel(opts: MembersOptions): MembersPanel {
             content: h(
               "div",
               { class: "acct-detail-inner" },
-              h("p", { class: "admin-label" }, T().admPerCaseTitle(a.username)),
-              caseStatsTable(a.cases),
+              h("p", { class: "admin-label", id: `acct-detail-title-${a.accountId}` }, T().admPerCaseTitle(a.username)),
+              // B-08: its own keyboard-reachable scroller, so a wide per-case table never widens the users table.
+              h("div", { class: "acct-detail-scroll", role: "region", tabindex: "0", "aria-labelledby": `acct-detail-title-${a.accountId}` }, caseStatsTable(a.cases)),
               h("p", { class: "muted small acct-detail-meta" }, acctExtras(a)),
             ),
           }
