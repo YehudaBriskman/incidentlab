@@ -7,6 +7,7 @@ import { summarize } from "../../shared/catalog.ts";
 import type { CatalogEntry } from "../../shared/catalog.ts";
 import type { CaseContent, CaseLang, CaseMeta, CaseSealed, EvidenceEntry } from "../../shared/case-records.ts";
 import { QuestionIdSchema } from "../../shared/contract.ts";
+import type { QuestionId } from "../../shared/contract.ts";
 import { AppError } from "../domain/types.ts";
 import type { CaseRepository } from "../repositories/case-repository.ts";
 import { mapWithConcurrency } from "../repositories/KvStore.ts";
@@ -76,6 +77,17 @@ const tipsOf = (en: CaseContent, he: CaseContent | null): NonNullable<CaseSealed
     tips[id.data] = { en: enText || heText, he: heText || null };
   }
   return tips;
+};
+
+/** Which stages list each toolbox item in their `stage.tools` (English content: the ids are the same in both). */
+const toolStagesOf = (en: CaseContent): NonNullable<CaseSealed["toolStages"]> => {
+  const owners: Record<string, QuestionId[]> = {};
+  for (const q of en.questions) {
+    const id = QuestionIdSchema.safeParse(q.id);
+    if (!id.success) continue;
+    for (const tool of q.stage?.tools ?? []) owners[tool] = [...(owners[tool] ?? []), id.data];
+  }
+  return owners;
 };
 
 const tipIdsOf = (en: CaseContent, he: CaseContent | null): ReadonlySet<string> => new Set(Object.keys(tipsOf(en, he)));
@@ -161,7 +173,7 @@ export class CaseService {
       this.cases.getContent(id, version, "en"),
       meta.langs.includes("he") ? this.cases.getContent(id, version, "he") : null,
     ]);
-    return sealed && en ? { ...sealed, tips: tipsOf(en, he), notes: notesOf(en, he) } : sealed;
+    return sealed && en ? { ...sealed, tips: tipsOf(en, he), notes: notesOf(en, he), toolStages: toolStagesOf(en) } : sealed;
   }
 
   /** The evidence file list of a published public version; 404 otherwise. */

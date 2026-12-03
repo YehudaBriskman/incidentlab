@@ -237,6 +237,11 @@ export class GameService {
         throw new AppError(403, "start the case before revealing commands", { code: "locked" });
       }
       if (expectedStage !== undefined && expectedStage !== active) throw this.stale(record, ctx, "another stage is active now");
+      // A command a stage lists is sold only on that stage (audit D-02): its output can print a later stage's answer.
+      const owners = secrets.toolStages?.[toolId] ?? [];
+      if (owners.length > 0 && !owners.includes(active)) {
+        throw new AppError(403, "this command belongs to another stage; reveal it while that stage is active", { code: "command-other-stage" });
+      }
       const stage = this.stage(record, active);
       record.stages[active] = { ...stage, commandsRevealed: stage.commandsRevealed + 1 };
       record.commandsRevealed[toolId] = active;

@@ -28,7 +28,7 @@ import { EvidenceService } from "../services/evidenceStream.ts";
 import { createApp } from "../router.ts";
 import { patternBytes } from "./case-fixtures.ts";
 import { ADMIN_KEY, SECRETS, expectStatus } from "./helpers.ts";
-import { ANSWERS, ID, build, fixture, json, sha256 } from "./package-fixture.ts";
+import { ANSWERS, COMMAND, ID, build, fixture, json, sha256 } from "./package-fixture.ts";
 import type { Fixture, Json } from "./package-fixture.ts";
 
 const BIG = 2 * EVIDENCE_CHUNK_BYTES + 777; // three chunks, the last one partial
@@ -494,4 +494,21 @@ test("the success note is sealed: never in the served content, in progress once 
   assert.deepEqual(solved.progress.unlocked.notes, { q1: "Why stage 1 matters: fixture note." });
   const revealed = ProgressResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/reveal`, "POST", { questionId: "q2" })).json()).progress;
   assert.deepEqual(Object.keys(revealed.unlocked.notes), ["q1", "q2"]);
+});
+
+test("a stage's full command is sold only on that stage (audit D-02)", async () => {
+  const s = setup();
+  const f = fixture();
+  f.content.questions[1] = { ...f.content.questions[1], stage: { name: "n", goal: "g", lookFor: [], tools: ["count"], explorerTip: "" } };
+  await uploadCasePackage(await build(f), { send: s.admin, sleep: noSleep, publish: true });
+  const paul = await s.account("Paul", "player");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/setup-done`, "POST", {}), 200);
+  const buy = (): Promise<Response> => s.call(paul.send, `/api/cases/${ID}/reveal-command`, "POST", { toolId: "count" });
+  await expectStatus(buy(), 403, "command-other-stage"); // q1 is active; the command is q2's
+  const unchanged = ProgressResponseSchema.parse(await (await s.call(paul.send, `/api/cases/${ID}/progress`)).json()).progress;
+  assert.equal(unchanged.stages.q1.commandsRevealed, 0, "nothing was charged");
+  await expectStatus(s.call(paul.send, `/api/cases/${ID}/answer`, "POST", { questionId: "q1", answer: ANSWERS["q1"] }), 200);
+  const bought = ProgressResponseSchema.parse(await (await buy()).json()).progress;
+  assert.equal(bought.commandsRevealed["count"], "q2");
+  assert.equal(bought.unlocked.commands["count"]?.command, COMMAND);
 });

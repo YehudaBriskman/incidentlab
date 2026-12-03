@@ -176,7 +176,7 @@ it, and no public or CDN-cached response carries stage records. Constants: `SCOR
 | POST | `/api/cases/:caseId/answer` | approved | `{questionId, answer}` | `{correct, progress}` (the same wrong answer twice in a row is counted once, #202) |
 | POST | `/api/cases/:caseId/hint` | approved | `{questionId, expectedHint?}` | `{progress}` (`hintsRevealed` +1). `expectedHint` (0-based, additive): buy only that hint, else 409 `stale` |
 | POST | `/api/cases/:caseId/reveal` | approved | `{questionId}` | `{progress}` (0 points, `revealedAnswer` set, next stage active) |
-| POST | `/api/cases/:caseId/reveal-command` | approved | `{toolId, expectedStage?}` | `{progress}` (−5 on the active stage; free if already paid or the case is done). `expectedStage` (additive): charge only if that stage is active, else 409 `stale` |
+| POST | `/api/cases/:caseId/reveal-command` | approved | `{toolId, expectedStage?}` | `{progress}` (−5 on the active stage; free if already paid or the case is done). `expectedStage` (additive): charge only if that stage is active, else 409 `stale`. A command that stages list in `stage.tools` is sold only while one of them is active (audit D-02: its output can print a later answer), else 403 `command-other-stage` and nothing is charged; an item no stage lists is sold on any stage |
 | POST | `/api/cases/:caseId/reveal-tip` | approved | `{questionId}` | `{progress}` (buys the stage's Explorer tip for 50 points on the active stage; free if already bought or the case is done; 404 when the stage has none). The text arrives in `unlocked.tips`; served case content has `explorerTip` empty and `hasExplorerTip` set. |
 | GET | `/api/cases/:caseId/debrief?lang=en\|he` | approved | | `{markdown}`, 403 until every stage is finished |
 
