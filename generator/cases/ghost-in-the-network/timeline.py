@@ -4,11 +4,15 @@ Every datetime is timezone-aware UTC. The incident day is Wednesday 2026-11-18.
 """
 from __future__ import annotations
 
+import sys as _sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-SEED = 20261118
+_sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from case_seed import case_seed  # noqa: E402  generator/seeds.json: "legacy" keeps this exact seed
+
 CASE_ID = "ghost-in-the-network"
+SEED = case_seed(CASE_ID, 20261118)
 
 UTC = timezone.utc
 LOCAL_TZ = timezone(timedelta(hours=2), "IST")  # Asia/Jerusalem in November = UTC+02:00

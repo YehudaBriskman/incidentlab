@@ -100,6 +100,27 @@ In CI, `deploy.sh` refuses to create a missing `ADMIN_KEY`, because a key minted
 The answer-key drift check reads `~/.incidentlab-deployed-fingerprints.json`, which a runner never has. On CI the
 guard is the server instead: publishing a package whose answer key changed needs "accept answer changes".
 
+### Secret-seeded cases
+
+A case marked secret in `generator/seeds.json` takes its answers from the `CASE_SEED` secret, not from the code
+(`docs/CASE_CONTRACT.md`, "Secret-seeded versions"). **Publish cases** passes `CASE_SEED` to its build from the
+`production` environment, and CI passes the repo-level copy to its full build. Fork PRs have no secrets, so they
+build with the dev seed. Nothing prints the seed.
+
+- **Local copy:** `~/.incidentlab-case-seed` holds the seed. Export it before a build whose packages or answer keys
+  must match production: `export CASE_SEED=$(cat ~/.incidentlab-case-seed)`. Without it you get the dev seed, other
+  answers, and a "dev seed" note. That includes `scripts/deploy.sh`, whose answer-key drift check would then
+  see a change.
+- **Making a case secret:**
+  1. Make its answer-bearing values come from the seeded RNG, and put `{{answer.qN}}` slots in its debriefs.
+  2. Set its entry to `{"mode": "secret", "version": N}`, where `N` is the package version you will publish.
+  3. Run `./scripts/build-all.sh`, once with `CASE_SEED` exported and once without. Both must pass, including the
+     solver and `scripts/check-no-literals.py`.
+  4. Release, then publish the case with **Publish cases**, ticking "accept answer changes", because the answers
+     are new.
+- **Never** flip a case that is already published back to legacy or to another version by accident: the answers
+  would change for players mid-case.
+
 ### One-time setup
 
 1. **Netlify personal access token:** <https://app.netlify.com/user/applications#personal-access-tokens>, then

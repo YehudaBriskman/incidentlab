@@ -54,12 +54,18 @@ done
 banner "Answer keys -> server secrets (scripts/make_flags.py)"
 "$PYTHON" scripts/make_flags.py
 
+banner "Check: no secret-seeded answer in a tracked file (scripts/check-no-literals.py)"
+"$PYTHON" scripts/check-no-literals.py
+
 banner "Package evidence zips         (scripts/package.sh -> build/evidence-zips/)"
 "$ROOT/scripts/package.sh"
 
 if [[ "$MODE" == "evidence" ]]; then
   echo; echo "Done (--evidence-only): build/evidence, build/truth, build/evidence-zips"; exit 0
 fi
+
+banner "Test: debrief answer slots    (tests/py, python3 -m unittest)"
+"$PYTHON" -m unittest discover -s tests/py
 
 banner "Package cases                (scripts/make_package.py -> build/packages/)"
 "$PYTHON" scripts/make_package.py

@@ -4,11 +4,15 @@ All datetimes are timezone-aware UTC. See docs/CASE_BIBLE.md for the story.
 """
 from __future__ import annotations
 
+import sys as _sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-SEED = 20261113
+_sys.path.insert(0, str(Path(__file__).resolve().parents[0]))
+from case_seed import case_seed  # noqa: E402  generator/seeds.json: "legacy" keeps this exact seed
+
 CASE_ID = "3am-outage"
+SEED = case_seed(CASE_ID, 20261113)
 
 UTC = timezone.utc
 LOCAL_TZ = timezone(timedelta(hours=2), "IST")  # Asia/Jerusalem, November = UTC+02:00

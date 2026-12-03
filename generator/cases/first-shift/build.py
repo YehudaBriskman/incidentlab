@@ -16,12 +16,15 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from case_seed import case_seed  # noqa: E402  generator/seeds.json: "legacy" keeps this exact seed
+
 CASE_ID = "first-shift"
 ROOT = Path(__file__).resolve().parents[3]
 EV = ROOT / "build" / "evidence" / CASE_ID
 TRUTH = ROOT / "build" / "truth" / f"{CASE_ID}.answers.json"
 
-SEED = 20261114
+SEED = case_seed(CASE_ID, 20261114)
 RNG = random.Random(SEED)
 UTC = timezone.utc
 W0 = datetime(2026, 11, 14, 8, 0, 0, tzinfo=UTC)   # access log window start (UTC)

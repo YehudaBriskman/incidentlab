@@ -12,7 +12,7 @@ pipeline discovers cases from `generator/cases/*/build.py`, so a case that follo
 | Path | What |
 |---|---|
 | `docs/cases/<id>.md` | **SPOILERS.** The bible: true story, UTC timeline, the six questions, the answer to each and exactly where in the evidence it comes from, red herrings. Write it first; it is the contract for everything else. |
-| `generator/cases/<id>/build.py` | Entry point. Python 3.10+ **stdlib only**, fixed seed, deterministic. Run from anywhere as `python3 generator/cases/<id>/build.py`. May import sibling modules in the same folder (add the folder to `sys.path` yourself). |
+| `generator/cases/<id>/build.py` | Entry point. Python 3.10+ **stdlib only**, deterministic, seeded through `case_seed()` (see "Secret-seeded versions"). Run from anywhere as `python3 generator/cases/<id>/build.py`. May import sibling modules in the same folder (add the folder to `sys.path` yourself). |
 | `content-sealed/<id>.debrief.md` | Debrief markdown (English), served only after all six stages are finished. |
 | `content-sealed/<id>.debrief.he.md` | Hebrew debrief (optional; falls back to English). |
 | `site/src/content/cases/<id>.json` | Player content (English). Validates against `CaseSchema` in `site/shared/case.ts`. **Contains no answers.** |
@@ -48,6 +48,34 @@ Evidence rules:
 - Timestamps: state every source's time zone and format in `README_FIRST.txt`. Mixing zones on purpose is fine.
 - No real people, companies, domains, IPs or credentials. Use fictional orgs, RFC 5737/1918 IPs,
   `example.com`/`.internal` domains, and obviously fake keys (`AKIAEXAMPLE...`).
+
+## Secret-seeded versions
+
+This repo is public, so a case whose answers are constants in `generator/` gives them away to anyone who reads the
+code. A **secret-seeded** version takes its answers from a seed that is not in the repo (#336).
+
+- **The switch:** `generator/seeds.json` has one entry per case. `"legacy"` keeps the seed written in the generator,
+  byte for byte; every case published so far is legacy and stays that way. `{"mode": "secret", "version": N}` makes
+  `case_seed(case_id, legacy_seed)` (`generator/case_seed.py`) return a seed derived as
+  HMAC-SHA256(`CASE_SEED`, `"<id>:v<N>"`). Bump `N` for a new version with new answers.
+- **Without `CASE_SEED`** (a public clone, a fork PR) the build uses a fixed dev seed and prints a "dev seed" note.
+  Its evidence and answers differ from production's, and the solver still has to solve them.
+- **A case may switch to `"secret"` only once its answer-bearing values come from the RNG.** Today every case
+  has literal answers in its generator: times, IPs, names, limits and counts are story constants
+  (`timeline.py`, `story.py`, `build.py`), and SHAs come from pinned commit dates. Flipping such a case changes
+  the noise but not the answers. (`the-insider-commit` has no root seed at all: it seeds each artifact from a
+  fixed string, so it needs `case_seed()` wired in first.) Before the switch, pick each answer from the seeded RNG
+  (for example, the attacker IP, the first-error time or the planted count), and derive the truth from what was
+  written, as `build.py` already does.
+- **Its debriefs then name answers by slot.** Write `{{answer.q4}}` in `content-sealed/<id>.debrief(.he).md`;
+  `scripts/make_package.py` fills it from `build/truth` at package time. A slot naming an unknown question fails
+  the build. `docs/cases/<id>.md` describes such answers by how they are found, not by value.
+- **The check:** `scripts/check-no-literals.py` (in `build-all.sh`) fails if any tracked file contains an answer
+  of a secret-seeded case, as built. Answers shorter than 4 characters (small counts) are not scanned. Legacy
+  cases are skipped.
+- The solver stays public. It derives every answer from the evidence, so it holds no values.
+
+How to flip a case and publish it: `docs/RELEASING.md`, "Secret-seeded cases".
 
 ## Questions
 

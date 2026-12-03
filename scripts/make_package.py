@@ -27,6 +27,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -116,6 +117,24 @@ def evidence_format(rel: str, formats: dict[str, str]) -> str:
     return "file"
 
 
+# A secret-seeded case's debrief names its answers by slot, never by value (docs/CASE_CONTRACT.md).
+ANSWER_SLOT = re.compile(r"\{\{\s*answer\.([A-Za-z0-9_]+)\s*\}\}")
+
+
+def fill_answer_slots(text: str, answers: dict[str, str]) -> str:
+    """Replace every {{answer.<qid>}} with that question's plaintext answer from build/truth. Text without slots
+    comes back unchanged; an unknown qid or a malformed leftover `{{answer.` fails the build."""
+    def sub(m: "re.Match[str]") -> str:
+        qid = m.group(1)
+        if qid not in answers:
+            fail(f"debrief slot {{{{answer.{qid}}}}} names no question (known: {', '.join(answers)})")
+        return answers[qid]
+    out = ANSWER_SLOT.sub(sub, text)
+    if "{{answer." in out:
+        fail("debrief has a malformed {{answer.…}} slot")
+    return out
+
+
 def build_package(case_id: str, answers: dict[str, str], version: int) -> Path:
     content_en_path = make_flags.CASES_JSON_DIR / f"{case_id}.json"
     content_he_path = make_flags.CASES_JSON_DIR / f"{case_id}.he.json"
@@ -127,6 +146,9 @@ def build_package(case_id: str, answers: dict[str, str], version: int) -> Path:
             fail(f"{case_id} ({lang}) case JSON has id={data.get('id')!r}")
 
     sealed = make_flags.sealed_case(case_id, answers)
+    sealed["debrief"] = fill_answer_slots(sealed["debrief"], answers)
+    if sealed["debriefHe"] is not None:
+        sealed["debriefHe"] = fill_answer_slots(sealed["debriefHe"], answers)
     formats = {e["path"]: e["format"] for e in authored["en"].get("evidence", []) if isinstance(e, dict) and "path" in e}
 
     evidence_zip = EVIDENCE_ZIPS / f"{case_id}-evidence.zip"
