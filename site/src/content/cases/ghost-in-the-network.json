@@ -1199,7 +1199,7 @@
           },
           {
             "name": "cache sizes",
-            "example": "msg-cache-size: 8m",
+            "example": "rrset-cache-size: 16m",
             "meaning": "Memory for each cache, `m` = megabytes."
           },
           {
@@ -1234,7 +1234,7 @@
           },
           {
             "name": "cache sizes",
-            "example": "msg-cache-size: 8m",
+            "example": "rrset-cache-size: 64m",
             "meaning": "Memory for each cache, `m` = megabytes."
           },
           {
@@ -1519,7 +1519,7 @@
           "Compare what a host's local cache says with what the authoritative server says",
           "Think about how long an answer was allowed to live when it was cached",
           "The two resolver roles are not configured the same",
-          "A cap, a negative-cache knob and a floor are three different things"
+          "A config change can be made for a good reason and still have a side effect"
         ],
         "tools": [
           "dig-answers",

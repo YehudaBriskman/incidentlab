@@ -502,3 +502,16 @@ test("class writes are audited", async () => {
   assert.deepEqual(audit.entries.map((e) => e.action).filter((a) => a.startsWith("class.")).sort(), ["class.create", "class.join-code.rotate"]);
   assert.ok(audit.entries.every((e) => !e.action.startsWith("class.") || (e.target === cls.id && e.detail?.includes("by Owner"))));
 });
+
+test("class and event names drop bidi override and isolate controls (audit C-10)", async () => {
+  const { seed } = setup();
+  const ada = await seed("Ada");
+  const klass = await createClass(ada, "‮live‬ shift ⁦x⁩");
+  assert.equal(klass.name, "live shift x");
+  // A name that is only controls is an empty name.
+  await expectStatus(ada.call("/classes", { body: { name: "‮‭" } }), 400);
+  const event = { name: "‫night‬", startsAt: "2026-12-05T10:00:00Z", endsAt: "2026-12-05T12:00:00Z", freezeAt: null, announcement: null };
+  const renamed = await detailOf(ada.call(`/classes/${klass.id}`, { method: "PATCH", body: { name: "a‪b", event } }));
+  assert.equal(renamed.name, "ab");
+  assert.equal(renamed.event?.name, "night");
+});

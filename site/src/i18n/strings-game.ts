@@ -33,6 +33,7 @@ const en = {
   labOpenTemplate: "Codespaces template",
   labNote: "Lab: for the lab image, a Linux shell with tcpdump, dig, jq and gawk and this case's evidence at /case. Run it from /case.",
   syntaxHelp: "Fill in the <placeholders> yourself, or reveal the exact command.",
+  cmdForStage: (n: number): string => `For stage ${n}: you can reveal it while that stage is active.`,
   revealCommand: (cost: number): string => `Reveal full command (−${cost} pts)`,
   revealing: "Revealing…",
   revealedTag: (stage: string): string => `revealed · ${stage}`,

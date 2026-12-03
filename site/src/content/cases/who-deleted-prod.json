@@ -119,7 +119,7 @@
           {
             "name": "`upstream=`",
             "example": "`upstream=10.20.2.40:8080`, `upstream=-`",
-            "meaning": "The `ip:port` nginx actually connected to for this request after resolving the route's target; `-` = nginx connected to nothing."
+            "meaning": "The upstream address (`ip:port`) nginx proxied this request to; `-` when the request was not proxied."
           },
           {
             "name": "`rt=`",
@@ -209,7 +209,7 @@
           {
             "name": "`eventName`",
             "example": "`GetObject`, `PutObject`, `DescribeInstances`",
-            "meaning": "The **API operation** name. Not always the same string as the IAM action that authorizes it."
+            "meaning": "The **API operation** name, as the client called it."
           },
           {
             "name": "`eventType`",
@@ -303,7 +303,7 @@
           "For an EC2 **instance role**, the session name at the end of `userIdentity.arn` is the **instance id**.",
           "Instance-role credentials are rotated automatically every few hours, so one instance signs with several different `ASIA…` keys over a day.",
           "A record with `errorCode` set is a call AWS refused or that failed: an attempt, not an effect.",
-          "CloudTrail logs the API operation (`eventName`); IAM authorizes an action (`s3:…`). For S3 several of them differ: check the AWS Service Authorization Reference."
+          "`eventName` is the API operation as the service names it; IAM policies are written in actions (`s3:…`)."
         ]
       }
     },
@@ -328,7 +328,7 @@
           {
             "name": "`eventName`",
             "example": "`GetObject`, `PutObject`, `DescribeInstances`",
-            "meaning": "The **API operation** name. Not always the same string as the IAM action that authorizes it."
+            "meaning": "The **API operation** name, as the client called it."
           },
           {
             "name": "`eventType`",
@@ -422,7 +422,7 @@
           "For an EC2 **instance role**, the session name at the end of `userIdentity.arn` is the **instance id**.",
           "Instance-role credentials are rotated automatically every few hours, so one instance signs with several different `ASIA…` keys over a day.",
           "A record with `errorCode` set is a call AWS refused or that failed: an attempt, not an effect.",
-          "CloudTrail logs the API operation (`eventName`); IAM authorizes an action (`s3:…`). For S3 several of them differ: check the AWS Service Authorization Reference."
+          "`eventName` is the API operation as the service names it; IAM policies are written in actions (`s3:…`)."
         ]
       }
     },
@@ -752,7 +752,7 @@
         "notes": [
           "This is the state at export time (19 Nov), not necessarily during the night of the incident.",
           "The instance metadata service (IMDS) is at `169.254.169.254`, reachable only from the instance itself.",
-          "IMDS paths: `/latest/meta-data/iam/security-credentials/` returns the **name** of the instance role; `/latest/meta-data/iam/security-credentials/<role-name>` returns a JSON document with `AccessKeyId` (`ASIA…`), `SecretAccessKey`, `Token` and `Expiration`.",
+          "IMDS serves instance-role credentials under `/latest/meta-data/iam/security-credentials/`. A credentials document is JSON with `AccessKeyId` (`ASIA…`), `SecretAccessKey`, `Token` and `Expiration`.",
           "The role's credentials from IMDS are rotated automatically before `Expiration`."
         ]
       }
@@ -1154,8 +1154,8 @@
         "name": "The way in",
         "goal": "Find the client IP whose request through the WAF got a successful answer from the instance metadata service.",
         "lookFor": [
-          "What a client asked for and where nginx actually connected are recorded separately",
-          "An IPv4 address has more than one valid spelling; a string match knows only one",
+          "Every field after the user agent is written as `key=value`; read the log format before you filter",
+          "Many requests mention the metadata service; decide first what a request that got an answer looks like",
           "A blocked request never reached any upstream",
           "Only a 200 counts as success"
         ],
@@ -1367,8 +1367,8 @@
         "name": "Why was it allowed?",
         "goal": "Find the policy statement that granted the call from stage 5.",
         "lookFor": [
-          "`iam/roles/fh-waf-edge-role.json` holds the role's inline policy",
-          "CloudTrail event names are not always IAM action names",
+          "An identity policy is a list of statements, each with an `Effect`, an `Action` list and a `Resource` list",
+          "In an `Action` pattern, `*` matches any run of characters",
           "A statement must match both the action and the resource",
           "An explicit deny wins, but only for the actions it lists"
         ],
@@ -1818,7 +1818,7 @@
           "syntax": "n=<decimal-number>; echo $((n>><shift>&255)).$((n>><shift>&255)).$((n>><shift>&255)).$((n&255))",
           "syntaxPowershell": "[System.Net.IPAddress]::Parse('<decimal-number>').ToString()",
           "command": "n=3232235777; echo $((n>>24&255)).$((n>>16&255)).$((n>>8&255)).$((n&255))",
-          "explain": "An IPv4 address is just a 32-bit number. `http://3232235777/` and `http://192.168.1.1/` go to the same place, and string blocklists rarely know that.",
+          "explain": "An IPv4 address is a 32-bit number. This prints a decimal number in the usual dotted-quad form (`3232235777` is `192.168.1.1`).",
           "powershell": "[System.Net.IPAddress]::Parse('3232235777').ToString()"
         },
         {
@@ -1859,7 +1859,7 @@
           "syntax": "grep -h -F '\"<field>\":\"<value>\"' <cloudtrail-files> | grep -o '\"<field>\":\"[^\"]*\"' | sort -u",
           "syntaxPowershell": "Get-Content <cloudtrail-files> | ConvertFrom-Json | Where-Object { $_.<field> -eq '<value>' } | Select-Object -ExpandProperty <field> -Unique",
           "command": "grep -h -F '\"eventSource\":\"s3.amazonaws.com\"' cloudtrail/*.jsonl | grep -o '\"eventName\":\"[^\"]*\"' | sort -u",
-          "explain": "CloudTrail logs the **API operation**; IAM authorizes an **action**, and for S3 they don't always match. `ListObjects` (V2) needs `s3:ListBucket`; `ListBuckets` needs `s3:ListAllMyBuckets`; other APIs differ too. Check each one in the AWS Service Authorization Reference for Amazon S3.",
+          "explain": "Lists every distinct S3 API operation (`eventName`) in the CloudTrail files. IAM policies are written in actions (`s3:…`), so each operation you care about has to be mapped to the action that authorizes it.",
           "powershell": "Get-Content cloudtrail\\*.jsonl | ConvertFrom-Json | Where-Object { $_.eventSource -eq 's3.amazonaws.com' } | Select-Object -ExpandProperty eventName -Unique"
         },
         {

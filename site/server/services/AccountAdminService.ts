@@ -1,6 +1,6 @@
 // Instructor-side account management: approve/reject/delete, password resets, progress resets, CSV export.
 import { randomBytes } from "node:crypto";
-import { RESERVED_USERNAMES, usernameKey } from "../../shared/contract.ts";
+import { isReservedUsernameKey, usernameKey } from "../../shared/contract.ts";
 import type { AccountRecordRole, AccountStatus, AccountView, AdminProgress } from "../../shared/contract.ts";
 import { AppError } from "../domain/types.ts";
 import type { FirstBloodRepository } from "../repositories/config-repositories.ts";
@@ -88,10 +88,13 @@ export class AccountAdminService {
     this.assertId(accountId);
     const found = await this.repos.accounts.get(accountId);
     if (!found) throw new AppError(404, "account not found");
-    // Rejecting keeps the session: the player then sees the "not approved" screen instead of a silent
-    // sign-out. Every case route already refuses rejected accounts, and they can't sign in again.
+    // A ban ends every session of the account (audit C-08; API.md "Accounts and sessions"): an open session could
+    // otherwise still change the password or read its stats. The player learns of the ban, with the reason, at the
+    // next sign-in, which answers 403 "rejected" once the password is right.
     const banReason = status === "rejected" && reason !== null && reason.length > 0 ? reason : null;
-    const account = { ...found.data, status, banReason, decidedAt: this.now().toISOString() };
+    const endsSessions = status === "rejected" && found.data.status !== "rejected";
+    const sessionEpoch = endsSessions ? found.data.sessionEpoch + 1 : found.data.sessionEpoch;
+    const account = { ...found.data, status, banReason, sessionEpoch, decidedAt: this.now().toISOString() };
     if (!(await this.repos.accounts.saveIfMatch(account, found.etag))) throw new AppError(409, "concurrent update, please retry");
     this.onBoardChange();
     return toAccountView(account);
@@ -110,7 +113,7 @@ export class AccountAdminService {
     if (found.data.kind === "guest") throw new AppError(409, "guests have generated names; delete the guest instead", { code: "guest" });
     const username = wanted.trim();
     const key = usernameKey(username);
-    if (RESERVED_USERNAMES.includes(key)) throw new AppError(409, "that username is reserved", { code: "reserved" });
+    if (isReservedUsernameKey(key)) throw new AppError(409, "that username is reserved", { code: "reserved" });
     const from = found.data.username;
     if (username === from) return { account: toAccountView(found.data), from };
     const sameKey = key === found.data.usernameKey; // only the case or the form changed: the index entry stays

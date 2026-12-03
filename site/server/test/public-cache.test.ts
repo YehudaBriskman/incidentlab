@@ -46,6 +46,15 @@ for (const [path, tag] of [["/event", "event"], ["/leaderboard", "leaderboard"],
   });
 }
 
+test("GET /api/leaderboard for a case that does not exist is a no-store 404, never a cached empty board (audit C-11)", async () => {
+  const { call } = setup();
+  const res = await call("/leaderboard?caseId=nope");
+  assert.equal(res.status, 404);
+  assert.equal(((await res.json()) as { code?: string }).code, "unknown-case");
+  assert.equal(res.headers.get("netlify-cdn-cache-control"), null);
+  assert.match(res.headers.get("cache-control") ?? "", /no-store/);
+});
+
 test("personalised routes stay no-store", async () => {
   const { call } = setup();
   for (const path of ["/session", "/admin/accounts"]) {

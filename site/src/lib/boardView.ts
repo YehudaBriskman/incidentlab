@@ -33,3 +33,16 @@ export function nearWindow<R extends BoardRowLike>(entries: readonly R[], key: s
   const start = Math.max(0, Math.min(index - radius, entries.length - size));
   return { rows: entries.slice(start, start + size), index: index - start };
 }
+
+/**
+ * Why the signed-in player has no row (audit C-07). A class admin is left off a class board unless the class ranks
+ * its admins, whatever they solved, so "solve a stage" would be wrong for them; a week or month board counts only
+ * that period; otherwise the player has nothing solved yet.
+ */
+export type UnrankedReason = "class-admin" | "week" | "month" | "no-solve";
+export function unrankedReason(input: { readonly classBoard: boolean; readonly classRole: "admin" | "member" | null; readonly period: string }): UnrankedReason {
+  if (input.classBoard && input.classRole === "admin") return "class-admin";
+  if (input.period === "week") return "week";
+  if (input.period === "month") return "month";
+  return "no-solve";
+}

@@ -10,7 +10,7 @@
   "title": "First Shift",
   "subtitle": "Your first ten minutes on call. The bakery's new winter menu went live, and now the screen by the till says \"404 Not Found\". Learn the ropes while you find out why.",
   "difficulty": "easy",
-  "estMinutes": 10,
+  "estMinutes": 12,
   "tags": [
     "tutorial",
     "beginner",
@@ -222,6 +222,7 @@
           "grep-filter",
           "top-404-paths"
         ],
+        "tipCost": 15,
         "explorerTip": "In the Explorer, pick `access.log` from the file list. Type `\" 404 ` (quote, space, 404, space) into the **contains** filter: only 404 lines stay. Then open **Count unique values**, pick the **path** example and press **Count**. The list is sorted by count, so the top row is your answer."
       },
       "id": "q1",
@@ -261,6 +262,7 @@
           "grep-first",
           "nginx-time"
         ],
+        "tipCost": 15,
         "explorerTip": "Keep the `\" 404 ` filter and press **+ add filter** to add a second **contains** step with the path from Stage 1. Lines must pass both. Open the line actions and choose **First match** to jump to the earliest one (the file is in time order). Press **Enter** on a line to open **Line details** and read its fields."
       },
       "id": "q2",
@@ -301,6 +303,7 @@
           "chat-search",
           "chat-to-utc"
         ],
+        "tipCost": 15,
         "explorerTip": "Switch files: pick `deploy.log` in the file list and add a **contains** filter `deploy finished`. Three lines are left. Compare each time with your Stage 2 answer. The Toolbox tab has the same as a command: its **syntax** is free, and revealing the **full command** costs 5 points."
       },
       "id": "q3",
@@ -339,6 +342,7 @@
           "grep-count",
           "grep-and"
         ],
+        "tipCost": 15,
         "explorerTip": "Go back to `access.log` with the two **contains** filters from Stage 2 (the `\" 404 ` status and the path). Above the lines the Explorer says **\"N of M lines\"**: N is your count. A **contains** filter on the path also matches the lines with `?src=flyer`."
       },
       "id": "q4",
@@ -378,6 +382,7 @@
           "user-agent",
           "nginx-fields"
         ],
+        "tipCost": 15,
         "explorerTip": "With the Stage 4 filters still on, open **Count unique values** and pick the **client IP** example, then **Count**. One address is far ahead. Click it to add it as a filter, then press **Enter** on one of its lines to open **Line details** and read its user agent."
       },
       "id": "q5",
@@ -416,6 +421,7 @@
           "deploy-steps",
           "grep-filter"
         ],
+        "tipCost": 15,
         "explorerTip": "Open `deploy.log` and filter **contains** the deploy id (`dep-...`) of the deploy from Stage 3: you'll see all its steps. Read the `changed` lines. To confirm, go back to `access.log` and filter **contains** the new name with `\" 200 `."
       },
       "id": "q6",

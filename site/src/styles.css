@@ -1406,7 +1406,20 @@ html.has-modal { overflow: hidden; scrollbar-gutter: stable; }
 .ev-doc-fields { table-layout: fixed; }
 .ev-doc-fields col.ev-doc-c1 { inline-size: 28%; }
 .ev-doc-fields col.ev-doc-c2 { inline-size: 30%; }
-.ev-doc-name, .ev-doc-example { overflow-wrap: anywhere; }
+/* Break code tokens only when one cannot fit a line on its own, never mid-token by default (D-10). */
+.ev-doc-name, .ev-doc-example { overflow-wrap: break-word; }
+.ev-doc { container-type: inline-size; }
+/* A narrow Docs sheet (phones) stacks each field: name, then example, then meaning, each on the full width. */
+@container (max-width: 36rem) {
+  .ev-doc-fields, .ev-doc-fields tbody, .ev-doc-fields tr, .ev-doc-fields th, .ev-doc-fields td { display: block; inline-size: auto; }
+  .ev-doc-fields colgroup { display: none; }
+  .ev-doc-fields thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ev-doc .ev-doc-fields tbody tr { padding: var(--space-3); border-bottom: 1px solid var(--edge-subtle); }
+  .ev-doc .ev-doc-fields tbody tr:last-child { border-bottom: 0; }
+  .ev-doc .ev-doc-fields tbody :is(th, td) { padding: 0; border-bottom: 0; }
+  .ev-doc-fields tbody td { margin-block-start: var(--space-1); }
+  .ev-doc-fields tbody td::before { content: attr(data-label); display: block; color: var(--text-2); font-size: var(--type-label-size); }
+}
 /* the docs sheet is a reading surface: wider than the default sheet, still inside the viewport */
 .ov-sheet.ex-doc-sheet { --sheet-size: 44rem; }
 .ev-doc-notes { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }

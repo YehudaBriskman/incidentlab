@@ -1,7 +1,7 @@
 // Accounts, passwords and sessions. Sessions live server-side; the browser only holds an opaque
 // token in an HttpOnly cookie, and the store keeps sha256(token), never the token itself.
 // Signing in as `admin` with the ADMIN_KEY creates an admin session (no account record behind it).
-import { ADMIN_USERNAME, MIN_SIGNUP_FORM_MS, normalizeRecoveryCode, RESERVED_USERNAMES, usernameKey } from "../../shared/contract.ts";
+import { ADMIN_USERNAME, MIN_SIGNUP_FORM_MS, normalizeRecoveryCode, isReservedUsernameKey, usernameKey } from "../../shared/contract.ts";
 import type { AccountView, ClassSummary } from "../../shared/contract.ts";
 import { ACCOUNT_SCHEMA_VERSION, AppError } from "../domain/types.ts";
 import type { AccountRecord, SessionRecord } from "../domain/types.ts";
@@ -143,7 +143,7 @@ export class AuthService {
       throw new AppError(400, "couldn't create the account, please try again", { code: "signup-refused" });
     }
     const key = usernameKey(input.username);
-    if (RESERVED_USERNAMES.includes(key)) throw new AppError(409, "that username is reserved", { code: "reserved" });
+    if (isReservedUsernameKey(key)) throw new AppError(409, "that username is reserved", { code: "reserved" });
     const hashedKey = sha256Hex(key);
     if (await this.repos.usernames.lookup(hashedKey)) throw new AppError(409, "that username is taken", { code: "username-taken" });
 

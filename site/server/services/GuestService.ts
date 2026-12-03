@@ -9,7 +9,7 @@
 // A guest who already has an account signs in and keeps the progress (#227, `mergeInto`): per case the
 // further-along record wins (more stages finished, then the higher score), never one that would lower the score.
 // The guest is then soft-deleted like an admin delete (trash first), so a restore brings it back for 7 days.
-import { GUEST_USERNAME_PREFIX, QUESTION_ORDER, RESERVED_USERNAMES, usernameKey } from "../../shared/contract.ts";
+import { GUEST_USERNAME_PREFIX, QUESTION_ORDER, isReservedUsernameKey, usernameKey } from "../../shared/contract.ts";
 import type { AccountView, GuestMerge } from "../../shared/contract.ts";
 import { ACCOUNT_SCHEMA_VERSION, AppError } from "../domain/types.ts";
 import type { AccountRecord, ProgressRecord, SessionRecord } from "../domain/types.ts";
@@ -134,7 +134,7 @@ export class GuestService {
     await this.limiter.assertAllowed(REGISTER_LIMIT, input.ip);
 
     const key = usernameKey(input.username);
-    if (RESERVED_USERNAMES.includes(key) || key.startsWith(GUEST_USERNAME_PREFIX)) {
+    if (isReservedUsernameKey(key)) {
       throw new AppError(409, "that username is reserved", { code: "reserved" });
     }
     const hashedKey = sha256Hex(key);

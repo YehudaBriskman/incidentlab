@@ -269,34 +269,34 @@
         "fields": [
           {
             "name": "resources.limits / requests",
-            "example": "memory: 2Gi\ncpu: \"1\"",
+            "example": "memory: 1536Mi\ncpu: \"2\"",
             "meaning": "משאבי ה-container; כמויות של Kubernetes (`Mi`/`Gi` בינאריים, `500m` CPU זה חצי ליבה)"
           },
           {
             "name": "javaOpts",
-            "example": "-Xms256m -Xmx512m …",
+            "example": "-Xms512m -Xmx1g …",
             "meaning": "דגלי JVM שמועברים ל-container"
           },
           {
             "name": "probes",
-            "example": "liveness: initialDelaySeconds: 60",
-            "meaning": "תזמוני probes כפי שגרסת ה-chart הזו קוראת להם"
+            "example": "liveness: initialDelaySeconds: 120",
+            "meaning": "תזמוני ה-probes של liveness ו-readiness, בשניות"
           },
           {
-            "name": "extraPodLabels / podLabels",
+            "name": "extraPodLabels",
             "example": "tier: backend",
-            "meaning": "labels שמתווספים לכל pod, תחת המפתח שגרסת ה-chart מצפה לו"
+            "meaning": "labels נוספים ל-pods, כמפה של `key: value`"
           },
           {
             "name": "autoscaling",
-            "example": "minReplicas: 2",
+            "example": "minReplicas: 4",
             "meaning": "הגדרות HPA שה-chart מייצר"
           }
         ],
         "notes": [
           "המפתחות ממוינים אלפביתית, כך שאפשר להשוות שני revisions עם `diff` פשוט.",
-          "מופיעים כאן רק values שמישהו הגדיר; מפתח שה-chart לא קורא Helm מתעלם ממנו בשקט.",
-          "גרסאות chart שונות עשויות לצפות לאותה הגדרה תחת שמות מפתח שונים."
+          "השורה הראשונה היא הפקודה שיצרה את הקובץ; ה-values מתחילים אחרי `USER-SUPPLIED VALUES:`.",
+          "מספרים במירכאות כמו `cpu: \"2\"` הם מחרוזות YAML; ‏Kubernetes מפרש אותם ככמויות."
         ]
       }
     },
@@ -310,7 +310,7 @@
         "notes": [
           "המפתחות ממוינים אלפביתית: `diff -u values-rev13.yaml values-rev14.yaml` מיישר את שני ה-revisions.",
           "רק values שהמשתמש סיפק: מה שה-chart ממלא כברירת מחדל לא מוצג.",
-          "בדקו את גרסת ה-chart ב-`helm history` לכל revision לפני שקוראים את שמות המפתחות."
+          "השורה הראשונה היא הפקודה שיצרה את הקובץ."
         ]
       }
     },
@@ -511,7 +511,7 @@
         "fields": [
           {
             "name": "Node",
-            "example": "prod-eu1-general-…/10.20.0.12",
+            "example": "prod-eu1-general-6b4f-w3zx/10.20.0.13",
             "meaning": "ה-node שה-pod משובץ עליו, עם ה-IP של ה-node"
           },
           {
@@ -531,7 +531,7 @@
           },
           {
             "name": "State / Last State",
-            "example": "Terminated  Reason: Error  Exit Code: 143",
+            "example": "Terminated  Reason: OOMKilled  Exit Code: 137",
             "meaning": "המצב הנוכחי וה-termination ה**קודם** בלבד: סיבה, exit code, התחלה וסיום"
           },
           {
@@ -541,12 +541,12 @@
           },
           {
             "name": "Restart Count",
-            "example": "3",
+            "example": "8",
             "meaning": "restarts של ה-container הזה מכל סיבה"
           },
           {
             "name": "Limits / Requests",
-            "example": "memory: 2Gi",
+            "example": "cpu: 250m",
             "meaning": "המשאבים מתוך ה-spec של ה-pod"
           },
           {
@@ -556,12 +556,12 @@
           },
           {
             "name": "Environment",
-            "example": "JAVA_TOOL_OPTIONS: -Xmx512m …",
+            "example": "JAVA_TOOL_OPTIONS: -Xms512m -Xmx1g …",
             "meaning": "משתני הסביבה של ה-container"
           },
           {
             "name": "Events",
-            "example": "Warning BackOff 2m (x5 over 9m) kubelet …",
+            "example": "Warning BackOff 83s (x106 over 40m) kubelet …",
             "meaning": "events של ה-pod, בגילים יחסיים; `(xN over T)` מאחד חזרות"
           }
         ],
@@ -1120,8 +1120,8 @@
         "notes": [
           "כל הזמנים ב-UTC. ל-prefix של syslog אין שנה או אזור זמן; השורות ממוינות נכון בתוך יום אחד.",
           "OOM kill של ה-kernel הוא בלוק שורות באותה שנייה: ‏`invoked oom-killer`, ‏`memory:`, ‏`swap:`, ‏`oom-kill:`, ‏`Killed process`. בלוק אחד = kill אחד.",
-          "ה-kernel מכיר cgroups, container IDs ושמות תהליכים, אף פעם לא שמות של pods; שורות ה-PLEG של ה-kubelet מציינות את ה-pod ונושאות את אותו container ID.",
-          "שם התהליך הוא שם הבינארי (`java`, `envoy`…), ומשותף לכל workload שבנוי עליו.",
+          "לשורות ה-kernel יש רק את ה-prefix של syslog; שורות של ה-kubelet ושל containerd מוסיפות אחריו prefix של klog משלהן.",
+          "ה-pid ב-`kubelet[2231]:` הוא של התהליך שכותב את השורה; ה-pid ב-`Killed process` הוא של התהליך שנהרג, כפי שה-node רואה אותו.",
           "מספרי הזיכרון של ה-kernel ב-kB, שכאן פירושו KiB ‏(1024 bytes).",
           "כל node רושם רק מה שקרה עליו."
         ]
@@ -1184,8 +1184,8 @@
         "notes": [
           "כל הזמנים ב-UTC. ל-prefix של syslog אין שנה או אזור זמן; השורות ממוינות נכון בתוך יום אחד.",
           "OOM kill של ה-kernel הוא בלוק שורות באותה שנייה: ‏`invoked oom-killer`, ‏`memory:`, ‏`swap:`, ‏`oom-kill:`, ‏`Killed process`. בלוק אחד = kill אחד.",
-          "ה-kernel מכיר cgroups, container IDs ושמות תהליכים, אף פעם לא שמות של pods; שורות ה-PLEG של ה-kubelet מציינות את ה-pod ונושאות את אותו container ID.",
-          "שם התהליך הוא שם הבינארי (`java`, `envoy`…), ומשותף לכל workload שבנוי עליו.",
+          "לשורות ה-kernel יש רק את ה-prefix של syslog; שורות של ה-kubelet ושל containerd מוסיפות אחריו prefix של klog משלהן.",
+          "ה-pid ב-`kubelet[2231]:` הוא של התהליך שכותב את השורה; ה-pid ב-`Killed process` הוא של התהליך שנהרג, כפי שה-node רואה אותו.",
           "מספרי הזיכרון של ה-kernel ב-kB, שכאן פירושו KiB ‏(1024 bytes).",
           "כל node רושם רק מה שקרה עליו."
         ]
@@ -1248,8 +1248,8 @@
         "notes": [
           "כל הזמנים ב-UTC. ל-prefix של syslog אין שנה או אזור זמן; השורות ממוינות נכון בתוך יום אחד.",
           "OOM kill של ה-kernel הוא בלוק שורות באותה שנייה: ‏`invoked oom-killer`, ‏`memory:`, ‏`swap:`, ‏`oom-kill:`, ‏`Killed process`. בלוק אחד = kill אחד.",
-          "ה-kernel מכיר cgroups, container IDs ושמות תהליכים, אף פעם לא שמות של pods; שורות ה-PLEG של ה-kubelet מציינות את ה-pod ונושאות את אותו container ID.",
-          "שם התהליך הוא שם הבינארי (`java`, `envoy`…), ומשותף לכל workload שבנוי עליו.",
+          "לשורות ה-kernel יש רק את ה-prefix של syslog; שורות של ה-kubelet ושל containerd מוסיפות אחריו prefix של klog משלהן.",
+          "ה-pid ב-`kubelet[2231]:` הוא של התהליך שכותב את השורה; ה-pid ב-`Killed process` הוא של התהליך שנהרג, כפי שה-node רואה אותו.",
           "מספרי הזיכרון של ה-kernel ב-kB, שכאן פירושו KiB ‏(1024 bytes).",
           "כל node רושם רק מה שקרה עליו."
         ]
@@ -1275,7 +1275,7 @@
         "lookFor": [
           "אין ב-Kubernetes event בשם `OOMKilled`: ה-kernel הורג, וה-kubelet רק מגלה את זה אחר כך",
           "לכל node יש journal משלו (UTC): השוו את שלושתם",
-          "שורת `oom-kill:` של ה-kernel מציינת container ID, לא pod",
+          "שורות של ה-kernel, ה-kubelet ו-containerd משולבות זו בזו בכל journal",
           "כל תצוגה של kubectl זוכרת רק חלק מהסיפור: חשבו מה כל אחת מהן שוכחת"
         ],
         "tools": [
@@ -1359,7 +1359,7 @@
         "name": "המנגנון",
         "goal": "מצאו את ה-memory limit שאיתו רצו בפועל ה-containers שנהרגו ב-OOM.",
         "lookFor": [
-          "Limits ו-Requests הם מספרים שונים, ורק אחד מהם יגרום לכם OOM kill",
+          "ב-spec של container יכול להיות יותר ממספר זיכרון אחד",
           "ה-kernel וה-JVM רואים כל אחד את ה-limit מהצד שלו",
           "השוו את ה-`-Xmx` של ה-JVM ל-limit של ה-container"
         ],
@@ -1402,7 +1402,7 @@
           "חלק מה-pods החדשים היו `Running 1/1` (Ready), ובכל זאת ל-Service לא היו endpoints",
           "Service בוחר pods שנושאים את **כל** זוגות ה-`key=value` שלו",
           "ה-Service הזה הוא manifest נפרד, הוא לא חלק מה-chart של Helm",
-          "השוו את ה-selector ל-labels שעל ה-pods החדשים"
+          "label יכול להיעלם בלי שמישהו מחק אותו בכוונה"
         ],
         "tools": [
           "svc-selector",
@@ -1440,7 +1440,7 @@
         "name": "נזק היקפי",
         "goal": "תנו את שם ה-pod של צוות אחר שה-kubelet פינה (evicted) כשלאחד ה-nodes נגמר הזיכרון.",
         "lookFor": [
-          "אחד ה-nodes דיווח על condition של `MemoryPressure`",
+          "ה-conditions של node אומרים מאיזה משאב חסר לו",
           "לא לכל eviction ב-cluster יש אותה סיבה: eviction מתעד למה ואיפה",
           "הודעת ה-eviction אומרת איזה משאב אזל",
           "ה-scheduler משבץ pods לפי ה-requests, אבל לחץ זיכרון נוצר ממה שהם צורכים בפועל"
@@ -1482,8 +1482,8 @@
         "name": "סיבה מול סימפטומים",
         "goal": "ספרו כמה פעמים containers של pricing-api נהרגו ב-OOM במהלך האירוע.",
         "lookFor": [
-          "RESTARTS סופר כל restart: OOM kills **וגם** kills של liveness probe",
-          "לא כל OOM kill ב-journals שייך ל-pricing-api",
+          "דעו מה עמודת RESTARTS סופרת לפני שאתם משתמשים בה",
+          "כמה workloads חולקים כל node",
           "הסתכלו על שלושת ה-nodes",
           "ספרו kills, לא restarts ולא שורות לוג"
         ],
@@ -1905,5 +1905,5 @@
       ]
     }
   ],
-  "debrief": "_חתום._ סיימו את כל ששת השלבים כדי לפתוח את ה-debrief."
+  "debrief": "_חתום._ סיימו את כל ששת השלבים כדי לפתוח את התחקיר."
 }
