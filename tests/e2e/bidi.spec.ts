@@ -66,10 +66,8 @@ test("Hebrew: 'Look for' items and the prompt read right to left, with paths and
   }
   // every bullet on one side: the items share their right edge
   expect(new Set(rights).size).toBe(1);
-  // the item that starts with a path keeps the path in an LTR run, and its "(+02:00)" offset is isolated too
-  const first = items.first();
-  await expect(first.locator("code")).toHaveCSS("direction", "ltr");
-  await expect(first.locator('bdi[dir="ltr"]', { hasText: "+02:00" })).toHaveCount(1);
+  // the items are conceptual since #311; any code run inside them (a path, a field) stays left to right
+  for (const code of await items.locator("code").all()) await expect(code).toHaveCSS("direction", "ltr");
   // every Hebrew block of the prompt is right to left
   for (const p of await page.locator(".prose.prompt :is(p, li)").all()) {
     if (/[֐-׿]/.test((await p.textContent()) ?? "")) await expect(p).toHaveCSS("direction", "rtl");
