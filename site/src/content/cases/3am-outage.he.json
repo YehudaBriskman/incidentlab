@@ -563,7 +563,8 @@
           "text": "משהו כמו:\n\n```sh\nawk '$9 ~ /^5[0-9][0-9]$/ {print $4, $9, $7; exit}' nginx/access.log\n```\n\nאחר כך הורידו את חלק התאריך מהשדה `[dd/Mon/yyyy:HH:MM:SS`. אל תמירו את הזמן: nginx כבר רושם כאן UTC."
         }
       ],
-      "successNote": "ה-`$time_local` של nginx רושם מתי הבקשה **הסתיימה**, לא מתי התחילה. בקשה שנתקעה 30 שניות נרשמת 30 שניות אחרי שהנזק התחיל. תמיד שאלו *איזה רגע ה-timestamp מייצג* ו*באיזה אזור זמן הוא* לפני שאתם מיישרים מקורות."
+      "successNote": "ה-`$time_local` של nginx רושם מתי הבקשה **הסתיימה**, לא מתי התחילה. בקשה שנתקעה 30 שניות נרשמת 30 שניות אחרי שהנזק התחיל. תמיד שאלו *איזה רגע ה-timestamp מייצג* ו*באיזה אזור זמן הוא* לפני שאתם מיישרים מקורות.",
+      "aiCoach": "מקור: לוג הגישה של nginx וקטע ה-log format שלו. רעיון: ה-status הוא שדה מסוים אחד, ומספרים אחרים בשורה יכולים להיראות כמוהו; כל 5xx נחשב. כלים: awk לבדיקת שדה ה-status כטווח מספרי, head -n 1 להתאמה המוקדמת ביותר. שאלו: באיזה מיקום נמצא ה-status בפורמט הזה, איזה רגע חותמת הזמן בלוג גישה מתעדת, והאם הזמן הזה כבר ב-UTC?"
     },
     {
       "stage": {
@@ -605,7 +606,8 @@
           "text": "```sh\ngrep 'service=checkout' deploys/deploys.log\ngrep -E '^commit .*tag: ' repo/git-log.txt   # which commit each tag points to\nfor TAG in v2.14.0 v2.14.1; do               # what did each candidate release touch?\n  awk -v t=\"tag: $TAG\" '/^commit / {p = index($0, t); d = 0} /^diff --git/ {d = 1} p && (!d || /^diff --git/)' repo/git-log.txt\ndone\n```\n\nה-short SHA הוא 7 התווים הראשונים אחרי `commit`. הצליבו עם השדה `version` בלוג האפליקציה ממש לפני השגיאה הראשונה."
         }
       ],
-      "successNote": "הדיפלוי האחרון הוא החשוד הראשון, לא אוטומטית האשם. release אחד עלה יותר מחצי שעה לפני שמשהו נשבר, אז להסתמך רק על \"הכי עדכני\" היה שולח אתכם לכיוון הלא נכון. הצליבו *מתי כל שינוי עלה לאוויר* עם *מתי הסימפטומים התחילו*, ואז אמתו בקריאת ה-diff."
+      "successNote": "הדיפלוי האחרון הוא החשוד הראשון, לא אוטומטית האשם. release אחד עלה יותר מחצי שעה לפני שמשהו נשבר, אז להסתמך רק על \"הכי עדכני\" היה שולח אתכם לכיוון הלא נכון. הצליבו *מתי כל שינוי עלה לאוויר* עם *מתי הסימפטומים התחילו*, ואז אמתו בקריאת ה-diff.",
+      "aiCoach": "מקור: לוג ה-deploys והיסטוריית ה-repo. רעיון: שם של release ו-commit הם שני שמות לאותו דבר; רק השירות שמטפל ב-checkout רלוונטי, והשאלה היא מה רץ בזמן של שלב 1, לא מה נפרס אחרון. כלים: grep כדי להשאיר deploys של checkout, grep או awk על טקסט ההיסטוריה כדי למפות release tag ל-commit שלו. שאלו: איזה deploy רץ בזמן של שלב 1?"
     },
     {
       "stage": {
@@ -647,7 +649,8 @@
           "text": "```sh\n# starts vs dones per order, then diff them\ncomm -23 \\\n  <(grep '\"msg\":\"checkout.start\"' app/checkout-service.log | grep -o '\"order\":\"[^\"]*\"' | sort -u) \\\n  <(grep '\"msg\":\"checkout.done\"'  app/checkout-service.log | grep -o '\"order\":\"[^\"]*\"' | sort -u)\n# or: follow the rid of the first 5xx from nginx into the app log\ngrep \"$(grep -m1 -E '\" 5[0-9][0-9] ' nginx/access.log | grep -o 'rid=[0-9a-f]*' | cut -d= -f2)\" app/checkout-service.log\n```"
         }
       ],
-      "successNote": "חלק מהבאגים קופצים רק על input ספציפי. דיפלוי יכול להיראות בריא 15 דקות עד שמגיע ה-payload היחיד שמפעיל אותו. בקשה ש**מתחילה ולא נגמרת אף פעם** (בלי לוג סיום, בלי שגיאה) היא סימן קלאסי ל-thread או event loop שנתקע, ולא לקריסה."
+      "successNote": "חלק מהבאגים קופצים רק על input ספציפי. דיפלוי יכול להיראות בריא 15 דקות עד שמגיע ה-payload היחיד שמפעיל אותו. בקשה ש**מתחילה ולא נגמרת אף פעם** (בלי לוג סיום, בלי שגיאה) היא סימן קלאסי ל-thread או event loop שנתקע, ולא לקריסה.",
+      "aiCoach": "מקור: לוג ה-JSON lines של שירות ה-checkout, ליד nginx. רעיון: קודם שימו את שני הלוגים על אותו שעון (בדקו את ה-offset של כל חותמת זמן); בקשה שלא הסתיימה משאירה בלוג רק את ההתחלה שלה. כלים: grep לאירועי ההתחלה והסיום, awk לשליפת מזהה ההזמנה, sort ו-comm או uniq -c כדי למצוא את זו שאין לה זוג. שאלו: באיזה אזור זמן כל לוג, ואיך נראה הלוג של pod קפוא רגע לפני שהוא משתתק?"
     },
     {
       "stage": {
@@ -689,7 +692,8 @@
           "text": "```sh\nTAG=v2.14.1   # the release you found in stage 2\n# files it touched, plus every added line that builds a regex\nawk -v t=\"tag: $TAG\" '/^commit / {p = index($0, t)} p && /^(diff --git|\\+.*(RegExp|= \\/\\^))/' repo/git-log.txt\n# nested quantifiers on added lines, with line numbers to read around\ngrep -n -E '^\\+.*\\([^()]*[+*][^()]*\\)[*+]' repo/git-log.txt\n```\n\nקראו את הקובץ שנוסף סביב השורה הזו (`sed -n '<from>,<to>p' repo/git-log.txt`). התשובה היא הפונקציה המיוצאת ש*משתמשת* ב-regex החשוד, לא השם של הקבוע."
         }
       ],
-      "successNote": "**Catastrophic backtracking:** עם quantifiers מקוננים כמו `(\\w+\\s?)*`, מנוע regex מבוסס backtracking יכול לפצל מחרוזת של מילים במספר אקספוננציאלי של דרכים. כשהתו האחרון גורם להתאמה להיכשל, הוא מנסה את **כולן**. 99 תווים מספיקים כדי להעסיק CPU הרבה יותר זמן ממה שמישהו יחכה, וב-Node.js שהוא single-threaded זה חוסם הכול."
+      "successNote": "**Catastrophic backtracking:** עם quantifiers מקוננים כמו `(\\w+\\s?)*`, מנוע regex מבוסס backtracking יכול לפצל מחרוזת של מילים במספר אקספוננציאלי של דרכים. כשהתו האחרון גורם להתאמה להיכשל, הוא מנסה את **כולן**. 99 תווים מספיקים כדי להעסיק CPU הרבה יותר זמן ממה שמישהו יחכה, וב-Node.js שהוא single-threaded זה חוסם הכול.",
+      "aiCoach": "מקור: ה-diff של ה-release משלב 2, ושורת הלוג של הזמנת הרעל. רעיון: יש טיפול בקלט שזמנו גדל הרבה יותר מהר מהקלט, ו-Node מריץ אותו על ה-event loop היחיד שלו. כלים: awk על טקסט ההיסטוריה כדי לקרוא מה ה-release שינה, grep לקוד שמטפל בסוג הקלט שהזמנת הרעל נשאה. שאלו: מה היה חריג בקלט של ההזמנה הזו, ואיזה קוד שהשתנה נוגע בו?"
     },
     {
       "stage": {
@@ -730,7 +734,8 @@
           "text": "```sh\nORDER=ORD-XXXXXX   # your answer from stage 3\ngrep '\"msg\":\"checkout.start\"' app/checkout-service.log | grep \"\\\"order\\\":\\\"$ORDER\\\"\" | wc -l\n```"
         }
       ],
-      "successNote": "**Retries** של הלקוח (אוטומטיים, ועוד משתמשים חסרי סבלנות שלחצו שוב) המשיכו לשלוח את אותו payload מורעל. Round-robin load balancing פיזר אותו על כל ה-pods, ו-**liveness probes** עשו restart ל-pods קפואים ישר בחזרה לקו האש. Retries צריכים backoff ותקרה, והמערכת צריכה דרך לדחות inputs שכבר הפילו אותה. אחרת self-healing פשוט הופך ל-self-reinfecting."
+      "successNote": "**Retries** של הלקוח (אוטומטיים, ועוד משתמשים חסרי סבלנות שלחצו שוב) המשיכו לשלוח את אותו payload מורעל. Round-robin load balancing פיזר אותו על כל ה-pods, ו-**liveness probes** עשו restart ל-pods קפואים ישר בחזרה לקו האש. Retries צריכים backoff ותקרה, והמערכת צריכה דרך לדחות inputs שכבר הפילו אותה. אחרת self-healing פשוט הופך ל-self-reinfecting.",
+      "aiCoach": "מקור: לוג שירות ה-checkout. רעיון: שליחה היא התחלה של בקשה, לא כל שורה שמזכירה את ההזמנה; ניסיונות חוזרים ולחיצות חוזרות נוחתים על pods שונים, אז הסתכלו על כולם, וכללו את הראשונה. כלים: grep -F לטקסט מילולי, grep -c או wc -l לספירה. שאלו: איזה אירוע מסמן שליחה אחת, והאם אתם סופרים שליחות או כל אזכור?"
     },
     {
       "stage": {
@@ -772,7 +777,8 @@
           "text": "```sh\nawk '$6==\"\\\"POST\" && $7==\"/api/checkout\" && $9 ~ /^5/ {print $NF}' nginx/access.log \\\n  | sed 's/^cid=//' | grep -v -x -e '-' -e 'cus_synthetic' \\\n  | sort -u | wc -l\n```"
         }
       ],
-      "successNote": "ה-blast radius קובע את התגובה: מי מקבל מייל התנצלות, האם ה-status page אומר \"חלק\" או \"רוב\" המשתמשים, והאם צריך לבצע reconciliation לתשלומים שנכשלו. ספרו **אנשים**, לא בקשות, וזכרו לסנן את התנועה הסינתטית שלכם, שאחרת מנפחת את ההשפעה."
+      "successNote": "ה-blast radius קובע את התגובה: מי מקבל מייל התנצלות, האם ה-status page אומר \"חלק\" או \"רוב\" המשתמשים, והאם צריך לבצע reconciliation לתשלומים שנכשלו. ספרו **אנשים**, לא בקשות, וזכרו לסנן את התנועה הסינתטית שלכם, שאחרת מנפחת את ההשפעה.",
+      "aiCoach": "מקור: כל לוג הגישה של nginx. רעיון: רק שליחות checkout שנכשלו נחשבות, בכל הקובץ ולא רק בחלון התקלה; לקוח שנכשל הרבה פעמים הוא עדיין לקוח אחד; ניטור ומבקרים אנונימיים הם תעבורה, לא לקוחות. כלים: awk לבדיקת שדות, grep -v להוצאת מזהים מוחרגים, ואז ספירת ערכים שונים. שאלו: אתם סופרים בקשות או לקוחות?"
     }
   ],
   "toolbox": [

@@ -70,6 +70,9 @@ node --experimental-strip-types scripts/check-packages.mts
 banner "Check: notes for AI assistants match content-ai/coach-policy.md (scripts/ai-notes.mts --check)"
 node --experimental-strip-types scripts/ai-notes.mts --check
 
+banner "Check: aiCoach lines carry no answer or paid detail (scripts/check-ai-coach.mts)"
+node --experimental-strip-types scripts/check-ai-coach.mts
+
 if [[ "$MODE" == "e2e" ]]; then
   banner "Build site                   (site: npm ci && npm run build)"
   (cd site && { npm ci || npm install; } && npm run build)

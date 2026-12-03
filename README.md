@@ -1,193 +1,115 @@
-# IncidentLab
+<div align="center">
 
-**Live:** https://incidentlab-3am-outage.netlify.app
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/public/brand/readme-logo-dark.svg">
+  <img src="site/public/brand/readme-logo.svg" alt="IncidentLab" width="352" height="80">
+</picture>
 
-**Real incidents, as puzzles.** IncidentLab is a CTF-style training platform for engineers. Each case
-drops you into a production outage after the fact. You get a zip of evidence (web server logs, app
-logs, metrics, a deploy log, a chat export, and the service's git repo) and a set of questions.
-Every correct answer is a flag. Each case is inspired by a real, publicly documented incident.
+### Find the line.
 
-It is built for a live session with colleagues: about 10 minutes of orientation, 40 minutes of
-solving in pairs, then a debrief and a short lecture. Players need **no installs**: they can work in a
-bash terminal with only the built-in tools (`grep`, `sed`, `awk`, `sort`, `date`; no `jq`, no `git`), in Windows PowerShell 5.1 (every Toolbox command has a
-PowerShell version), or entirely in the browser with the built-in **Evidence Explorer**.
+[![Release](https://img.shields.io/github/v/release/YehudaBriskman/incidentlab?label=release&color=f5a524&labelColor=1c1713)](https://github.com/YehudaBriskman/incidentlab/releases)
+[![CI](https://github.com/YehudaBriskman/incidentlab/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YehudaBriskman/incidentlab/actions/workflows/ci.yml)
+[![Play](https://img.shields.io/badge/play-incidentlab-f5a524?labelColor=1c1713)](https://incidentlab-3am-outage.netlify.app)
 
-## Cases
+</div>
 
-| Status | Case | Skills |
+IncidentLab is a set of hands-on incident-forensics cases for engineers and classes, in English and Hebrew. Each
+case drops you into a production outage after the fact: a pack of evidence (web server and app logs, metrics, a
+deploy log, a chat export, the service's git history) and six questions, one stage at a time. Answers are checked
+on the server, so nothing in the browser gives them away. Every case is a fictional company's bad night, built on a
+real, publicly documented failure mode. Thousands of ordinary log lines, and one that explains everything.
+
+<p align="center">
+  <img src="docs/images/landing.png" alt="The IncidentLab landing page: the headline, Play now, and a stage from a case" width="49%">
+  <img src="docs/images/workspace.png" alt="A case at stage 1 with the Evidence Explorer open on a JSON log" width="49%">
+  <img src="docs/images/home.png" alt="Home: today's case, the player's class with its live event night, and the case list" width="49%">
+  <img src="docs/images/projector.png" alt="A class board in projector mode during an event night" width="49%">
+</p>
+<p align="center">
+  <img src="docs/images/workspace-he.png" alt="The same case in Hebrew, right to left, with the stage question and the command syntax cards" width="49%">
+</p>
+
+<sub>Screenshots use invented demo data and show only stage 1. Regenerate them with
+`node scripts/readme-screenshots.mjs`.</sub>
+
+## Play
+
+Open **https://incidentlab-3am-outage.netlify.app** and press **Play now**; no sign-up is needed to start. New here?
+Begin with the case marked **Start here**: **First Shift**, a 10-minute tutorial that teaches the Explorer, the
+toolbox and every answer format.
+
+Players install nothing. Work in the browser with the built-in **Evidence Explorer** (filters, columns, counts and
+a timeline over every evidence file), or download the zip and use a bash terminal with stock tools only (`grep`,
+`sed`, `awk`, `sort`, `date`; no `jq`, no `git`) or Windows PowerShell 5.1. Stuck? Hints and ready-made commands
+cost a few points. Name the root cause and the debrief tells you what really happened.
+
+| Case | The night | Skills |
 |---|---|---|
-| Ready, not yet published | **First Shift** (`first-shift`): a 10-minute tutorial. A bakery's site starts returning 404s right after a deploy; learn the Evidence Explorer, the toolbox and every answer format on the way. | explorer basics, nginx logs, deploy logs, time zones |
-| Live | **The 3 AM Outage** (`3am-outage`): checkout is down in the middle of the night and the chat is full of theories | log forensics, time zones, correlation, git archaeology |
-| Live | **Ghost in the Network** (`ghost-in-the-network`): Small requests work. Big ones hang forever. Half the fleet resolves an IP that hasn't existed since Tuesday. Nothing is down, yet nothing quite works. | tcpdump, wireshark, mtu, pmtud, icmp |
-| Live | **The Insider Commit** (`the-insider-commit`): SSH logins got 500 ms slower after a routine library update. A trusted maintainer, a tarball that doesn't match the repo. Follow the half-second. | supply-chain, git-archaeology, release-artifacts, autotools, binary-analysis |
-| Live | **Kubernetes Crime Scene** (`kubernetes-crime-scene`): Pods in CrashLoopBackOff, a node under pressure, a Service with no endpoints, and an HPA that can't make up its mind. Every one of them is a witness, and only one of them is telling the truth. | kubernetes, kubectl, oomkilled, probes, service-selectors |
-| Live | **Who Deleted Prod?** (`who-deleted-prod`): 100 million customer records walked out the door, and every API call was made with our own role. Reconstruct the attack from CloudTrail, WAF logs and one very chatty metadata endpoint. | cloud-forensics, aws, cloudtrail, ssrf, imds |
+| **First Shift** | A bakery's site starts returning 404s right after a deploy. The tutorial. | Explorer basics, nginx logs, deploy logs, time zones |
+| **The 3 AM Outage** | Checkout is down in the middle of the night and the chat is full of theories. | log forensics, time zones, correlation, git archaeology |
+| **Ghost in the Network** | Small requests work, big ones hang forever, and half the fleet resolves an IP that hasn't existed since Tuesday. | tcpdump, Wireshark, MTU, PMTUD, ICMP |
+| **The Insider Commit** | SSH logins got 500 ms slower after a routine library update. Follow the half-second. | supply chain, git archaeology, release artefacts, autotools |
+| **Kubernetes Crime Scene** | Pods in CrashLoopBackOff, a node under pressure, a Service with no endpoints. Only one witness tells the truth. | Kubernetes, kubectl, OOMKilled, probes, selectors |
+| **Who Deleted Prod?** | 100 million records walked out the door, every call made with our own role. | cloud forensics, AWS, CloudTrail, SSRF, IMDS |
 
-## Architecture
+Background reading that gives nothing away is in [`docs/primers/`](docs/primers/README.md).
 
-- **Static site** (`site/dist`, Vite): the app only. It carries no case: the catalog and each case's content
-  come from the content API, and the Evidence Explorer and the zip download read evidence from the location the
-  API names (today the Edge Function at `/evidence/db/<case-id>/v<n>/...`).
-- **One Netlify Function** (`site/netlify/functions`, served at `/api/*`): accounts and sessions, the case
-  content API, answer checking, hints/reveals, debriefs, the incident-of-the-day schedule, stats, case upload
-  and the admin API. Answer keys, hint texts, commands and debriefs live in Netlify Blobs (the published case
-  versions), never in the site or the function bundle. See `docs/API.md`.
-- **One Edge Function** (`site/netlify/edge-functions/evidence.ts`): streams evidence files and zips from Blobs.
-- **Accounts:** unique username + password (scrypt). New sign-ups wait for the instructor's approval in
-  `#/admin`. The session is an HttpOnly cookie, so progress follows the account across reloads and devices.
-- **Netlify Blobs** (store `incidentlab-v2`): accounts, sessions, per-account-per-case progress, the schedule.
-  The instructor dashboard at `#/admin` approves players, picks the incident of the day, and shows live
-  progress and stats.
+## Run a class
 
-Design decisions (tokens, type, components, themes) are recorded in `DESIGN.md`.
+IncidentLab is built for a live session: about 10 minutes of orientation, 40 minutes of solving in pairs, then a
+debrief.
 
-## Repo layout
+- **Classes** (`#/classes`): create one, share its join link or code, and let people in at once or after your
+  approval. Assign cases and pick a case per day.
+- **Event nights:** a start and an end, a time when the board freezes, and an announcement on every player's
+  screen. An event run starts the case fresh and counts on the class board only.
+- **Projector:** every class board has a big-screen view for the room, no sign-in needed.
+- **The site's owner** works from `#/admin`: accounts, the incident of the day, site events, live progress and
+  stats. Presenter notes for a session are in [`docs/INSTRUCTOR.md`](docs/INSTRUCTOR.md) (spoilers).
 
-```
-docs/
-  CASE_BIBLE.md          SPOILERS: the true story, timeline and answers for 3am-outage
-  CASE_CONTRACT.md       how a case plugs in (files, generator output, questions, solver)
-  cases/<id>.md          SPOILERS: the bible of every other case
-  API.md                 the /api contract (accounts, sessions, gameplay, schedule, stats, admin)
-  DATA.md                production data rules, backups, restores and migrations
-  INSTRUCTOR.md          presenter run-sheet (SPOILERS)
-  POSTMORTEM_TEMPLATE.md blameless postmortem template for players
-generator/               Python 3 (stdlib) generators that build the evidence packs deterministically
-  cases/<id>/build.py    one generator per case (docs/CASE_CONTRACT.md); 3am-outage uses the files below
-  timeline.py            canonical constants for the case
-  build_repo.py          builds the service git repo and bundle
-  gen_logs.py            nginx and application logs
-  gen_support.py         metrics, DB log, deploy log, chat export, README for players
-scripts/
-  make_flags.py          writes the server answer key: site/server/generated/secrets.json (gitignored)
-  package.sh             exports repo/git-log.txt, zips the evidence pack into build/evidence-zips/
-  make_package.py        builds the case packages build/packages/<id>-v<n>.case.zip (contain answers)
-  build-all.sh           runs the whole pipeline + tests (solver, then server tests)
-  deploy.sh              build-all.sh + ADMIN_KEY setup + backup + netlify deploy (site + function)
-  data.ts                production data: backup, list-backups, restore, migrate (dry run by default),
-                         and upload/publish of case packages
-site/                    the player-facing web app (Vite) + server code (site/server, site/netlify/functions)
-solutions/               SPOILERS: reference solutions
-build/                   generated output (git-ignored); build/truth/ holds the plaintext answers
-```
+## Run it locally
 
-## Quickstart
-
-Requirements: Python 3.10+, git, zip, Node 20+.
+Requirements: Python 3.10+, git, zip and Node 24.
 
 ```bash
-./scripts/build-all.sh            # evidence, answer key, zip, solver test, site build, server tests
-./scripts/build-all.sh --no-site  # same, but skip the npm build and server tests
+./scripts/build-all.sh             # everything: generators -> answer keys -> packaging -> all solvers ->
+                                   # stock-tools command check -> site build -> leak check -> server tests
+./scripts/build-all.sh --no-site   # same without the npm build and tests
 
-cd site && npm run dev            # local dev server (the /api function needs `netlify dev` to run locally)
+# The built site and the real API on an in-memory store (admin key local-admin-key-0123456789).
+# At startup it uploads and publishes every build/packages/*.case.zip.
+node --experimental-strip-types tests/local-server.ts 8888
+node tests/seed-demo.mjs http://localhost:8888   # demo players (password demo-password-1), a class, an event
+
+cd site && npm run typecheck && npm run test:server && npm run test:client
 ```
 
-**Local preview with the real API and demo data** (after `build-all.sh` once):
+How it fits together: a static Vite app (framework-free TypeScript, EN and HE), one Netlify Function for the API
+at `/api/*` over Netlify Blobs, and an Edge Function that streams evidence. Cases live in the database, never in
+the bundle. The API is in [`docs/API.md`](docs/API.md), production data rules in [`docs/DATA.md`](docs/DATA.md),
+the design system in [`DESIGN.md`](DESIGN.md) and the brand in [`docs/BRAND.md`](docs/BRAND.md). Every doc is
+listed in [`docs/README.md`](docs/README.md).
 
-```bash
-node --experimental-strip-types tests/local-server.ts   # http://localhost:8888, in-memory store; uploads every case package
-node tests/seed-demo.mjs http://localhost:8888          # in another terminal: players, schedule, event, class code
-```
+## Write a case
 
-`seed-demo.mjs` prints the demo credentials. Sign in as `admin` with the local admin key
-(`local-admin-key-0123456789`).
+A case owns only its own files: a bible, a deterministic stdlib-Python generator, the public content in English
+and Hebrew, sealed debriefs and an evidence-only solver. The build discovers it on its own. Start with
+[`docs/CASE_CONTRACT.md`](docs/CASE_CONTRACT.md), then read [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-## Tests
+## Releases and deploys
 
-```bash
-bash solutions/solve.sh           # 3am-outage: derives every answer from the evidence, compares to build/truth
-bash solutions/<case-id>/solve.sh # same, for every other case
-cd site && npm run test:server    # Netlify Function tests (accounts, gameplay, schedule, stats, admin)
+Production only ever runs a tagged release, deployed with `./scripts/deploy.sh`, which backs up production data
+first. Cases ship separately, as uploaded case packages. See [`docs/RELEASING.md`](docs/RELEASING.md).
 
-# the built site + real API on http://localhost:8888 (in-memory store, admin key printed on start)
-node --experimental-strip-types tests/local-server.ts
-node tests/smoke-api.mjs http://localhost:8888 <admin-key-file> [case-id]   # end-to-end API smoke test
-```
+## Spoilers
 
-Both run automatically inside `./scripts/build-all.sh`.
+This repository is public, and some of it contains the answers: `docs/CASE_BIBLE.md`, `docs/SOLUTION.md`,
+`docs/INSTRUCTOR.md`, `docs/cases/`, `solutions/` and `content-sealed/` (and `build/truth/` once you build).
+If you are here to play, stay out of them. [`docs/README.md`](docs/README.md) marks every doc.
 
-## Deploy (Netlify)
+## Licence
 
-The site is deployed **prebuilt** (the generators need Python, git and zip, so they don't run on Netlify).
-The repo root is already linked to the site (`.netlify/state.json`). Deploy with:
-
-```bash
-export NETLIFY_AUTH_TOKEN=...      # or put the token in ~/.netlify-token
-./scripts/deploy.sh
-```
-
-`deploy.sh` runs `build-all.sh`, makes sure the site has an `ADMIN_KEY` env var (on first run it
-generates one, sets it in the production context and saves a copy to `~/.incidentlab-admin-key`, mode
-600; the key is never printed), **backs up production data and aborts if the backup fails**, then runs
-`npx -y netlify-cli@17 deploy --prod --dir=site/dist --functions=site/netlify/functions`. Pending data
-migrations are reported, and applied only with `--migrate`.
-
-Drag-and-drop deploys no longer work: the site needs its function.
-
-## Production data
-
-Player data lives in Netlify Blobs and is treated as production data:
-
-- **Nightly backups:** a scheduled function snapshots the store every day and keeps 30 days.
-- **`scripts/data.ts`:** `backup`, `list-backups`, `restore` and `migrate`. Every command is a dry run until
-  you pass `--apply`, and restore and migrate take a backup first.
-- **Deploys back up first** (see above).
-- **Recently deleted:** deleting an account or resetting a case moves the data to the trash. Restore it from
-  `#/admin` → Accounts → Recently deleted within 7 days.
-
-Rules for changing stored records, the runbook and how to recover from a bad deploy: `docs/DATA.md`.
-
-## How answer checking works
-
-Answers never reach the browser. `scripts/make_flags.py` normalizes each answer (trim, lowercase,
-collapse whitespace); `scripts/make_package.py` puts them in the sealed part of the case package, and
-uploading the package stores them in Netlify Blobs. The browser POSTs a guess to `/api/*`; the function
-normalizes it the same way, compares it with the published version's answer, and records progress in Blobs.
-Hints, reveals and the debrief are also served by the function. `site/server/generated/secrets.json` is a
-build artefact for the checks only; the function does not import it.
-
-`build/truth/answers.json` (plaintext, instructor only), `secrets.json` and `build/packages/` are gitignored
-and must never be committed or copied into `site/dist` (`scripts/check-bundle.mjs` fails the build if any case
-content or answer gets there).
-
-## Adding a new case
-
-Follow `docs/CASE_CONTRACT.md`. In short, a case owns only its own files: the bible `docs/cases/<id>.md`,
-the generator `generator/cases/<id>/build.py` (writes `build/evidence/<id>/` and
-`build/truth/<id>.answers.json`), the sealed debriefs `content-sealed/<id>.debrief(.he).md`, the content
-`site/src/content/cases/<id>(.he).json`, and the solver `solutions/<id>/solve.sh`. The pipeline discovers it
-automatically: no edits to `make_flags.py`, `package.sh` or `build-all.sh`. Run `./scripts/build-all.sh`, solve
-it yourself end to end on the local server (it loads every package), then upload and publish the package to the
-site (`scripts/data.ts upload build/packages/<id>-v1.case.zip --publish --url <site>`, see `docs/CASE_CONTRACT.md`)
-and schedule it in `#/admin`.
-
-## Spoilers: keep the repo private
-
-`docs/CASE_BIBLE.md`, `docs/cases/`, `docs/INSTRUCTOR.md`, `solutions/`, `content-sealed/` and `build/truth/` contain the answers. Keep this
-repository private, or remove those paths before sharing it with players. Only `site/dist` should ever be
-public, plus the function bundle that `deploy.sh` uploads.
-
-## CI and end-to-end test
-
-`.github/workflows/ci.yml` runs on every pull request and on pushes to `main`: it runs
-`./scripts/build-all.sh` (generators, answer keys, packaging, every solver, site build, server tests), then starts
-`tests/local-server.ts` and runs the Playwright tests in `tests/e2e/` against it. On failure, the Playwright
-report, screenshots/traces and the server log are uploaded as the `playwright-report` artifact.
-
-- `tests/e2e/walkthrough.spec.ts`: a browser walkthrough: sign up, admin approval (via the API), today's incident,
-  setup, an optional paid command reveal, a wrong and then a correct Stage 1 answer (from `build/truth/all-answers.json`),
-  `#/me` score, sign out, then `admin` sign-in and the dashboard. UI selectors live in the `ui` object at the top.
-- `tests/e2e/api.spec.ts`: API-only checks (reserved username 409, public leaderboard, admin routes need auth).
-
-Run locally (after `./scripts/build-all.sh` once, so `build/truth/` exists):
-
-```bash
-cd site && npx vite build && cd ..                      # build site/dist
-node --experimental-strip-types tests/local-server.ts --seed-db-case   # http://localhost:8888, in-memory store, every case package
-# in another terminal:
-cd tests/e2e && npm install
-CHROMIUM_PATH=/usr/bin/chromium npx playwright test     # or: npx playwright install chromium, then npx playwright test
-```
-
-`E2E_BASE_URL` points the tests at another server, and `ADMIN_KEY` must match that server's key
-(default `local-admin-key-0123456789`). The walkthrough changes the server's schedule, so don't point it at production.
+All rights reserved. The source is visible for reference, with no licence to use, copy, modify or distribute it
+without written permission: see [`LICENSE`](LICENSE). The cases, evidence, debriefs, primers and brand art are all
+rights reserved too, with no redistribution, no published answers or walkthroughs, and no use for training or
+evaluating AI or ML models: see [`LICENSE-CONTENT.md`](LICENSE-CONTENT.md).

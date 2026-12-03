@@ -563,7 +563,8 @@
           "text": "Something like:\n\n```sh\nawk '$9 ~ /^5[0-9][0-9]$/ {print $4, $9, $7; exit}' nginx/access.log\n```\n\nThen strip the date part from the `[dd/Mon/yyyy:HH:MM:SS` field. Don't convert the time: nginx already logs UTC here."
         }
       ],
-      "successNote": "nginx's `$time_local` records when the request **finished**, not when it started. A request that hung for 30 seconds is logged 30 seconds after the damage began. Always ask *what moment a timestamp represents* and *which time zone it's in* before you line up sources."
+      "successNote": "nginx's `$time_local` records when the request **finished**, not when it started. A request that hung for 30 seconds is logged 30 seconds after the damage began. Always ask *what moment a timestamp represents* and *which time zone it's in* before you line up sources.",
+      "aiCoach": "Source: the nginx access log and its log-format snippet. Concept: the status is one specific field and other numbers on the line can look like one; any 5xx counts. Tools: awk to test the status field as a numeric range, head -n 1 for the earliest match. Ask: which position holds the status in this format, what moment does an access-log timestamp record, and is that time already UTC?"
     },
     {
       "stage": {
@@ -605,7 +606,8 @@
           "text": "```sh\ngrep 'service=checkout' deploys/deploys.log\ngrep -E '^commit .*tag: ' repo/git-log.txt   # which commit each tag points to\nfor TAG in v2.14.0 v2.14.1; do               # what did each candidate release touch?\n  awk -v t=\"tag: $TAG\" '/^commit / {p = index($0, t); d = 0} /^diff --git/ {d = 1} p && (!d || /^diff --git/)' repo/git-log.txt\ndone\n```\n\nThe short SHA is the first 7 characters after `commit`. Cross-check with the `version` field in the app log right before the first error."
         }
       ],
-      "successNote": "The most recent deploy is the first suspect, not automatically the culprit. One release went out over half an hour before anything broke, so recency alone would have sent you the wrong way. Correlate *when each change went live* with *when symptoms began*, and then confirm it by reading the diff."
+      "successNote": "The most recent deploy is the first suspect, not automatically the culprit. One release went out over half an hour before anything broke, so recency alone would have sent you the wrong way. Correlate *when each change went live* with *when symptoms began*, and then confirm it by reading the diff.",
+      "aiCoach": "Source: the deploy log and the repo history. Concept: a release name and a commit are two names for one thing; only the service that handles checkout matters, and the question is what was live at the stage 1 time, not what deployed last. Tools: grep to keep checkout deploys, grep or awk over the history text to map a release tag to its commit. Ask: which deploy was live at your stage 1 time?"
     },
     {
       "stage": {
@@ -647,7 +649,8 @@
           "text": "```sh\n# starts vs dones per order, then diff them\ncomm -23 \\\n  <(grep '\"msg\":\"checkout.start\"' app/checkout-service.log | grep -o '\"order\":\"[^\"]*\"' | sort -u) \\\n  <(grep '\"msg\":\"checkout.done\"'  app/checkout-service.log | grep -o '\"order\":\"[^\"]*\"' | sort -u)\n# or: follow the rid of the first 5xx from nginx into the app log\ngrep \"$(grep -m1 -E '\" 5[0-9][0-9] ' nginx/access.log | grep -o 'rid=[0-9a-f]*' | cut -d= -f2)\" app/checkout-service.log\n```"
         }
       ],
-      "successNote": "Some bugs only fire on specific input. A deploy can look healthy for 15 minutes until the one payload that triggers it arrives. A request that **starts and never ends** (no completion log, no error) is a classic sign that a thread or event loop is stuck rather than crashing."
+      "successNote": "Some bugs only fire on specific input. A deploy can look healthy for 15 minutes until the one payload that triggers it arrives. A request that **starts and never ends** (no completion log, no error) is a classic sign that a thread or event loop is stuck rather than crashing.",
+      "aiCoach": "Source: the checkout JSON-lines log and nginx. Concept: put both logs on one clock first (check each offset); a request that never finishes leaves only its start in the log. Tools: grep the start and done events, awk for the order id, sort | uniq -c or comm to find the unmatched one. Ask: what time zone is each log in, and what does a frozen pod's log look like just before it goes quiet?"
     },
     {
       "stage": {
@@ -689,7 +692,8 @@
           "text": "```sh\nTAG=v2.14.1   # the release you found in stage 2\n# files it touched, plus every added line that builds a regex\nawk -v t=\"tag: $TAG\" '/^commit / {p = index($0, t)} p && /^(diff --git|\\+.*(RegExp|= \\/\\^))/' repo/git-log.txt\n# nested quantifiers on added lines, with line numbers to read around\ngrep -n -E '^\\+.*\\([^()]*[+*][^()]*\\)[*+]' repo/git-log.txt\n```\n\nRead the added file around that line (`sed -n '<from>,<to>p' repo/git-log.txt`). The answer is the exported function that *uses* the suspicious regex, not the constant's name."
         }
       ],
-      "successNote": "**Catastrophic backtracking:** with nested quantifiers like `(\\w+\\s?)*`, a backtracking regex engine can split a string of words in exponentially many ways. When the final character makes the match fail, it tries **all** of them. 99 characters is enough to keep a CPU busy for far longer than anyone will wait, and in single-threaded Node.js that blocks everything."
+      "successNote": "**Catastrophic backtracking:** with nested quantifiers like `(\\w+\\s?)*`, a backtracking regex engine can split a string of words in exponentially many ways. When the final character makes the match fail, it tries **all** of them. 99 characters is enough to keep a CPU busy for far longer than anyone will wait, and in single-threaded Node.js that blocks everything.",
+      "aiCoach": "Source: the diff of the release from stage 2, plus the poison order's log line. Concept: some input handling costs time that grows much faster than the input, and Node runs it on its one event loop. Tools: awk over the history text to read what the release changed, grep for code handling that kind of input. Ask: what was unusual about that order's input, and which changed code touches it?"
     },
     {
       "stage": {
@@ -730,7 +734,8 @@
           "text": "```sh\nORDER=ORD-XXXXXX   # your answer from stage 3\ngrep '\"msg\":\"checkout.start\"' app/checkout-service.log | grep \"\\\"order\\\":\\\"$ORDER\\\"\" | wc -l\n```"
         }
       ],
-      "successNote": "Client **retries** (automatic, plus impatient users clicking again) kept sending the same poison payload. Round-robin load balancing spread it across every pod, and **liveness probes** restarted frozen pods straight back into the line of fire. Retries need backoff and caps, and the system needs a way to reject inputs that killed it before. Otherwise self-healing just becomes self-reinfecting."
+      "successNote": "Client **retries** (automatic, plus impatient users clicking again) kept sending the same poison payload. Round-robin load balancing spread it across every pod, and **liveness probes** restarted frozen pods straight back into the line of fire. Retries need backoff and caps, and the system needs a way to reject inputs that killed it before. Otherwise self-healing just becomes self-reinfecting.",
+      "aiCoach": "Source: the checkout service log. Concept: a submission is a request starting, not every line that mentions the order; retries and repeat clicks land on different pods, so look across all of them, and include the first. Tools: grep -F for literal text, grep -c or wc -l to count. Ask: which event marks one submission, and are you counting submissions or every mention?"
     },
     {
       "stage": {
@@ -772,7 +777,8 @@
           "text": "```sh\nawk '$6==\"\\\"POST\" && $7==\"/api/checkout\" && $9 ~ /^5/ {print $NF}' nginx/access.log \\\n  | sed 's/^cid=//' | grep -v -x -e '-' -e 'cus_synthetic' \\\n  | sort -u | wc -l\n```"
         }
       ],
-      "successNote": "Blast radius decides the response: who gets an apology email, whether the status page says \"some\" or \"most\" users, and whether failed payments need reconciling. Count **people**, not requests, and remember to filter out your own synthetic traffic, which would otherwise inflate the impact."
+      "successNote": "Blast radius decides the response: who gets an apology email, whether the status page says \"some\" or \"most\" users, and whether failed payments need reconciling. Count **people**, not requests, and remember to filter out your own synthetic traffic, which would otherwise inflate the impact.",
+      "aiCoach": "Source: the whole nginx access log. Concept: only failed checkout submissions count, across the whole file, not just the incident window; a customer who failed many times is still one customer; monitors and anonymous visitors are traffic, not customers. Tools: awk to test fields, grep -v to drop excluded ids, then a distinct count. Ask: are you counting requests or customers?"
     }
   ],
   "toolbox": [
