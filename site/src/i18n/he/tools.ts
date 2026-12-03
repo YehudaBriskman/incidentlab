@@ -3,6 +3,7 @@ import type { ToolsStrings } from "../strings-tools";
 // UI strings for the tool views: evidence explorer (views/explorer.ts, explorer/files.ts) and admin dashboard (views/admin.ts).
 
 import { plural, type PluralForms } from "../../lib/plural";
+import type { CaseDetail } from "../../lib/audit-case-detail";
 
 const pl = (n: number, forms: PluralForms, shown?: string): string => plural("he", n, forms, shown);
 
@@ -629,6 +630,24 @@ export const he: ToolsStrings = {
   admAuditSomeone: "לא ידוע",
   admAuditGoneClass: "כיתה שנמחקה",
   admAuditDefault: "ברירת מחדל",
+  admAuditCaseDetail: (d: CaseDetail): string => {
+    switch (d.kind) {
+      case "upload":
+        return `ההעלאה התחילה, ${pl(d.chunks, { one: "חלק אחד", two: "שני חלקים", other: "# חלקים" })} לשליחה`;
+      case "draft":
+        return `טיוטה v${d.version} נשמרה${d.answersChanged ? ", מפתח התשובות השתנה" : ""}`;
+      case "published":
+        return `v${d.version} פורסמה (${d.previous === null ? "פרסום ראשון" : `במקום v${d.previous}`})${d.answersAccepted ? ", שינויי התשובות אושרו" : ""}${d.private ? ", פרטית" : ""}`;
+      case "submitted":
+        return d.version === null ? "נשלחה לבדיקה" : `v${d.version} נשלחה לבדיקה (הגרסה הציבורית נשארת באוויר)`;
+      case "reviewed":
+        return `${d.approved ? "אושרה, ציבורית עכשיו" : "נדחתה"}${d.note === "" ? "" : `: ${d.note}`}`;
+      case "trashed":
+        return "הועברה לאשפה";
+      case "restored":
+        return `שוחזרה כ-${d.status}`;
+    }
+  },
   admAuditUnknown: "{actor}: {code}",
   admAuditRole: (r: string) => ({ admin: "ניהול כיתה", member: "חברות בכיתה", author: "הרשאת כתיבה", player: "משתתף", "author (request granted)": "הרשאת כתיבה (לפי בקשה)" } as Record<string, string>)[r] ?? r,
   admAuditClassField: (f: string) =>

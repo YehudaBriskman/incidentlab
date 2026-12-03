@@ -6,6 +6,7 @@ import { AUDIT_ADMIN_ACTOR, type AuditEntry } from "../../../shared/contract";
 import { T } from "../../i18n/strings-tools";
 import { h } from "../../lib/dom";
 import { caseTitle } from "./caseInfo";
+import { parseCaseDetail } from "../../lib/audit-case-detail";
 
 /** The groups the log's filter offers. */
 export const AUDIT_CATEGORIES = ["account", "class", "case", "site"] as const;
@@ -96,7 +97,11 @@ function partsOf(e: AuditEntry, names: ReadonlyMap<string, string>): Parts {
       extra = detail;
       break;
     default:
-      if (head === "case") extra = detail;
+      // B-15: the server's English sentence in the reader's language when it is one we know; else as it is
+      if (head === "case") {
+        const parsed = parseCaseDetail(e.action, detail);
+        extra = parsed === null ? detail : T().admAuditCaseDetail(parsed);
+      }
   }
   return { key, actor, target, member, caseName, extra };
 }
