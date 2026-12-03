@@ -29,6 +29,12 @@ const en = {
   refreshing: "Refreshing…",
   updatedAt: (time: string) => `Updated ${time}`,
   autoRefresh: "Checks for new students every 20 seconds while this page is open.",
+  // the event's case (B-05): one step for "tonight's event is case X"
+  eventCase: "Case for this event",
+  eventCaseNone: "No case set",
+  eventCaseHelp: "Saving makes it the class's case of the day on the event's date and keeps it among the assigned cases, so students are sent to it and the board counts it.",
+  eventCaseUnassigned: (title: string) => `${title} is not among the assigned cases yet: saving adds it.`,
+  startNowWith: (title: string) => `Start now with ${title} (60 min)`,
   // admins on the board (#232)
   boardAdminsTitle: "Admins on the class board",
   boardAdminsHelp: "Off by default: you and your co-admins can play a case without ranking or taking the class's first bloods.",

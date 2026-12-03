@@ -287,3 +287,37 @@ test("making a member a co-admin asks first, says they leave the class board, an
   await owner.context.close();
   await student.context.close();
 });
+
+test("the class event form sets tonight's case in one step: the case of the day and assigned, then Start now (B-05)", async ({ browser }, testInfo) => {
+  test.setTimeout(90_000);
+  const owner = await signedIn(browser, "e2eeco");
+  const klass = await createClass(owner, "E2E event case class");
+  await patchClass(owner, klass.id, { caseIds: [CASE_A], schedule: { timezone: "UTC", defaultCaseId: CASE_A, days: {} } });
+
+  await owner.page.goto(`/#/class/${klass.id}/manage?tab=event`);
+  const pick = owner.page.getByLabel("Case for this event");
+  await expect(pick).toHaveValue(CASE_A); // the class's case of the day
+  await pick.selectOption(CASE_B);
+  await expect(owner.page.locator("#ev-case-note")).toContainText("not among the assigned cases yet");
+  await axe(owner.page, testInfo, "class event form with a case");
+  await owner.page.getByRole("button", { name: "Save event" }).click();
+  await expect(owner.page.locator("#ev-case-note")).toBeHidden();
+
+  type Detail = { class: { caseIds: string[]; schedule: { days: Record<string, string> }; event: { startsAt: string | null } } };
+  const detail = async (): Promise<Detail["class"]> => ((await (await owner.page.request.get(`/api/classes/${klass.id}`)).json()) as Detail).class;
+  const today = new Date().toISOString().slice(0, 10);
+  let cls = await detail();
+  expect(cls.caseIds).toEqual([CASE_A, CASE_B]);
+  expect(cls.schedule.days[today]).toBe(CASE_B);
+
+  // Start now names the case and opens the window
+  await owner.page.getByRole("button", { name: /^Start now with / }).click();
+  await expect.poll(async () => (await detail()).event.startsAt !== null).toBe(true);
+  cls = await detail();
+  expect(cls.schedule.days[today]).toBe(CASE_B);
+
+  // the other tabs still work: Assigned cases shows both ticked
+  await owner.page.goto(`/#/class/${klass.id}/manage?tab=cases`);
+  await expect(owner.page.locator(`#class-case-${CASE_B}`)).toBeChecked();
+  await owner.context.close();
+});

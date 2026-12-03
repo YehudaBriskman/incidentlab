@@ -53,6 +53,11 @@ export type SchedulePanel = {
   barVisible(): boolean;
   /** Hides the "saved" note. */
   clearNote(): void;
+  /**
+   * The schedule was saved elsewhere (the class event form sets the event's case of the day, B-05): it becomes the
+   * saved copy, and the draft too unless it has unsaved edits.
+   */
+  adopt(saved: Schedule): void;
 };
 
 const cloneSchedule = (s: Schedule): Schedule => ({ ...s, days: { ...s.days } });
@@ -351,6 +356,12 @@ export function createSchedulePanel(opts: ScheduleOptions): SchedulePanel {
     barVisible,
     clearNote: () => {
       sch.msg = null;
+    },
+    adopt: (saved) => {
+      if (sch.server === null) return; // not loaded yet: the first load reads the new copy
+      const keep = dirty();
+      sch.server = cloneSchedule(saved);
+      if (!keep) sch.draft = cloneSchedule(saved);
     },
   };
 }

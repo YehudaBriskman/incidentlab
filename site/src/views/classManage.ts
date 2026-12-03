@@ -22,6 +22,8 @@ import { classEventPhase } from "../lib/challenges";
 import { createInvitePanel } from "./manage/invitePanel";
 import { formActions, formField } from "../components/formLayout";
 import { caseSummaries } from "../content/load";
+import { caseUnassigned, eventCaseOf, eventCasePatch } from "../lib/class-event-case";
+import { browserTimeZone } from "./manage/eventModel";
 import { getLang } from "../i18n/i18n";
 import { TC } from "../i18n/strings-classes";
 import { T } from "../i18n/strings-tools";
@@ -568,14 +570,28 @@ function renderManage(root: HTMLElement, side: HTMLElement, id: string): void {
         if (ev === null) throw new Error(TC().notAdmin);
         return { event: ev, serverTime: new Date(serverNow()).toISOString() };
       },
-      save: async (ev) => {
-        state.cls = await updateClass(id, { event: { name: ev.name, startsAt: ev.startsAt, endsAt: ev.endsAt, freezeAt: ev.freezeAt, announcement: ev.announcement } });
+      save: async (ev, caseId) => {
+        // B-05: the event's case rides in the same update (the case of the day on its date, and assigned).
+        const zone = browserTimeZone().name;
+        const extra = caseId === undefined || state.cls === null ? {} : eventCasePatch(state.cls, ev.startsAt, caseId, serverNow(), zone === "local" ? "UTC" : zone);
+        state.cls = await updateClass(id, { event: { name: ev.name, startsAt: ev.startsAt, endsAt: ev.endsAt, freezeAt: ev.freezeAt, announcement: ev.announcement }, ...extra });
+        if (caseId !== undefined && extra.caseIds !== undefined) casesDraft?.add(caseId);
+        if (extra.schedule !== undefined) {
+          const s = classSchedule(state.cls);
+          if (s !== null) schedule.adopt(s);
+        }
+        drawHeader();
         return { event: classEvent(state.cls) ?? ev, serverTime: new Date(serverNow()).toISOString() };
       },
     },
     isActive: () => state.tab === "event",
     onSaved: () => clearSavedNoteLater(),
     audience: "class",
+    eventCase: {
+      cases: () => caseSummaries().map((c) => ({ id: c.id, title: c.title })),
+      saved: (ev) => (state.cls === null ? null : eventCaseOf(state.cls, ev.startsAt, serverNow())),
+      unassigned: (caseId) => state.cls !== null && caseUnassigned(state.cls, caseId),
+    },
   });
 
   // ---- assigned cases -----------------------------------------------------------------------------------
