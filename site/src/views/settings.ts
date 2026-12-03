@@ -263,7 +263,7 @@ function displaySection(): HTMLElement {
     { class: "settings-card" },
     groups,
     installRow(),
-    h("a", { class: "small", href: "/accessibility.html" }, TS().a11yStatement),
+    h("a", { class: "small", href: "#/accessibility" }, TS().a11yStatement),
   );
 }
 

@@ -26,6 +26,35 @@ const en = {
 
   privacyTitle: "Privacy",
   privacyLead: "What IncidentLab stores about you, what it doesn't, and for how long.",
+  // The accessibility statement (#/accessibility), moved from the standalone public/accessibility.html.
+  a11yUpdated: "Last updated: 26 November 2026",
+  a11yScopeTitle: "Scope and commitment",
+  a11yScopeBody:
+    "This statement covers the IncidentLab website and web app: home, sign-up and sign-in, case play, the Explorer, stats, the leaderboard and the instructor dashboard. We want everyone, including people with disabilities, to be able to learn and practise here.",
+  a11yStandardTitle: "Standard and status",
+  a11yStandardTarget: "Target: WCAG 2.2 Level AA and Israeli Standard IS 5568 Level AA.",
+  a11yStatus: "Status: partially conforms.",
+  a11yStatusNote: "Some content does not yet fully meet the standard; see the known limitations below.",
+  a11yDoneTitle: "What we have done",
+  a11yDone1: "Full keyboard operation, with a visible focus ring and no focus traps.",
+  a11yDone2: "Focus management on view changes, in dialogs and on form errors.",
+  a11yDone3: "Colour tokens whose contrast is verified (WCAG 2 and APCA) in light, dark and high-contrast themes.",
+  a11yDone4: "Full Hebrew and right-to-left support.",
+  a11yDone5: "The operating system's reduced-motion setting is respected.",
+  a11yDone6: "Forced-colours (Windows High Contrast) support.",
+  a11yDone7: "Live regions announce status messages to screen readers.",
+  a11yGapsTitle: "Known limitations",
+  a11yGap1: "No full screen-reader audit (NVDA, VoiceOver) or 200% zoom pass yet. Alternative: report any barrier and we will fix it.",
+  a11yGap2: "The Explorer's log pane is always dark, even in the light theme.",
+  a11yEvalTitle: "How we evaluated",
+  a11yEvalBody:
+    "Self-evaluation: automated checks plus manual keyboard, focus, contrast, RTL, motion and forced-colours testing. Automated results do not prove full conformance.",
+  a11yContactTitle: "Contact",
+  a11yContactBody: "Found an accessibility barrier? Contact the course instructor.",
+  a11yContactEmail: "Accessibility contact email:",
+  a11yReply: "We reply within 2 working days and fix the issue or offer an alternative within 60 days of your report.",
+  a11yEscalate:
+    "If you are not satisfied with our response, you can contact Israel's Commission for Equal Rights of Persons with Disabilities at the Ministry of Justice.",
 };
 export type PagesStrings = typeof en;
 export const TPg = defineStrings("pages", en);
