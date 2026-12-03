@@ -990,12 +990,17 @@ body.projector .app-nav, body.projector .topbar, body.projector .page-header, bo
   --btn-h: var(--control-base);
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   min-height: var(--btn-h); padding: 0 var(--space-4); border-radius: var(--radius-control);
-  border: 1px solid transparent; background: var(--fill-inset); color: var(--text-1);
+  /* the secondary fill is a wash of the text ink, not an opaque tone: on a card it lands on --fill-inset, on the
+     light canvas (whose tone equals --fill-inset) it still reads one step darker, so a button is a button on every
+     surface (A-02) */
+  --btn-fill: color-mix(in oklab, var(--text-1) 5%, transparent);
+  --btn-fill-hover: color-mix(in oklab, var(--text-1) 10%, transparent);
+  border: 1px solid transparent; background: var(--btn-fill); color: var(--text-1);
   font: inherit; font-size: var(--type-small-size); font-weight: 500; line-height: 1.25; text-decoration: none; cursor: pointer;
   transition: background-color var(--motion-settle) var(--ease-standard), color var(--motion-settle) var(--ease-standard),
     box-shadow var(--motion-settle) var(--ease-standard), transform var(--motion-tap) var(--ease-standard);
 }
-.btn:hover:not(:disabled) { background: color-mix(in oklab, var(--fill-track) 80%, var(--fill-inset)); }
+.btn:hover:not(:disabled) { background: var(--btn-fill-hover); }
 .btn:active:not(:disabled) { transform: scale(var(--press-scale)); }
 .btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }

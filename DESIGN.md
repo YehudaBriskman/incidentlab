@@ -165,7 +165,7 @@ IncidentLab is a learning game for engineers: each case is a fictional outage wi
 | Group | Role | Job |
 |---|---|---|
 | Surfaces | `--level-0` … `--level-4` | canvas, card, raised, floating, modal (see Elevation) |
-| Fills | `--fill-inset`, `--fill-track`, `--fill-sunken`, `--hover-fill` | table headers, chips and secondary buttons; progress tracks; wells; hover wash |
+| Fills | `--fill-inset`, `--fill-track`, `--fill-sunken`, `--hover-fill` | table headers and chips; progress tracks; wells; hover wash (secondary buttons take `--btn-fill`, a 5% `--text-1` wash, see Button) |
 | Text | `--text-1`, `--text-2`, `--text-3` | primary and links; secondary meta, labels and help (safe at 12px); tertiary, only 16px/600+ or non-essential |
 | Edges | `--edge-subtle` | decorative: card and overlay edges, row rules (exempt from 3:1) |
 | | `--edge-control` | the edge that identifies a control: inputs, selects, checkboxes (>= 3:1). Not on buttons or tags |
@@ -424,7 +424,7 @@ Four durations and three curves, with no springs and no page transitions (after 
 
 | Component | Classes | Tokens |
 |---|---|---|
-| Button | `.btn` + `-primary`, `-ghost`, `-danger`, `-sm`, `-lg`, `-copy`, `.link-btn` | heights from tokens only: `.btn` `--control-base` 40, `-sm` `--control-sm` 36, `-lg` `--control-md` 44, `-copy` and the "⋯" row menu `--control-xs` 28; on `pointer: coarse` xs, sm and base become 44 and every `.btn` is at least 44 wide; icon buttons and `.info-dot` get a 44px `::after` hit area; `--radius-control`; variants: filled amber primary (one per region), tinted secondary (every action, paid ones included; on the canvas it takes `--level-1` + `--surface-lift`), ghost (cancel and quiet tools only), danger; `.link-btn` min 24px |
+| Button | `.btn` + `-primary`, `-ghost`, `-danger`, `-sm`, `-lg`, `-copy`, `.link-btn` | heights from tokens only: `.btn` `--control-base` 40, `-sm` `--control-sm` 36, `-lg` `--control-md` 44, `-copy` and the "⋯" row menu `--control-xs` 28; on `pointer: coarse` xs, sm and base become 44 and every `.btn` is at least 44 wide; icon buttons and `.info-dot` get a 44px `::after` hit area; `--radius-control`; variants: filled amber primary (one per region), tinted secondary (every action, paid ones included; its fill `--btn-fill` is a 5% wash of `--text-1`, hover 10%, so it lands on `--fill-inset` on a card and still reads on the light canvas, whose tone equals `--fill-inset`; toolbars on the canvas may still take `--level-1` + `--surface-lift`), ghost (cancel and quiet tools only), danger; `.link-btn` min 24px |
 | Input | `.input`, `.admin-input`, `.ex-input`, `.ex-select` | `--level-1` fill, 1px `--edge-control` edge (3:1), `--radius-control`; `.input` `--control-base` 40 (16px text on phones, 14px from 768px), `.admin-input` `--control-sm` 36 beside `.btn-sm`, the calendar select 32; all 44 on `pointer: coarse`. Checkboxes keep a 16px box with a `--target-min` hit area (24, 44 on touch) |
 | Pill | `.chip`, `.meter-item`, `.event-clock`, `.stuck-badge`, `.status-pill`, `.via-pill`, `.today-tag`, `.hardest-badge`, `.tab-badge`, `.count-badge`, `.ex-chip`, `.board-*-chip` | one base rule (12px semibold, no edge); tones set `--pill-fg/-bg`: neutral, success, warning, danger, info (`.pill-*` helpers) |
 | Table header | `.stats-table thead th`, `.admin-table th`, `.prose thead th`, `.ex-table th` | label role (12px), sentence case (`--label-case: none`), `--text-2` on the muted header band; a 60% `--edge-subtle` underline; sticky headers separate with a shadow edge |
