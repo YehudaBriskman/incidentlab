@@ -32,102 +32,837 @@
     {
       "path": "README_FIRST.txt",
       "format": "טקסט",
-      "description": "תדריך מ-SecOps, רשימת הקבצים, אזורי זמן ומילון מונחים. מתחילים כאן."
+      "description": "תדריך מ-SecOps, רשימת הקבצים, אזורי זמן ומילון מונחים. מתחילים כאן.",
+      "doc": {
+        "source": "נכתב על ידי Halyard Cloud SecOps ביום שישי 20 בנובמבר 2026, כשהראיות נאספו לניתוח שורש הבעיה. טקסט רגיל, כותרות עם קו תחתון של `---`.",
+        "fields": [
+          {
+            "name": "What we know",
+            "example": "`On Tuesday …`",
+            "meaning": "התדריך: מה נצפה ומה מבקשים."
+          },
+          {
+            "name": "Files",
+            "example": "`perf/sshd-auth-timing.csv   probe logins …`",
+            "meaning": "כל קובץ בחבילה עם תיאור של שורה אחת."
+          },
+          {
+            "name": "Time zones and formats",
+            "example": "`* fleet/dpkg-all-hosts.log   host LOCAL time, CET …`",
+            "meaning": "השעון ופורמט השורה של כל מקור."
+          },
+          {
+            "name": "Git",
+            "example": "`git clone repo/zfold.bundle zfold`",
+            "meaning": "איך היסטוריית ה-git מסופקת."
+          },
+          {
+            "name": "Glossary",
+            "example": "`tarball`, `m4`, `ifunc`, `GOT`",
+            "meaning": "הגדרות קצרות למונחי build ו-linker שמופיעים בחבילה."
+          }
+        ],
+        "notes": [
+          "Halyard היא החברה שנפגעה; zfold היא ספריית דחיסה בקוד פתוח (upstream); Corvid Linux היא ההפצה שאורזת אותה.",
+          "כל מה שבחבילה הוא שחזור בדוי; קבצי הבדיקה הבינאריים הם בתים אקראיים והסקריפטים ששוחזרו מנוטרלים."
+        ]
+      }
     },
     {
       "path": "perf/sshd-auth-timing.csv",
       "format": "CSV (epoch UTC)",
-      "description": "התחברות probe לכל שרת benchmark כל 10 דקות: זמן connect, זמן auth, סך הכול."
+      "description": "התחברות probe לכל שרת benchmark כל 10 דקות: זמן connect, זמן auth, סך הכול.",
+      "doc": {
+        "source": "נכתב על ידי ה-probe של צוות הביצועים, שרץ על ה-jump box שלהם ומתחבר לכל שרת benchmark (`bench-01` … `bench-04`) כל 10 דקות עם מפתח `probe` ייעודי. שורת CSV אחת לכל התחברות.",
+        "record": "1794096003,bench-02,probe,ok,3,62,71",
+        "fields": [
+          {
+            "name": "`ts_epoch`",
+            "example": "`1794096003`",
+            "meaning": "מתי ה-probe התחיל, **שניות epoch (UTC)**."
+          },
+          {
+            "name": "`host`",
+            "example": "`bench-01` … `bench-04`",
+            "meaning": "שרת ה-benchmark שאליו התחברו."
+          },
+          {
+            "name": "`probe_user`",
+            "example": "`probe`",
+            "meaning": "החשבון שבו השתמשו; תמיד אותו אחד."
+          },
+          {
+            "name": "`result`",
+            "example": "`ok` / `refused`",
+            "meaning": "`ok` = ההתחברות הושלמה; `refused` = השרת לא קיבל את החיבור (הזמנים לא משמעותיים)."
+          },
+          {
+            "name": "`connect_ms`",
+            "example": "`3`",
+            "meaning": "זמן חיבור TCP, מילישניות, נמדד אצל הלקוח."
+          },
+          {
+            "name": "`auth_ms`",
+            "example": "`62`",
+            "meaning": "הזמן מהצעת המפתח ועד הצלחת האימות, מילישניות, נמדד אצל הלקוח."
+          },
+          {
+            "name": "`total_ms`",
+            "example": "`71`",
+            "meaning": "כל ההתחברות כולל הקמת ה-session, מילישניות."
+          }
+        ],
+        "notes": [
+          "כותרת בשורה 1, מופרד בפסיקים, בלי מירכאות. השורות לפי זמן, השרתים משולבים זה בזה.",
+          "כל שרת נבדק כל 10 דקות, כמה שניות אחרי האחרים; לשרת שהיה למטה או הותקן מחדש יכולים להיות חורים.",
+          "ערכים גבוהים בודדים קורים (קפיצות רשת, GC ב-jump box); שינוי מתמשך נראה כהרבה בדיקות איטיות רצופות."
+        ]
+      }
     },
     {
       "path": "perf/hyperfine-ssh-login.txt",
       "format": "בנצ'מרק (UTC)",
-      "description": "benchmarks של התחברות מצד הלקוח, לפני ואחרי, עם שרת ביקורת."
+      "description": "benchmarks של התחברות מצד הלקוח, לפני ואחרי, עם שרת ביקורת.",
+      "doc": {
+        "source": "benchmarks שצוות הביצועים הריץ עם **hyperfine** מה-jump box שלו מול שרתי ה-benchmark; כל קטע הוא session אחד, עם כותרת של התאריך והשעה ב-UTC.",
+        "record": "Benchmark 1: ssh probe@bench-02 true\n  Time (mean ± σ):      97.0 ms ±   4.0 ms    [User: 9.1 ms, System: 3.1 ms]",
+        "fields": [
+          {
+            "name": "`## <date> <time> UTC`",
+            "example": "`## 2026-11-01 12:00 UTC`",
+            "meaning": "תחילת session של benchmark."
+          },
+          {
+            "name": "`Benchmark N: <command>`",
+            "example": "`ssh probe@bench-02 true`",
+            "meaning": "הפקודה שנמדדה, הורצה שוב ושוב."
+          },
+          {
+            "name": "`Time (mean ± σ)`",
+            "example": "`97.0 ms ± 4.0 ms`",
+            "meaning": "זמן ממוצע לכל הרצה וסטיית התקן."
+          },
+          {
+            "name": "`[User: …, System: …]`",
+            "example": "`User: 9.1 ms`",
+            "meaning": "זמן CPU של תהליך ה**לקוח** בלבד."
+          },
+          {
+            "name": "`Range (min … max)` / `runs`",
+            "example": "`90.2 ms … 106.1 ms  30 runs`",
+            "meaning": "ההרצה המהירה והאיטית ביותר, מספר ההרצות."
+          }
+        ],
+        "notes": [
+          "hyperfine מודד מצד הלקוח: זמן השעון כולל את הרשת ואת השרת, זמני user/system הם של הלקוח בלבד.",
+          "הערות חופשיות של המהנדסת מופיעות אחרי חלק מה-benchmarks בסוגריים או תחת `Summary`."
+        ]
+      }
     },
     {
       "path": "perf/perf-report-before.txt",
       "format": "perf report (UTC)",
-      "description": "איפה sshd מבזבז CPU במהלך 50 התחברויות, לפני ההאטה."
+      "description": "איפה sshd מבזבז CPU במהלך 50 התחברויות, לפני ההאטה.",
+      "doc": {
+        "source": "נכתב על ידי **Linux perf** על `bench-01`: `perf record -a -g --call-graph dwarf` במהלך 50 התחברויות probe רצופות, ואז `perf report --stdio --children`, לפני ההאטה. הכותרת מפרטת שרת, תאריך (UTC), עומס וגרסאות החבילות המותקנות.",
+        "record": "    26.42%     0.47%  sshd     libcrypto.so.3            [.] EVP_PKEY_verify",
+        "fields": [
+          {
+            "name": "`Children`",
+            "example": "`26.42%`",
+            "meaning": "אחוז הדגימות בפונקציה הזו **או בכל מה שהיא קראה**."
+          },
+          {
+            "name": "`Self`",
+            "example": "`0.47%`",
+            "meaning": "אחוז הדגימות בקוד של הפונקציה עצמה."
+          },
+          {
+            "name": "`Command`",
+            "example": "`sshd`",
+            "meaning": "שם התהליך (הלכידה מסוננת ל-sshd)."
+          },
+          {
+            "name": "`Shared Object`",
+            "example": "`libcrypto.so.3`, `sshd`, `[kernel.kallsyms]`",
+            "meaning": "הקובץ הבינארי או הספרייה שבהם הקוד נמצא."
+          },
+          {
+            "name": "`Symbol`",
+            "example": "`[.] EVP_PKEY_verify`, `0x000000000000d2c0`",
+            "meaning": "שם הפונקציה; `[.]` user space, `[k]` kernel. מספר hex בלי שם הוא קוד ש-perf לא הצליח לקרוא לו בשם: זה **offset בתוך ה-shared object**."
+          },
+          {
+            "name": "call-chain lines",
+            "example": "`|--58.77%--<callee>`",
+            "meaning": "מתחת לרשומה, עץ הפונקציות הנקראות עם החלק שלהן מהדגימות של ההורה (`---` / `|--`)."
+          }
+        ],
+        "notes": [
+          "האחוזים הם מכל דגימות sshd בלכידה; עמודות Children לא מסתכמות ל-100% כי פונקציה קוראת כוללת את מי שהיא קראה.",
+          "דגימה ב-999 Hz: אחוז הוא זמן שהושקע, לא מספר קריאות.",
+          "סמלים מתפענחים רק לאובייקטים עם טבלת סמלים או מידע debug; קוד בלי סמלים מופיע כ-hex."
+        ]
+      }
     },
     {
       "path": "perf/perf-report-after.txt",
       "format": "perf report (UTC)",
-      "description": "אותה הקלטה אחרי ההאטה, עם call chains."
+      "description": "אותה הקלטה אחרי ההאטה, עם call chains.",
+      "doc": {
+        "source": "נכתב על ידי **Linux perf** על `bench-01`: `perf record -a -g --call-graph dwarf` במהלך 50 התחברויות probe רצופות, ואז `perf report --stdio --children`, אחרי ההאטה, עם שרשראות הקריאה פתוחות. הכותרת מפרטת שרת, תאריך (UTC), עומס וגרסאות החבילות המותקנות.",
+        "record": "    26.42%     0.47%  sshd     libcrypto.so.3            [.] EVP_PKEY_verify",
+        "fields": [
+          {
+            "name": "`Children`",
+            "example": "`26.42%`",
+            "meaning": "אחוז הדגימות בפונקציה הזו **או בכל מה שהיא קראה**."
+          },
+          {
+            "name": "`Self`",
+            "example": "`0.47%`",
+            "meaning": "אחוז הדגימות בקוד של הפונקציה עצמה."
+          },
+          {
+            "name": "`Command`",
+            "example": "`sshd`",
+            "meaning": "שם התהליך (הלכידה מסוננת ל-sshd)."
+          },
+          {
+            "name": "`Shared Object`",
+            "example": "`libcrypto.so.3`, `sshd`, `[kernel.kallsyms]`",
+            "meaning": "הקובץ הבינארי או הספרייה שבהם הקוד נמצא."
+          },
+          {
+            "name": "`Symbol`",
+            "example": "`[.] EVP_PKEY_verify`, `0x000000000000d2c0`",
+            "meaning": "שם הפונקציה; `[.]` user space, `[k]` kernel. מספר hex בלי שם הוא קוד ש-perf לא הצליח לקרוא לו בשם: זה **offset בתוך ה-shared object**."
+          },
+          {
+            "name": "call-chain lines",
+            "example": "`|--58.77%--<callee>`",
+            "meaning": "מתחת לרשומה, עץ הפונקציות הנקראות עם החלק שלהן מהדגימות של ההורה (`---` / `|--`)."
+          }
+        ],
+        "notes": [
+          "האחוזים הם מכל דגימות sshd בלכידה; עמודות Children לא מסתכמות ל-100% כי פונקציה קוראת כוללת את מי שהיא קראה.",
+          "דגימה ב-999 Hz: אחוז הוא זמן שהושקע, לא מספר קריאות.",
+          "סמלים מתפענחים רק לאובייקטים עם טבלת סמלים או מידע debug; קוד בלי סמלים מופיע כ-hex."
+        ]
+      }
     },
     {
       "path": "perf/gdb-got-audit.txt",
       "format": "פלט gdb",
-      "description": "טווחי הכתובות של הספריות ב-sshd חי, ולאן כל אחד מה-GOT slots שלו מצביע."
+      "description": "טווחי הכתובות של הספריות ב-sshd חי, ולאן כל אחד מה-GOT slots שלו מצביע.",
+      "doc": {
+        "source": "נלכד על ידי מהנדסת הביצועים עם **gdb** שמחובר לתהליך-בן חי של sshd לפני אימות ב-`bench-01` (סקריפט קטן, `dump-got.py`, עובר על ה-`.rela.plt` של sshd). שני חלקים: המיפויים הניתנים להרצה של התהליך, ואז כל GOT slot.",
+        "record": "0x000055d0c3aaf020    BN_free                        0x00007f3a9c4056b0",
+        "fields": [
+          {
+            "name": "mapping: `Start Addr` / `End Addr`",
+            "example": "`0x00007f3a9c400000` / `0x00007f3a9c6f8000`",
+            "meaning": "תחילת וסוף (לא כולל) הקוד של אובייקט בתהליך הזה, בכתובות מוחלטות."
+          },
+          {
+            "name": "mapping: `Size` / `Offset` / `Perms`",
+            "example": "`0x2f8000` / `0x0` / `r-xp`",
+            "meaning": "אורך, ה-offset בקובץ של המיפוי, הרשאות (`x` = ניתן להרצה)."
+          },
+          {
+            "name": "mapping: `objfile`",
+            "example": "`/usr/lib/x86_64-linux-gnu/libc.so.6`",
+            "meaning": "הקובץ שממופה שם."
+          },
+          {
+            "name": "`GOT slot`",
+            "example": "`0x000055d0c3aaf020`",
+            "meaning": "כתובת ה-slot בתוך ה-Global Offset Table של sshd."
+          },
+          {
+            "name": "`import`",
+            "example": "`BN_free`",
+            "meaning": "הפונקציה ש-sshd מייבא דרך ה-slot הזה."
+          },
+          {
+            "name": "`points to`",
+            "example": "`0x00007f3a9c4056b0`",
+            "meaning": "הכתובת המוחלטת ששמורה כרגע ב-slot: לאן קריאה באמת קופצת."
+          }
+        ],
+        "notes": [
+          "הכתובות מוחלטות ותקפות **לתהליך הזה בלבד** (ASLR); מחסירים את כתובת ההתחלה של ספרייה כדי לקבל offset שאפשר להשוות מול perf, nm ו-objdump.",
+          "כל הכתובות הן hex באותיות קטנות, 16 ספרות עם אפסים מובילים.",
+          "רק המיפוי הניתן להרצה של כל אובייקט מופיע.",
+          "שורות שמתחילות ב-`#` הן הערות של המהנדסת; שורות `$` הן הפקודות שהורצו."
+        ]
+      }
     },
     {
       "path": "perf/valgrind-zf.txt",
       "format": "valgrind (UTC)",
-      "description": "valgrind על ה-build של ההפצה מול build מ-git."
+      "description": "valgrind על ה-build של ההפצה מול build מ-git.",
+      "doc": {
+        "source": "הפלט של **valgrind memcheck** שמריץ את כלי שורת הפקודה `zf -V` מעצי build שונים, נלכד על ידי מהנדסת הביצועים ב-`bench-01`. הערות הכותרת מציינות את עץ ה-build, השרת וזמן UTC.",
+        "record": "==40001== ERROR SUMMARY: 0 errors from 0 contexts (suppressed: 0 from 0)",
+        "fields": [
+          {
+            "name": "`==PID==`",
+            "example": "`==40001==`",
+            "meaning": "קידומת בכל שורת valgrind: מזהה התהליך."
+          },
+          {
+            "name": "`Invalid read/write of size N`",
+            "example": "`Invalid read of size 8`",
+            "meaning": "גישה לזיכרון ש-valgrind מחשיב כלא חוקית, ואחריה המחסנית (`at` = איפה, `by` = מי קרא)."
+          },
+          {
+            "name": "`at 0x… : ??? (in <lib>)`",
+            "example": "`at 0x4850000: ??? (in …/libexample.so…)`",
+            "meaning": "כתובת בלי סמל או מידע על שורה."
+          },
+          {
+            "name": "`ERROR SUMMARY`",
+            "example": "`0 errors from 0 contexts`",
+            "meaning": "סך השגיאות השונות בהרצה."
+          }
+        ],
+        "notes": [
+          "הכתובות של valgrind הן במרחב הכתובות שלו; אי אפשר להשוות אותן לכתובות של gdb או perf.",
+          "`(file.c:N)` מופיע רק איפה שיש מידע debug."
+        ]
+      }
     },
     {
       "path": "fleet/dpkg-all-hosts.log",
       "format": "dpkg.log (CET)",
-      "description": "ה-dpkg.log של כל שרתי Halyard, ממוזג וממוין לפי זמן. כל שורה מתחילה בשם השרת."
+      "description": "ה-dpkg.log של כל שרתי Halyard, ממוזג וממוין לפי זמן. כל שורה מתחילה בשם השרת.",
+      "doc": {
+        "source": "קובץ ה-`/var/log/dpkg.log` של כל שרת ב-Halyard, שנכתב על ידי **dpkg** בכל פעולה על חבילה, נאסף על ידי צוות ה-fleet ואוחד לקובץ אחד: כל שורה מתחילה בשם השרת והשורות מכל השרתים ממוינות לפי זמן.",
+        "record": "web-07 2026-11-01 06:01:07 status installed rsyslog:amd64 8.2504.0-2",
+        "fields": [
+          {
+            "name": "column 1",
+            "example": "`web-07`, `bench-01`",
+            "meaning": "שם השרת (נוסף על ידי האוסף)."
+          },
+          {
+            "name": "columns 2–3",
+            "example": "`2026-11-01 06:01:07`",
+            "meaning": "זמן מקומי של השרת, **CET = UTC+01:00**."
+          },
+          {
+            "name": "column 4",
+            "example": "`startup`, `upgrade`, `install`, `configure`, `status`, `trigproc`, `remove`",
+            "meaning": "סוג האירוע של dpkg."
+          },
+          {
+            "name": "`startup <what>`",
+            "example": "`startup archives unpack`",
+            "meaning": "dpkg מתחיל שלב בהרצה."
+          },
+          {
+            "name": "`upgrade <pkg:arch> <old> <new>`",
+            "example": "`upgrade rsyslog:amd64 8.2504.0-1 8.2504.0-2`",
+            "meaning": "dpkg **התחיל** להחליף את `<old>` ב-`<new>`."
+          },
+          {
+            "name": "`configure <pkg:arch> <ver> <none>`",
+            "example": "`configure rsyslog:amd64 8.2504.0-2 <none>`",
+            "meaning": "dpkg התחיל להגדיר את הגרסה הזו."
+          },
+          {
+            "name": "`status <state> <pkg:arch> <ver>`",
+            "example": "`status half-installed …`, `status unpacked …`, `status installed …`",
+            "meaning": "החבילה הגיעה למצב הזה. `installed` = מותקנת ומוגדרת במלואה."
+          },
+          {
+            "name": "`trigproc <pkg:arch> <ver> <none>`",
+            "example": "`trigproc man-db:amd64 2.13.0-1 <none>`",
+            "meaning": "trigger שמעובד."
+          }
+        ],
+        "notes": [
+          "הרצה מייצרת הרבה שורות לכל חבילה; רק שורת `status installed <pkg> <version>` אומרת שהגרסה הזו סיימה להתקין.",
+          "`upgrade` שנכשל (למשל סקריפט maintainer שנכשל) משאיר את החבילה בגרסה הישנה או חצי-מוגדרת; לא מגיעה אחריו שורת `status installed` לגרסה החדשה.",
+          "מחרוזות גרסה של Debian מושוות לפי כללי dpkg, לא כטקסט: סיומות `+` ו-`~` הן חלק מהגרסה (`~` ממוין לפני הכל, `+` אחרי).",
+          "שמות החבילות כוללים את הארכיטקטורה (`:amd64`); הספרייה והכלים שלה יכולים להיות חבילות נפרדות עם אותה גרסה."
+        ]
+      }
     },
     {
       "path": "release/SHA256SUMS.txt",
       "format": "טקסט (UTC)",
-      "description": "hashes של ה-tarballs, בדיקות חתימה וניסיון לשחזר את ה-tarballs מ-git."
+      "description": "hashes של ה-tarballs, בדיקות חתימה וניסיון לשחזר את ה-tarballs מ-git.",
+      "doc": {
+        "source": "נאסף על ידי Halyard SecOps: ה-checksums שה-upstream פרסם לשני ה-releases האחרונים של zfold, ה-checksums של מה שארכיון ההפצה הוריד, `gpg --verify` של חתימות ה-release, וניסיון לשחזר כל tarball מ-git. זמנים ב-UTC.",
+        "record": "0123abcd…89ef  zfold-<version>.tar.gz",
+        "fields": [
+          {
+            "name": "`<sha256>  <file>`",
+            "example": "`0123abcd…  zfold-<version>.tar.gz`",
+            "meaning": "פלט של `sha256sum`: 64 ספרות hex, שני רווחים, שם הקובץ."
+          },
+          {
+            "name": "`gpg: Signature made …`",
+            "example": "`Mon 09 Nov 2026 … UTC`",
+            "meaning": "מתי החתימה נוצרה."
+          },
+          {
+            "name": "`gpg: using EDDSA key …`",
+            "example": "`7A1F…66AA`",
+            "meaning": "טביעת האצבע של מפתח החתימה."
+          },
+          {
+            "name": "`gpg: Good signature from \"…\" [unknown]`",
+            "example": "`[unknown]`",
+            "meaning": "הקובץ נחתם במפתח הזה ולא שונה מאז. `[unknown]` = המפתח לא מסומן כאמין ב-keyring המקומי."
+          }
+        ],
+        "notes": [
+          "קטעים ממוספרים עם `#`; שורות `$` הן פקודות שהורצו.",
+          "`git archive` של tag אף פעם לא תואם ל-tarball של release בית-בבית: tarballs של autotools כוללים גם קבצים שנוצרו אוטומטית ואינם ב-git.",
+          "חתימה תקינה ו-hash תואם מוכיחים מי פרסם קובץ ושלא שונה אחר כך; הם לא אומרים כלום על מה שיש בתוכו."
+        ]
+      }
     },
     {
       "path": "release/tarball-vs-git-tag.diff",
       "format": "diff -ruN",
-      "description": "לשני releases: export של ה-tag ב-git מול ה-tarball שפורסם."
+      "description": "לשני releases: export של ה-tag ב-git מול ה-tarball שפורסם.",
+      "doc": {
+        "source": "הופק על ידי Halyard SecOps: לכל אחד משני releases, ייצוא `git archive` של ה-tag של ה-release (צד שמאל) מושווה מול ה-tarball של ה-upstream אחרי חילוץ (צד ימין) עם `TZ=UTC diff -ruN`.",
+        "record": "diff -ruN zfold-git-vX.Y.Z/build-aux/compile zfold-X.Y.Z/build-aux/compile\n--- zfold-git-vX.Y.Z/build-aux/compile\t1970-01-01 00:00:00.000000000 +0000\n+++ zfold-X.Y.Z/build-aux/compile\t2026-10-27 03:31:14.000000000 +0000",
+        "fields": [
+          {
+            "name": "`######## zfold <ver> : … ########`",
+            "example": "`######## zfold X.Y.Z : git tag vX.Y.Z vs zfold-X.Y.Z.tar.gz ########`",
+            "meaning": "כותרת קטע: קטע אחד לכל release."
+          },
+          {
+            "name": "`diff -ruN <left> <right>`",
+            "example": "`diff -ruN zfold-git-vX.Y.Z/<path> zfold-X.Y.Z/<path>`",
+            "meaning": "תחילת ה-diff של קובץ אחד; הנתיב אחרי התיקייה העליונה הוא הנתיב של הקובץ בעץ המקור."
+          },
+          {
+            "name": "`--- <left> <mtime>` / `+++ <right> <mtime>`",
+            "example": "`--- …\t1970-01-01 00:00:00.000000000 +0000`",
+            "meaning": "הצד הישן (git) והחדש (tarball) עם זמן השינוי ב-UTC."
+          },
+          {
+            "name": "`@@ -a,b +c,d @@`",
+            "example": "`@@ -0,0 +1,25 @@`",
+            "meaning": "כותרת hunk: טווחי שורות בכל צד."
+          },
+          {
+            "name": "`+` / `-` / ` ` lines",
+            "example": "`+AC_DEFUN([…])`",
+            "meaning": "נוסף ב-tarball / רק ב-git / הקשר."
+          }
+        ],
+        "notes": [
+          "`-N` מתייחס לקובץ חסר כריק: קובץ שקיים רק בצד אחד מוצג מול קובץ ריק עם תאריך `1970-01-01 00:00:00`.",
+          "tarballs של release מכילים בדרך כלל פלט של autotools שאין ב-git: `configure`, `Makefile.in`, `aclocal.m4`, `build-aux/*`, קבצי `m4/*.m4` של libtool. קבצים שרק ב-git הם בדרך כלל קבצי CI ו-ignore.",
+          "קבצים בינאריים מדווחים כ-`Binary files … differ` בלי תוכן.",
+          "קבצים ארוכים שנוצרו אוטומטית קוצרו על ידי SecOps עם סימון `[…]`."
+        ]
+      }
     },
     {
       "path": "release/fixture-strings.txt",
       "format": "strings -a -f",
-      "description": "המחרוזות הקריאות בכל קובץ בדיקה בינארי ב-tarball של ה-release החדש יותר."
+      "description": "המחרוזות הקריאות בכל קובץ בדיקה בינארי ב-tarball של ה-release החדש יותר.",
+      "doc": {
+        "source": "הופק על ידי Halyard SecOps בהרצת `strings -a -f` על כל קובץ בדיקה `tests/files/*.zf` בתוך ה-tarball של ה-release החדש אחרי חילוץ.",
+        "record": "tests/files/good-9-example.zf: ZFLD",
+        "fields": [
+          {
+            "name": "`<file>:`",
+            "example": "`tests/files/good-9-example.zf:`",
+            "meaning": "קובץ הבדיקה שבו נמצאה המחרוזת (`-f`)."
+          },
+          {
+            "name": "`<string>`",
+            "example": "`ZFLD`, `ZFEND`",
+            "meaning": "רצף אחד של 4 תווים קריאים או יותר, בדיוק כפי שנמצא."
+          }
+        ],
+        "notes": [
+          "קבצי `.zf` בינאריים; `ZFLD` הוא ה-magic של הפורמט בהתחלה ו-`ZFEND` הוא סימן הסיום.",
+          "מידע בינארי אקראי מייצר גם מחרוזות קצרות חסרות משמעות; הן נשארו כפי שהן.",
+          "רווחים בהתחלה ובסוף הם חלק מהמחרוזת; המחרוזות מופיעות לפי הסדר בקובץ, הקבצים לפי השם.",
+          "לפי המוסכמה של ה-upstream קבצי בדיקה נקראים `good-N-…` (חייבים להתפענח) ו-`bad-N-…` (חייבים להידחות)."
+        ]
+      }
     },
     {
       "path": "release/stage1-recovered.txt",
       "format": "טקסט (מנוטרל)",
-      "description": "מה ש-SecOps שחזרו כשהריצו את ה-pipeline החשוד ב-sandbox. לקרוא אחרי שלב 3."
+      "description": "מה ש-SecOps שחזרו כשהריצו את ה-pipeline החשוד ב-sandbox. לקרוא אחרי שלב 3.",
+      "doc": {
+        "source": "נכתב על ידי Halyard SecOps: הטקסט שנלכד בסביבת sandbox מנותקת כשה-pipeline החשוד של ה-build הורץ והפלט שלו נשמר במקום שירוץ. **מנוטרל**: offsets, מפתחות ופקודות החיתוך הוחלפו ב-`[REDACTED]`.",
+        "record": "# --- gate 1: … -----",
+        "fields": [
+          {
+            "name": "`#` header",
+            "example": "`# Method: …`",
+            "meaning": "ההערות של SecOps על איך הלכידה נעשתה."
+          },
+          {
+            "name": "`# --- <section> ---`",
+            "example": "`# --- gate 1: … ---`",
+            "meaning": "הערות קטע בסקריפט ששוחזר."
+          },
+          {
+            "name": "shell lines",
+            "example": "`[ ! \"$(uname)\" = \"Linux\" ] && exit 0`",
+            "meaning": "shell של POSIX כפי ששוחזר; `exit 0` עוצר את הסקריפט בשקט."
+          }
+        ],
+        "notes": [
+          "אי אפשר להריץ את הטקסט הזה באופן משמעותי; זה עותק לקריאה.",
+          "הזמן בכותרת ב-UTC."
+        ]
+      }
     },
     {
       "path": "binary/nm-libzfold.txt",
       "format": "רשימת nm",
-      "description": "טבלאות סימבולים (dynamic ו-debug) של שני builds של הספרייה."
+      "description": "טבלאות סימבולים (dynamic ו-debug) של שני builds של הספרייה.",
+      "doc": {
+        "source": "הופק על ידי מהנדסת הביצועים עם `nm -D --defined-only -S` (סמלים דינמיים) ו-`nm -S` על קובץ ה-debug `-dbgsym` התואם, לשני builds של חבילת `libzfold5` של ההפצה ב-`bench-01`; מסתיים ב-`size -A` של כל `.text`.",
+        "record": "000000000001a310 000000000000002c T zf_end",
+        "fields": [
+          {
+            "name": "`===== <lib> : <command> =====`",
+            "example": "`===== libzfold.so.X.Y.Z : nm -S (debug symbols) =====`",
+            "meaning": "כותרת קטע: איזה build ואיזו רשימה."
+          },
+          {
+            "name": "column 1 (address)",
+            "example": "`000000000001a310`",
+            "meaning": "ה-offset של הסמל בתוך הספרייה, hex."
+          },
+          {
+            "name": "column 2 (size)",
+            "example": "`000000000000002c`",
+            "meaning": "הגודל בבתים, hex; חסר בחלק מסוגי הסמלים."
+          },
+          {
+            "name": "column 3 (type)",
+            "example": "`T`, `t`, `i`, `D`, `d`, `B`, `b`, `R`, `r`",
+            "meaning": "`T`/`t` קוד (גלובלי/מקומי), `i` פונקציה עקיפה של GNU (ifunc), `D`/`d` data, `B`/`b` bss, `R`/`r` data לקריאה בלבד."
+          },
+          {
+            "name": "column 4 (name)",
+            "example": "`zf_end`",
+            "meaning": "שם הסמל."
+          },
+          {
+            "name": "`size -A (text)`",
+            "example": "`libzfold.so.X.Y.Z   .text   0x0001b8e1`",
+            "meaning": "גודל קטע הקוד של כל build, בתים ב-hex."
+          }
+        ],
+        "notes": [
+          "הכתובות הן offsets מכתובת הטעינה של הספרייה, אותו מספור ש-perf ו-objdump משתמשים בו לספרייה.",
+          "סמלים דינמיים הם מה שתוכניות אחרות יכולות לקשר אליו; סמלי debug כוללים גם פונקציות פנימיות (`t`).",
+          "שורות שמתחילות ב-`#` הן ההערות של המהנדסת."
+        ]
+      }
     },
     {
       "path": "binary/objdump-zf_crc64_resolve.txt",
       "format": "objdump -d",
-      "description": "disassembly של ה-ifunc resolver של CRC64 בשני builds."
+      "description": "disassembly של ה-ifunc resolver של CRC64 בשני builds.",
+      "doc": {
+        "source": "הופק על ידי מהנדסת הביצועים עם `objdump -d --no-show-raw-insn --disassemble=zf_crc64_resolve` על שני builds של הספרייה, עם קבצי ה-debug לשמות הסמלים.",
+        "record": "    d184:\tpush   %rbx",
+        "fields": [
+          {
+            "name": "`===== <lib> =====`",
+            "example": "`===== libzfold.so.X.Y.Z =====`",
+            "meaning": "איזה build מופיע אחר כך."
+          },
+          {
+            "name": "`<addr> <name>:`",
+            "example": "`000000000000d180 <zf_crc64_resolve>:`",
+            "meaning": "תחילת פונקציה, offset בספרייה."
+          },
+          {
+            "name": "instruction line",
+            "example": "`d184:\tpush   %rbx`",
+            "meaning": "offset, ואז הפקודה בתחביר AT&T (האופרנד המקור קודם, אוגרים עם `%`, ערכים מיידיים עם `$`)."
+          },
+          {
+            "name": "`# <addr> <sym>`",
+            "example": "`# d2c0 <crc64_clmul>`",
+            "meaning": "הערה של objdump: הכתובת שאופרנד יחסי ל-`%rip` מתפענח אליה."
+          }
+        ],
+        "notes": [
+          "resolver של ifunc רץ בתוך ה-dynamic loader בזמן טעינת הספרייה ומחזיר את הכתובת של המימוש שבו להשתמש; בדרך כלל הוא רק בודק תכונות CPU וחוזר.",
+          "ה-offsets ב-hex בלי `0x`."
+        ]
+      }
     },
     {
       "path": "distro/changelog",
       "format": "changelog של Debian",
-      "description": "ה-changelog של חבילת zfold בהפצה."
+      "description": "ה-changelog של חבילת zfold בהפצה.",
+      "doc": {
+        "source": "קובץ ה-`debian/changelog` של חבילת המקור `zfold` ב-Corvid Linux, שמתחזק החבילה מנהל; הרשומה החדשה ראשונה.",
+        "record": "zfold (X.Y.Z-1) unstable; urgency=medium",
+        "fields": [
+          {
+            "name": "`<pkg> (<version>) <dist>; urgency=<u>`",
+            "example": "`zfold (X.Y.Z-1) unstable; urgency=medium`",
+            "meaning": "כותרת רשומה: גרסת Debian (`upstream-revision`), ההפצה היעד, דחיפות."
+          },
+          {
+            "name": "`  * …`",
+            "example": "`  * New upstream release.`",
+            "meaning": "פריטי שינוי שהמתחזק כתב; `Closes: #N` סוגר באג בהפצה."
+          },
+          {
+            "name": "` -- <name> <email>  <date>`",
+            "example": "` -- Example Maint <m@corvid.example>  Tue, 10 Nov 2026 16:02:11 +0000`",
+            "meaning": "מי העלה ומתי (RFC 2822, `+0000`)."
+          }
+        ],
+        "notes": [
+          "`+really` בגרסה היא המוסכמה של Debian לחזרה ל-upstream ישן תוך שמירה על מספר גרסה גבוה יותר, כך ש-apt מתייחס לזה כשדרוג.",
+          "תאריך ההעלאה הוא מתי שהמתחזק חתם על ההעלאה; השרתים מתקינים אותה מאוחר יותר, לפי לוח הזמנים שלהם."
+        ]
+      }
     },
     {
       "path": "distro/buildd-logs.txt",
       "format": "לוג sbuild (UTC)",
-      "description": "לוגי ה-build של חבילות ההפצה לשתי גרסאות, במצב verbose."
+      "description": "לוגי ה-build של חבילות ההפצה לשתי גרסאות, במצב verbose.",
+      "doc": {
+        "source": "לוגי build משרתי ה-**sbuild** של Corvid לשתי גרסאות של חבילת `zfold` (amd64), במצב מפורט (`--disable-silent-rules`), מחוברים זה לזה; כל לוג מתחיל בכותרת ממוסגרת עם החבילה, הגרסה וזמן UTC.",
+        "record": "libtool: compile:  gcc -DHAVE_CONFIG_H -I. -I.. … -c common.c  -fPIC -DPIC -o .libs/libzfold_la-common.o",
+        "fields": [
+          {
+            "name": "`| <pkg> <ver> (amd64)  <date> |`",
+            "example": "`| zfold X.Y.Z-1 (amd64)   Thu, 29 Oct 2026 08:12:44 +0000 |`",
+            "meaning": "תחילת לוג build אחד."
+          },
+          {
+            "name": "`dpkg-source: info: …`",
+            "example": "`unpacking zfold_X.Y.Z.orig.tar.gz`",
+            "meaning": "חילוץ המקור: ה-tarball של ה-upstream, ואז האריזה של Debian."
+          },
+          {
+            "name": "`checking …`",
+            "example": "`checking for a BSD-compatible install... /usr/bin/install -c`",
+            "meaning": "בדיקות של `./configure`."
+          },
+          {
+            "name": "`config.status: …`",
+            "example": "`config.status: creating src/Makefile`, `config.status: executing libtool commands`",
+            "meaning": "קבצים שנוצרו ופקודות שהורצו בסוף configure."
+          },
+          {
+            "name": "`libtool: compile:`",
+            "example": "`… -c check/crc32.c … -o .libs/libzfold_la-crc32.o`",
+            "meaning": "קובץ מקור אחד שקומפל לאובייקט אחד."
+          },
+          {
+            "name": "`libtool: link:`",
+            "example": "`gcc -shared … .libs/libzfold_la-common.o … -o .libs/libzfold.so.X.Y.Z`",
+            "meaning": "האובייקטים שקושרו לספרייה המשותפת."
+          }
+        ],
+        "notes": [
+          "הזמנים ב-UTC. ה-path `/build/zfold-XXXX` יכול להיות מוחלף ב-`<<PKGBUILDDIR>>` על ידי פילטר הלוג של sbuild.",
+          "macros של configure יכולים להדפיס שורות `checking …` משלהם; הן מגיעות מ-`m4/` ומ-`aclocal.m4` של ה-tarball.",
+          "חלקים ארוכים וחוזרים (פלט של חבילת הבדיקות, שלבי אריזה) קוצרו."
+        ]
+      }
     },
     {
       "path": "distro/bug-10442.txt",
       "format": "דיווח באג",
-      "description": "הבאג בהפצה שביקש שדרוג מהיר."
+      "description": "הבאג בהפצה שביקש שדרוג מהיר.",
+      "doc": {
+        "source": "ייצוא טקסט של דיווח באג ממערכת הבאגים של Corvid Linux, עם הודעות ההמשך שלו.",
+        "record": "---- Message #10 ----\nFrom: Example User <user@mail.example>\nDate: Tue, 10 Nov 2026 07:20:11 +0000",
+        "fields": [
+          {
+            "name": "Header",
+            "example": "`Package`, `Version`, `Severity`, `Reported-by`, `Date`, `Subject`",
+            "meaning": "הדיווח המקורי."
+          },
+          {
+            "name": "`---- Message #N ----`",
+            "example": "`---- Message #10 ----`",
+            "meaning": "הודעת המשך; אחריה `From:` ו-`Date:`."
+          }
+        ],
+        "notes": [
+          "התאריכים בפורמט RFC 2822, `+0000`.",
+          "כל אחד יכול לפתוח באג או להגיב עליו; מערכת הבאגים לא מאמתת את כתובת ה-`From:`."
+        ]
+      }
     },
     {
       "path": "mail/zfold-devel.mbox",
       "format": "mbox",
-      "description": "קטע מרשימת התפוצה של ה-upstream, 2023 עד 2026."
+      "description": "קטע מרשימת התפוצה של ה-upstream, 2023 עד 2026.",
+      "doc": {
+        "source": "קטע מארכיון רשימת התפוצה הציבורית **zfold-devel** בפורמט **mbox**, 2023 עד 2026, כפי שמערכת הארכיון של הרשימה מגישה אותו.",
+        "record": "From dev@example.org Mon, 01 Jan 2024 09:00:00 +0100\nFrom: Example Dev <dev@example.org>\nTo: zfold-devel@lists.zfold.example\nDate: Mon, 01 Jan 2024 09:00:00 +0100\nSubject: Re: [PATCH] …",
+        "fields": [
+          {
+            "name": "`From <addr> <date>`",
+            "example": "`From dev@example.org Mon, 01 Jan 2024 09:00:00 +0100`",
+            "meaning": "שורת ההפרדה של mbox: פותחת כל הודעה."
+          },
+          {
+            "name": "`From:`",
+            "example": "`Example Dev <dev@example.org>`",
+            "meaning": "הכותב כפי שהשולח הצהיר."
+          },
+          {
+            "name": "`Date:`",
+            "example": "`Mon, 01 Jan 2024 09:00:00 +0100`",
+            "meaning": "תאריך RFC 2822 **עם היסט ה-UTC של השולח עצמו**."
+          },
+          {
+            "name": "`Subject:`",
+            "example": "`[PATCH 0/3] …`, `Re: …`",
+            "meaning": "`[PATCH]` = הגשת patch; `Re:` = תגובה."
+          },
+          {
+            "name": "`Message-ID:`",
+            "example": "`<zfold-0001@lists.zfold.example>`",
+            "meaning": "מזהה ייחודי של ההודעה."
+          }
+        ],
+        "notes": [
+          "ההודעות לפי סדר תאריכים; הגוף מגיע אחרי שורה ריקה שאחרי ה-headers.",
+          "ההיסט ב-`Date:` מגיע מתוכנת המייל של השולח ומשקף את אזור הזמן שהוגדר בה.",
+          "זה קטע: לא כל ההודעות של כל שרשור נכללות."
+        ]
+      }
     },
     {
       "path": "chat/incident-channel.json",
       "format": "JSON בסגנון Slack (epoch)",
-      "description": "הצ'אט של האירוע ב-Halyard. תיאוריות, לא עובדות."
+      "description": "הצ'אט של האירוע ב-Halyard. תיאוריות, לא עובדות.",
+      "doc": {
+        "source": "ייצוא של ערוץ הצ'אט של האירוע ב-Halyard, בסגנון Slack: מערך JSON של הודעות, מעוצב עם מפתח בכל שורה.",
+        "record": "{ \"ts\": \"1794900000.000100\", \"user\": \"example.user\", \"text\": \"joining, reading the thread\" }",
+        "fields": [
+          {
+            "name": "`ts`",
+            "example": "`\"1794900000.000100\"`",
+            "meaning": "זמן ההודעה: **שניות epoch כמחרוזת**, עם סיומת שבר ייחודית (UTC)."
+          },
+          {
+            "name": "`user`",
+            "example": "`elif.v`",
+            "meaning": "שם המשתמש של הכותב."
+          },
+          {
+            "name": "`text`",
+            "example": "`\"…\"`",
+            "meaning": "טקסט ההודעה; מירכאות מסומנות כ-`\\\"`."
+          }
+        ],
+        "notes": [
+          "ההודעות לפי סדר כרונולוגי.",
+          "ההודעות הן מה שאנשים האמינו באותו רגע, לא עובדות מאומתות."
+        ]
+      }
     },
     {
       "path": "repo/git-log.txt",
       "format": "git log -p",
-      "description": "ההיסטוריה המלאה של ה-upstream עם diffs, מהחדש לישן. קבצים בינאריים מופיעים כ-`Binary files ... differ`."
+      "description": "ההיסטוריה המלאה של ה-upstream עם diffs, מהחדש לישן. קבצים בינאריים מופיעים כ-`Binary files ... differ`.",
+      "doc": {
+        "source": "`git log -p --decorate --all --date=iso` של מאגר ה-upstream של zfold, שיוצא כטקסט על ידי Halyard SecOps כדי שלא יהיה צורך ב-git. ה-commit החדש ראשון.",
+        "record": "commit 1111111111111111111111111111111111111111 (tag: vX.Y.Z)\nAuthor: Example Dev <dev@example.org>\nDate:   2026-01-01 12:00:00 +0100\n\n    doc: fix typo",
+        "fields": [
+          {
+            "name": "`commit <sha> (<decorations>)`",
+            "example": "`commit 1111…1111 (HEAD -> main, tag: vX.Y.Z)`",
+            "meaning": "תחילת commit: SHA של 40 תווי hex; ה-decorations מראים branches ו-tags שמצביעים עליו. ה-SHA הקצר הוא 7 התווים הראשונים."
+          },
+          {
+            "name": "`Author:`",
+            "example": "`Example Dev <dev@example.org>`",
+            "meaning": "שם ומייל של הכותב, כפי שהוא הגדיר."
+          },
+          {
+            "name": "`Date:`",
+            "example": "`2026-01-01 12:00:00 +0100`",
+            "meaning": "תאריך הכתיבה, ISO, **בהיסט ה-UTC של הכותב עצמו**."
+          },
+          {
+            "name": "message",
+            "example": "`    doc: fix typo`",
+            "meaning": "הודעת ה-commit, מוזחת בארבעה רווחים."
+          },
+          {
+            "name": "`diff --git a/<path> b/<path>`",
+            "example": "`diff --git a/src/common.c b/src/common.c`",
+            "meaning": "תחילת השינוי בקובץ אחד."
+          },
+          {
+            "name": "`new file mode 100644` / `deleted file mode`",
+            "example": "`new file mode 100644`",
+            "meaning": "מופיע מיד אחרי `diff --git` כשה-commit **מוסיף** / מוחק את הקובץ."
+          },
+          {
+            "name": "`index <old>..<new>`",
+            "example": "`index 55f1ee4..6b8d025 100644`",
+            "meaning": "ה-hashes של ה-blob לפני ואחרי."
+          },
+          {
+            "name": "`Binary files … differ`",
+            "example": "`Binary files /dev/null and b/tests/files/x.zf differ`",
+            "meaning": "שינוי בינארי, בלי תוכן. `/dev/null` בצד שמאל = הקובץ נוסף; בצד ימין = נמחק."
+          }
+        ],
+        "notes": [
+          "`--all` כולל כל branch ו-tag, כך שההיסטוריה היא לא קו ישר אחד.",
+          "הסדר הוא מהחדש לישן לפי תאריך ה-commit, לא לפי תאריך הכותב שמוצג.",
+          "שם ומייל הכותב הם מה שהוגדר ב-git של מי שעשה commit; git לא מאמת אותם."
+        ]
+      }
+    },
+    {
+      "path": "repo/zfold.bundle",
+      "format": "git bundle (בינארי)",
+      "description": "אותה היסטוריית upstream כמו `repo/git-log.txt`, כ-git bundle. רק למי שכבר יש לו git.",
+      "doc": {
+        "source": "**git bundle** של מאגר ה-upstream של zfold (כל ה-branches וה-tags), שנוצר על ידי Halyard SecOps עם `git bundle create … --all`. אותה היסטוריה כמו `repo/git-log.txt`, למי שכבר משתמש ב-git.",
+        "record": "# v2 git bundle\n<sha> refs/heads/main\n<sha> refs/tags/vX.Y.Z\n\n<binary pack data>",
+        "fields": [
+          {
+            "name": "`# v2 git bundle`",
+            "example": "`# v2 git bundle`",
+            "meaning": "חתימת הפורמט בשורה 1."
+          },
+          {
+            "name": "`<sha> <ref>`",
+            "example": "`1111…1111 refs/tags/vX.Y.Z`",
+            "meaning": "ה-refs שה-bundle מכיל, אחד בכל שורה, עד שורה ריקה."
+          },
+          {
+            "name": "pack data",
+            "example": "binary",
+            "meaning": "packfile של git עם כל האובייקטים."
+          }
+        ],
+        "notes": [
+          "משתמשים בו רק עם git: `git clone repo/zfold.bundle zfold` (או `git bundle verify`). הוא לא מיועד לקריאה כטקסט.",
+          "לא נחוץ אם עובדים מ-`repo/git-log.txt`."
+        ]
+      }
     }
   ],
   "rules": [
@@ -147,9 +882,9 @@
         "name": "לעקוב אחרי חצי השנייה",
         "goal": "למצוא איזה release של zfold רץ כשההתחברויות ל-bench-01 נהיו איטיות.",
         "lookFor": [
-          "`perf/sshd-auth-timing.csv`: מתי `auth_ms` ב-bench-01 קופץ ונשאר למעלה?",
-          "`fleet/dpkg-all-hosts.log`: מה סיים להתקין ב-bench-01 ממש לפני?",
-          "dpkg ב-CET (UTC+01:00), ה-CSV ב-epoch (UTC)",
+          "מתי האטה מפסיקה להיות קפיצה חד-פעמית והופכת לשינוי מתמשך?",
+          "מה השתנה בשרת הזה זמן קצר לפני?",
+          "שימו לב לשעונים: לא כל המקורות ב-UTC",
           "bench-03 קיבל את אותם עדכונים שגרתיים חוץ מאחד: קבוצת ביקורת בחינם"
         ],
         "tools": [
@@ -192,9 +927,8 @@
         "name": "Tarball מול git",
         "goal": "למצוא את הקובץ ב-tarball של ה-release הזה ש-git מעולם לא הכיל וה-tarball הקודם לא שלח.",
         "lookFor": [
-          "tarballs של release תמיד מכילים קבצים שנוצרו אוטומטית ואין ב-git (configure, Makefile.in, build-aux/, m4 של libtool)",
-          "קובץ שקיים רק ב-tarball מוצג מול קובץ ריק עם תאריך `1970-01-01`",
-          "השוו את רשימת הקבצים-רק-ב-tarball של שני ה-releases",
+          "tarballs של release תמיד מכילים קבצים שנוצרו אוטומטית ואין ב-git",
+          "מה שנורמלי ב-tarball הוא מה ששני ה-releases חולקים",
           "חתימות תקינות ו-hashes תואמים מוכיחים מי פרסם קובץ, לא מה יש בתוכו"
         ],
         "tools": [
@@ -236,7 +970,7 @@
         "goal": "להבין איזה קובץ בדיקה ה-macro החדש מפענח.",
         "lookFor": [
           "קראו את ה-macro ב-diff: הוא אף פעם לא מציין את שם הקובץ",
-          "הוא מוצא את הקלט שלו לפי **תוכן**, עם `grep -aErls` ו-regex",
+          "הוא מוצא את הקלט שלו לפי **תוכן**, לא לפי שם",
           "`release/fixture-strings.txt` מפרט את המחרוזות הקריאות בכל קובץ בדיקה",
           "חלק מהמחרוזות הן כמעט-התאמות: ספרו תווים"
         ],
@@ -276,10 +1010,9 @@
         "name": "על מה ה-hook",
         "goal": "למצוא את הפונקציה של libcrypto ש-sshd מגיע אליה עכשיו דרך libzfold.",
         "lookFor": [
-          "`perf/perf-report-after.txt`: כתובת גולמית של libzfold מופיעה בנתיב ה-RSA verify של sshd",
-          "`perf/gdb-got-audit.txt`: טווחי כתובות של ספריות למעלה, GOT slots למטה",
-          "slot אמור להצביע לתוך הספרייה שמגדירה את הפונקציה",
-          "Offset = כתובת פחות תחילת הספרייה; השוו מול perf ו-nm"
+          "קוד בלי שם סמל בנתיב חם שווה מבט שני",
+          "GOT slot אמור להצביע לתוך הספרייה שמגדירה את הפונקציה",
+          "כתובות מוחלטות ו-offsets בספרייה הם שני מספורים של אותו דבר"
         ],
         "tools": [
           "perf-grep-dso",
@@ -319,9 +1052,8 @@
         "name": "מי שתל את זה",
         "goal": "למצוא את ה-commit ב-upstream שהכניס לראשונה את קובץ ה-payload ל-git.",
         "lookFor": [
-          "`repo/git-log.txt` (או ה-bundle) הוא ההיסטוריה המלאה של ה-upstream",
-          "קבצים בינאריים מופיעים כ-`Binary files /dev/null and b/... differ` כשהם **נוספים**",
-          "יותר מ-commit אחד נוגע בקובץ הזה; אתם צריכים את הראשון, זה שהוסיף אותו",
+          "הלוג הטקסטואלי (או ה-bundle) הוא ההיסטוריה המלאה של ה-upstream",
+          "יותר מ-commit אחד נוגע בקובץ הזה; אתם צריכים את זה שהוסיף אותו",
           "רשימת התפוצה מראה איך ה-author שלו קיבל הרשאות commit"
         ],
         "tools": [
@@ -362,9 +1094,8 @@
         "name": "Blast radius",
         "goal": "לספור את השרתים בצי שאי פעם הותקן עליהם ה-build הרע.",
         "lookFor": [
-          "רק `status installed` אומר שהחבילה סיימה להתקין",
-          "חלק מניסיונות ה-`upgrade` נכשלו והשאירו את הגרסה הישנה במקום",
-          "גם מחרוזת הגרסה של חבילת ה-rollback מכילה את מספר הגרסה הרעה",
+          "להתחיל שדרוג זה לא כמו לסיים אותו",
+          "מחרוזות גרסה שנראות דומות הן לא בהכרח אותה גרסה",
           "ספרו שרתים, לא שורות"
         ],
         "tools": [
@@ -611,7 +1342,7 @@
           "command": "awk '$4 == \"status\" && $5 == \"installed\" && $6 == \"libzfold5:amd64\" {print $7}' fleet/dpkg-all-hosts.log | sort | uniq -c",
           "syntaxPowershell": "Get-Content .\\<dpkg-log> | ForEach-Object { $f = $_ -split ' '; if ($f[<i1>] -eq '<word1>' -and $f[<i2>] -eq '<word2>' -and $f[<pkg-index>] -eq '<package:arch>') { $f[<version-index>] } } | Group-Object | Select-Object Count, Name",
           "powershell": "Get-Content .\\fleet\\dpkg-all-hosts.log | ForEach-Object { $f = $_ -split ' '; if ($f[3] -eq 'status' -and $f[4] -eq 'installed' -and $f[5] -eq 'libzfold5:amd64') { $f[6] } } | Group-Object | Select-Object Count, Name",
-          "explain": "כמה התקנות שהושלמו יש לכל גרסה של הספרייה. שימו לב במיוחד למחרוזות גרסה שנראות דומות."
+          "explain": "כמה התקנות שהושלמו יש לכל גרסה של הספרייה. כל מחרוזת גרסה נספרת בנפרד."
         },
         {
           "id": "dpkg-upgrade-lines",
@@ -661,7 +1392,7 @@
           "command": "awk '/^--- / && /1970-01-01/ {getline; p = $2; sub(/^[^\\/]*\\//, \"\", p); print p}' release/tarball-vs-git-tag.diff \\\n  | sort | uniq -c | sort -n | head",
           "syntaxPowershell": "$prev = ''\n$(foreach ($l in Get-Content .\\<diff-file>) {\n  if ($l -like '<new-header-pattern>' -and $prev -like '<old-header-pattern>') { ($l -split '\\s+')[<index>] -replace '<prefix-regex>', '' }\n  $prev = $l }) | Group-Object | Sort-Object Count | Select-Object -First <n> Count, Name",
           "powershell": "$prev = ''\n$(foreach ($l in Get-Content .\\release\\tarball-vs-git-tag.diff) {\n  if ($l -like '+++ *' -and $prev -like '--- *1970-01-01*') { ($l -split '\\s+')[1] -replace '^[^/]*/', '' }\n  $prev = $l }) | Group-Object | Sort-Object Count | Select-Object -First 10 Count, Name",
-          "explain": "סופר כמה releases מכילים כל קובץ שקיים רק ב-tarball. פלט רגיל של autotools מופיע בשניהם (ספירה 2). כל מה שמופיע עם ספירה 1 שווה בדיקה."
+          "explain": "סופר כמה releases מכילים כל קובץ שקיים רק ב-tarball. פלט רגיל של autotools מופיע בשניהם (ספירה 2)."
         },
         {
           "id": "diff-show-file",
@@ -688,7 +1419,7 @@
           "command": "grep -nE 'config.status: executing|libtool: (compile|link)' distro/buildd-logs.txt",
           "syntaxPowershell": "Select-String -Path .\\<build-log> -Pattern '<configure-hook-marker>|<tool>: (<step-a>|<step-b>)'",
           "powershell": "Select-String -Path .\\distro\\buildd-logs.txt -Pattern 'config.status: executing|libtool: (compile|link)'",
-          "explain": "כל hook של configure וכל אובייקט שקומפל וקושר, בשני ה-builds. אובייקט שמקושר אבל אף פעם לא קומפל הגיע ממקום אחר."
+          "explain": "כל hook של configure וכל אובייקט שקומפל וקושר, בשני ה-builds."
         }
       ]
     },
@@ -770,7 +1501,7 @@
           "command": "sed -n '/ssh_rsa_verify$/,/^    [0-9]/p' perf/perf-report-after.txt",
           "syntaxPowershell": "$on = $false\nforeach ($l in Get-Content .\\<perf-report>) { if ($l -match '<symbol>$') { $on = $true }; if ($on) { $l }; if ($on -and $l -match '<next-entry-regex>' -and $l -notmatch '<symbol>') { break } }",
           "powershell": "$on = $false\nforeach ($l in Get-Content .\\perf\\perf-report-after.txt) { if ($l -match 'ssh_rsa_verify$') { $on = $true }; if ($on) { $l }; if ($on -and $l -match '^\\s+[0-9.]+%\\s+[0-9.]+%' -and $l -notmatch 'ssh_rsa_verify') { break } }",
-          "explain": "מדפיס את ה-call chain מתחת לקוד ה-RSA verify של sshd בפרופיל של אחרי. frames של hex גולמי הם קוד בלי סימבולים."
+          "explain": "מדפיס את ה-call chain מתחת לסימבול אחד בדוח perf. frames של hex גולמי הם קוד בלי סימבולים."
         },
         {
           "id": "maps-range",

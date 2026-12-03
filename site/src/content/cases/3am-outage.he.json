@@ -31,52 +31,484 @@
     {
       "path": "README_FIRST.txt",
       "format": "טקסט",
-      "description": "הערות התדריך מצוות ה-on-call, רשימת הקבצים והערות חשובות על פורמטי זמן. מתחילים כאן."
+      "description": "הערות התדריך מצוות ה-on-call, רשימת הקבצים והערות חשובות על פורמטי זמן. מתחילים כאן.",
+      "doc": {
+        "source": "נכתב על ידי צוות ה-on-call של Shipfast בשביל מי שמקבל את ה-follow-up של INC-2291. טקסט פשוט: הסיפור, **WHAT'S IN THE PACK** (שורה לכל קובץ), **HOW TO READ THE CODE HISTORY** ו-**TIPS**.",
+        "fields": [
+          {
+            "name": "WHAT'S IN THE PACK",
+            "example": "nginx/access.log  edge access log …",
+            "meaning": "מה כל קובץ ומי יצר אותו"
+          },
+          {
+            "name": "HOW TO READ THE CODE HISTORY",
+            "example": "git clone repo/shipfast-checkout.bundle …",
+            "meaning": "איך שני קובצי ה-repo קשורים זה לזה"
+          }
+        ],
+        "notes": [
+          "המקורות לא חולקים שעון: בדקו בהערות של כל קובץ את אזור הזמן והפורמט שלו.",
+          "ליל האירוע הוא 13 בנובמבר 2026; בנובמבר ישראל ב-UTC+02:00."
+        ]
+      }
     },
     {
       "path": "nginx/access.log",
       "format": "לוג nginx (UTC)",
-      "description": "כל בקשת HTTP שעברה דרך ה-edge proxy במהלך הלילה, עם status, תזמונים, request id (`rid`) ו-customer id (`cid`)."
+      "description": "כל בקשת HTTP שעברה דרך ה-edge proxy במהלך הלילה, עם status, תזמונים, request id (`rid`) ו-customer id (`cid`).",
+      "doc": {
+        "source": "ה-access log של ה-nginx ב-edge ‏(`edge-01`) עבור `shipfast.example`, שנכתב לפי ה-`log_format` בשם `shipfast` של צוות ה-platform (ראו `nginx.conf.snippet`). כל בקשה שעברה ב-edge, כולל health checks וקבצים סטטיים, לאורך כל הלילה.",
+        "record": "77.137.223.230 - - [13/Nov/2026:00:00:00 +0000] \"GET /api/cart HTTP/1.1\" 200 105 \"https://shipfast.example/cart\" \"Mozilla/5.0 (Macintosh; …)\" rt=0.044 urt=0.044 rid=53044543cb483e46… cid=cus_7366",
+        "fields": [
+          {
+            "name": "$remote_addr",
+            "example": "77.137.223.230",
+            "meaning": "כתובת ה-IP של הלקוח"
+          },
+          {
+            "name": "$remote_user",
+            "example": "-",
+            "meaning": "תמיד `-` (אין basic auth)"
+          },
+          {
+            "name": "[$time_local]",
+            "example": "[13/Nov/2026:00:00:00 +0000]",
+            "meaning": "מתי התשובה **הסתיימה**, UTC, שניות שלמות"
+          },
+          {
+            "name": "\"$request\"",
+            "example": "\"GET /api/cart HTTP/1.1\"",
+            "meaning": "method, path, פרוטוקול"
+          },
+          {
+            "name": "$status",
+            "example": "200",
+            "meaning": "ה-status שהוחזר ללקוח: המספר בן 3 הספרות מיד אחרי הבקשה שבמירכאות"
+          },
+          {
+            "name": "$body_bytes_sent",
+            "example": "105",
+            "meaning": "bytes של גוף התשובה"
+          },
+          {
+            "name": "\"$http_referer\" \"$http_user_agent\"",
+            "example": "\"https://shipfast.example/cart\" \"Mozilla/5.0 …\"",
+            "meaning": "ה-referer וה-user agent, במירכאות"
+          },
+          {
+            "name": "rt=",
+            "example": "rt=0.044",
+            "meaning": "`$request_time`: סך השניות ש-nginx השקיע בבקשה"
+          },
+          {
+            "name": "urt=",
+            "example": "urt=0.044",
+            "meaning": "`$upstream_response_time`: השניות שלקח ל-backend; `-` כש-nginx ענה בעצמו (static, healthz)"
+          },
+          {
+            "name": "rid=",
+            "example": "rid=53044543cb483e46…",
+            "meaning": "`$request_id`, ‏32 תווי hex; מועבר ל-backend כ-`X-Request-Id`"
+          },
+          {
+            "name": "cid=",
+            "example": "\"cid=cus_7366\" / \"cid=-\"",
+            "meaning": "ה-header ‏`X-Customer-Id` מאפליקציית ה-web, השדה האחרון בשורה; `-` = אין header (מבקר אנונימי); `cus_synthetic` הוא ה-uptime monitor שלנו"
+          }
+        ],
+        "notes": [
+          "UTC ‏(`+0000`). שורות נכתבות כשהתשובה מסתיימת, ולכן הקובץ ממוין לפי זמן הסיום, לא זמן ההתחלה.",
+          "פיצול לפי רווחים: `$1` ‏IP, ‏`$4` ‏`[time`, ‏`$6` ‏`\"METHOD`, ‏`$7` path, ‏`$9` status, ‏`$NF` ‏`cid=…`; ב-user agent יש רווחים, אז סופרים שדות משמאל רק עד `$9`.",
+          "status code ומספר bytes יכולים להיראות אותו דבר: מזהים את ה-status לפי מיקום, לא לפי תבנית.",
+          "`proxy_read_timeout` הוא 30 שניות: backend שלא עונה מניב 504 בערך 30 שניות אחרי שהבקשה התחילה.",
+          "nginx לא מנסה שוב `POST` על upstream אחר; כל שורת POST היא ניסיון אחד של הלקוח."
+        ]
+      }
     },
     {
       "path": "nginx/nginx.conf.snippet",
       "format": "קונפיגורציית nginx",
-      "description": "הגדרת ה-`log_format` וה-timeouts של ה-proxy, כדי שתדעו מה כל שדה (וכל timestamp) מייצג."
+      "description": "הגדרת ה-`log_format` וה-timeouts של ה-proxy, כדי שתדעו מה כל שדה (וכל timestamp) מייצג.",
+      "doc": {
+        "source": "קטע מ-`/etc/nginx/conf.d/shipfast.conf` ב-`edge-01`, שצוות ה-platform מתחזק: ה-`log_format` והגדרות ה-proxy, מצורף כדי שאפשר יהיה לקרוא את ה-access log.",
+        "fields": [
+          {
+            "name": "log_format shipfast",
+            "example": "'$remote_addr - $remote_user [$time_local] …'",
+            "meaning": "סדר השדות בכל שורת access log"
+          },
+          {
+            "name": "upstream checkout_service",
+            "example": "server checkout-0…:8080;",
+            "meaning": "ה-backends של `/api/cart` ו-`/api/checkout`"
+          },
+          {
+            "name": "proxy_*_timeout",
+            "example": "proxy_read_timeout 30s;",
+            "meaning": "כמה זמן nginx מחכה ל-backend לפני שהוא מוותר"
+          },
+          {
+            "name": "location blocks",
+            "example": "location = /api/checkout { … }",
+            "meaning": "אילו paths הולכים לאיזה upstream; את `/static/` ו-`/healthz` ‏nginx עונה בעצמו"
+          }
+        ],
+        "notes": [
+          "`$time_local` מוצג באזור הזמן של השרת (UTC) ומסמן את סוף הבקשה.",
+          "זה קטע בלבד: נכללו רק החלקים הרלוונטיים לקריאת הלוג."
+        ]
+      }
     },
     {
       "path": "app/checkout-service.log",
       "format": "JSON lines",
-      "description": "לוגים מובנים מה-pods של שירות ה-checkout: מחזור חיי הבקשה, גרסאות, אזהרות, restarts. בדקו את ה-offset של ה-timestamp."
+      "description": "לוגים מובנים מה-pods של שירות ה-checkout: מחזור חיי הבקשה, גרסאות, אזהרות, restarts. בדקו את ה-offset של ה-timestamp.",
+      "doc": {
+        "source": "לוג האפליקציה של `checkout-service` ‏(Node.js), שנכתב על ידי ה-logger של צוות ה-checkout ל-stdout ונאסף מ**כל** ה-pods של ה-checkout לקובץ אחד, ממוין לפי זמן.",
+        "record": "{\"ts\":\"2026-11-13T02:00:00.158+02:00\",\"level\":\"info\",\"svc\":\"checkout\",\"pod\":\"checkout-5c8d7b-h7m2p\",\"version\":\"v2.13.4\",\"rid\":\"53044543…\",\"msg\":\"cart.get\",\"customer\":\"cus_7366\",\"items\":1}",
+        "fields": [
+          {
+            "name": "ts",
+            "example": "2026-11-13T02:00:00.158+02:00",
+            "meaning": "שעון מקומי (Asia/Jerusalem, ‏UTC+02:00) עם ה-offset כתוב בתוכו; מילישניות"
+          },
+          {
+            "name": "level",
+            "example": "\"info\" / \"warn\"",
+            "meaning": "רמת הלוג"
+          },
+          {
+            "name": "svc",
+            "example": "checkout",
+            "meaning": "תמיד `checkout`"
+          },
+          {
+            "name": "pod",
+            "example": "checkout-5c8d7b-h7m2p",
+            "meaning": "`checkout-<replicaset hash>-<id>`: איזה pod כתב את השורה; release חדש פירושו שמות pods חדשים"
+          },
+          {
+            "name": "version",
+            "example": "v2.13.4",
+            "meaning": "ה-release שה-pod מריץ"
+          },
+          {
+            "name": "rid",
+            "example": "53044543…",
+            "meaning": "request id; אותו ערך כמו `rid=` בלוג של nginx. חסר בשורות שלא קשורות לבקשה"
+          },
+          {
+            "name": "msg",
+            "example": "\"cart.get\" / \"cart.add\" / \"checkout.start\" / \"checkout.done\" / \"eventloop.lag\" / \"server.start\" / \"server.shutdown\" / \"healthz.slow\"",
+            "meaning": "סוג האירוע"
+          },
+          {
+            "name": "order",
+            "example": "ORD-MV26QB",
+            "meaning": "מזהה הזמנה, בשורות `checkout.*`; הזמנה שנשלחת שוב שומרת על המזהה שלה"
+          },
+          {
+            "name": "customer",
+            "example": "\"cus_5884\" / null",
+            "meaning": "מזהה לקוח (`null` לעגלות אנונימיות)"
+          },
+          {
+            "name": "items / sku / qty",
+            "example": "1 / SKU-67994 / 1",
+            "meaning": "תוכן העגלה"
+          },
+          {
+            "name": "gift_message_len",
+            "example": "42",
+            "meaning": "רק ב-`checkout.start`, כשבהזמנה יש הודעת מתנה: האורך שלה בתווים"
+          },
+          {
+            "name": "status",
+            "example": "paid",
+            "meaning": "התוצאה, ב-`checkout.done`"
+          },
+          {
+            "name": "duration_ms",
+            "example": "386",
+            "meaning": "זמן ה-handler ב-ms (בחלק משורות הבקשה וב-`healthz.slow`)"
+          },
+          {
+            "name": "lag_ms",
+            "example": "111",
+            "meaning": "ב-`eventloop.lag`: באיחור של כמה ms ה-event loop של Node הריץ timer"
+          },
+          {
+            "name": "port / node / pid",
+            "example": "8080 / v20.18.0 / 1",
+            "meaning": "ב-`server.start`: פורט האזנה, גרסת Node.js, ‏pid"
+          },
+          {
+            "name": "signal / reason",
+            "example": "SIGTERM / rolling-update",
+            "meaning": "ב-`server.shutdown`"
+          }
+        ],
+        "notes": [
+          "הזמנים הם **מקומיים** (+02:00), בשונה מ-nginx ו-Postgres: ‏02:00:00+02:00 הוא 00:00:00 UTC.",
+          "אובייקט JSON שטוח אחד בכל שורה; ערכי מחרוזת במירכאות, מספרים לא; המפתחות מופיעים בסדר קבוע.",
+          "checkout רושם `checkout.start` כשה-handler מתחיל ו-`checkout.done` כשהוא מסתיים; לשתיהן אותו `rid` ואותו `order`. כל שליחה היא בקשה חדשה עם `rid` חדש.",
+          "Node.js מריץ handlers על thread אחד: כל עוד handler אחד עסוק, ה-pod לא רושם שום דבר אחר, כולל health checks.",
+          "מפתח שלא רלוונטי להודעה פשוט חסר, הוא לא `null` (חוץ מ-`customer`)."
+        ]
+      }
     },
     {
       "path": "metrics/checkout_metrics.csv",
       "format": "CSV (epoch של unix)",
-      "description": "מטריקות של שירות ה-checkout ברזולוציה של 15 שניות: pods ready, CPU, event-loop lag, p99 latency, RPS, error rate, restarts."
+      "description": "מטריקות של שירות ה-checkout ברזולוציה של 15 שניות: pods ready, CPU, event-loop lag, p99 latency, RPS, error rate, restarts.",
+      "doc": {
+        "source": "ייצוא של דשבורד ה-Grafana של checkout-service ‏(Prometheus), שורה כל 15 שניות לאורך הלילה, שצוות ה-platform הכין.",
+        "record": "1794528000,3,22.7,11.0,282,3.28,0.003,0",
+        "fields": [
+          {
+            "name": "ts_epoch",
+            "example": "1794528000",
+            "meaning": "Unix epoch seconds ‏(UTC), תחילת ה-bucket של 15 שניות"
+          },
+          {
+            "name": "pods_ready",
+            "example": "3",
+            "meaning": "pods של checkout שעוברים readiness"
+          },
+          {
+            "name": "cpu_pct_max",
+            "example": "22.7",
+            "meaning": "ה-CPU % הגבוה ביותר של pod בודד (100 = ליבה אחת)"
+          },
+          {
+            "name": "eventloop_lag_p99_ms",
+            "example": "11.0",
+            "meaning": "p99 של ה-event-loop lag של Node על פני ה-pods, ms"
+          },
+          {
+            "name": "http_p99_ms",
+            "example": "282",
+            "meaning": "p99 של זמן התגובה כפי שהשירות רואה אותו, ms"
+          },
+          {
+            "name": "rps",
+            "example": "3.28",
+            "meaning": "בקשות לשנייה ל-checkout"
+          },
+          {
+            "name": "error_rate",
+            "example": "0.003",
+            "meaning": "חלק הבקשות שנכשלו, כשבר 0–1 ‏(0.25 = 25%)"
+          },
+          {
+            "name": "restarts_total",
+            "example": "0",
+            "meaning": "סך מצטבר של restarts של containers בכל ה-pods של checkout מתחילת החלון"
+          }
+        ],
+        "notes": [
+          "ה-epoch הוא UTC: ‏`date -u -d @1794528000`, או `epoch % 86400` לשניות מאז חצות UTC.",
+          "המטריקות נאספות כל 15 שניות, ולכן הן מפגרות אחרי ה-access log בעד bucket אחד.",
+          "`restarts_total` רק עולה; מחשבים הפרשים בין שורות כדי לראות מתי היו restarts."
+        ]
+      }
     },
     {
       "path": "db/postgresql-slow.log",
       "format": "לוג Postgres (UTC)",
-      "description": "slow-query log ואירועים בולטים מה-database הראשי."
+      "description": "slow-query log ואירועים בולטים מה-database הראשי.",
+      "doc": {
+        "source": "הלוג של ה-primary של Postgres ‏`shipfast`, בבעלות צוות ה-DBA, עם `log_min_duration_statement = 500ms`, ורישום חיבורים ו-checkpoints מופעל.",
+        "record": "2026-11-13 00:14:26.093 UTC [4471] LOG:  duration: 691.047 ms  statement: UPDATE carts SET status = 'checked_out', … WHERE id = $1 AND customer_id = $2;",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-13 00:14:26.093 UTC",
+            "meaning": "מתי השורה נרשמה (סוף ה-statement), UTC"
+          },
+          {
+            "name": "[pid]",
+            "example": "[4471]",
+            "meaning": "מזהה תהליך ה-backend: אחד לכל חיבור (`[61]` הוא ה-checkpointer)"
+          },
+          {
+            "name": "duration:",
+            "example": "691.047 ms",
+            "meaning": "זמן הריצה של ה-statement, מילישניות"
+          },
+          {
+            "name": "statement:",
+            "example": "SELECT … WHERE id = $1",
+            "meaning": "ה-SQL, עם placeholders מסוג `$n` במקום ערכים"
+          },
+          {
+            "name": "connection received / authorized",
+            "example": "user=backup database=shipfast application_name=pg_dump",
+            "meaning": "session חדש ואיזו אפליקציה פתחה אותו"
+          },
+          {
+            "name": "disconnection",
+            "example": "session time: 0:17:40.000",
+            "meaning": "סוף ה-session והאורך שלו"
+          },
+          {
+            "name": "checkpoint starting / complete",
+            "example": "write=41.385 s, sync=0.077 s",
+            "meaning": "כתיבות רקע של buffers מלוכלכים לדיסק"
+          }
+        ],
+        "notes": [
+          "UTC. נרשמים רק statements שלקחו יותר מ-500 ms: לוג שקט אומר שאין שאילתות איטיות, לא שאין תעבורה.",
+          "ערכים לעולם לא נרשמים, רק placeholders מסוג `$n`."
+        ]
+      }
     },
     {
       "path": "deploys/deploys.log",
       "format": "טקסט (UTC, ISO-8601)",
-      "description": "דיפלויים ו-rollbacks בכל השירותים בימים האחרונים."
+      "description": "דיפלויים ו-rollbacks בכל השירותים בימים האחרונים.",
+      "doc": {
+        "source": "היסטוריית הדיפלויים שה-pipeline של ה-CD כותב (שורה לכל deploy או rollback, כל השירותים), בבעלות צוות ה-platform. מכסה את הימים האחרונים.",
+        "record": "2026-11-10T07:14:52Z DEPLOY   service=web       version=v3.41.0  commit=76848f1 author=maya.r  status=success",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-10T07:14:52Z",
+            "meaning": "מתי ה-pipeline סיים את ה-rollout, ‏UTC"
+          },
+          {
+            "name": "action",
+            "example": "\"DEPLOY\" / \"ROLLBACK\"",
+            "meaning": "ROLLBACK פורס שוב גרסה קודמת"
+          },
+          {
+            "name": "service=",
+            "example": "web",
+            "meaning": "איזה שירות"
+          },
+          {
+            "name": "version=",
+            "example": "v3.41.0",
+            "meaning": "ה-tag של ה-release שנפרס"
+          },
+          {
+            "name": "commit=",
+            "example": "76848f1",
+            "meaning": "ה-short SHA ‏(7 תווי hex) של ה-commit שה-tag מצביע עליו"
+          },
+          {
+            "name": "author=",
+            "example": "maya.r",
+            "meaning": "מי הפעיל אותו"
+          },
+          {
+            "name": "status=",
+            "example": "\"success\" / \"failed\"",
+            "meaning": "התוצאה; deploy שנכשל השאיר את הגרסה הקודמת רצה"
+          },
+          {
+            "name": "reason=",
+            "example": "\"readiness timeout, auto-reverted\"",
+            "meaning": "טקסט חופשי, רק בכישלונות וב-rollbacks"
+          }
+        ],
+        "notes": [
+          "UTC ‏(`Z`).",
+          "גרסה נשארת live עבור השירות שלה עד שורת DEPLOY או ROLLBACK מוצלחת הבאה עם אותו `service=`.",
+          "rollout מחליף pods אחד אחרי השני; במשך דקה-שתיים pods ישנים וחדשים משרתים זה לצד זה."
+        ]
+      }
     },
     {
       "path": "slack/inc-checkout.json",
       "format": "ייצוא Slack (JSON)",
-      "description": "ערוץ האירוע, כפי שיוצא. `ts` הוא epoch seconds שמור כמחרוזת. התייחסו לדעות שבו כהשערות, לא כעובדות."
+      "description": "ערוץ האירוע, כפי שיוצא. `ts` הוא epoch seconds שמור כמחרוזת. התייחסו לדעות שבו כהשערות, לא כעובדות.",
+      "doc": {
+        "source": "ייצוא של ערוץ ה-Slack ‏`#inc-checkout` מליל האירוע, שנעשה בכלי הייצוא של Slack. מערך JSON של הודעות, מהישנה לחדשה, מעוצב עם `\"key\": \"value\"` אחד בכל שורה.",
+        "record": "{\"ts\": \"1794532581.341434\", \"user\": \"amir.t\", \"text\": \"ack. lookin\"}",
+        "fields": [
+          {
+            "name": "ts",
+            "example": "\"1794532581.341434\"",
+            "meaning": "epoch seconds ‏(UTC) **כמחרוזת**, עם מיקרו-שניות; משמש גם כמזהה הייחודי של ההודעה"
+          },
+          {
+            "name": "user",
+            "example": "amir.t / pagerbot",
+            "meaning": "ה-handle ב-Slack; ‏`pagerbot` מפרסם התראות"
+          },
+          {
+            "name": "text",
+            "example": "ack. lookin",
+            "meaning": "טקסט ההודעה; `\\n` הוא ירידת שורה, קודי `:emoji:` מופיעים כמו שהם"
+          }
+        ],
+        "notes": [
+          "ממירים את `ts` עם `date -u -d @1794532581` (בלי השבר); מוסיפים שעתיים לשעון ישראל.",
+          "זמנים שאנשים מקלידים בתוך הודעות הם לפי השעון שהם הסתכלו עליו.",
+          "הודעה היא הפרשנות של מישהו למצב באותו רגע, לא ראיה."
+        ]
+      }
     },
     {
       "path": "repo/shipfast-checkout.bundle",
       "format": "git bundle",
-      "description": "ההיסטוריה המלאה של ה-repo של שירות ה-checkout, כולל tags. משכפלים עם `git clone shipfast-checkout.bundle`."
+      "description": "ההיסטוריה המלאה של ה-repo של שירות ה-checkout, כולל tags. משכפלים עם `git clone shipfast-checkout.bundle`.",
+      "doc": {
+        "source": "git bundle ‏(`git bundle create --all`) של ה-repo ‏`shipfast-checkout`, שצוות ה-checkout הכין: כל ה-branches, ה-tags וה-commits בקובץ בינארי אחד.",
+        "record": "# v2 git bundle\n<40-hex sha> refs/heads/main\n<40-hex sha> refs/tags/v2.13.0\n…",
+        "fields": [],
+        "notes": [
+          "אופציונלי: `git clone repo/shipfast-checkout.bundle shipfast-checkout` נותן repo רגיל. כל מה שיש בו נמצא גם ב-`git-log.txt` כטקסט.",
+          "ה-header הטקסטואלי מפרט כל ref עם ה-SHA המלא שהוא מצביע עליו; שאר הקובץ הוא packfile בינארי."
+        ]
+      }
     },
     {
       "path": "repo/git-log.txt",
       "format": "טקסט (git log -p)",
-      "description": "אותה היסטוריית repo כטקסט רגיל: כל commit, tag ו-diff (`git log -p --decorate --all`). השתמשו בזה אם אין לכם git."
+      "description": "אותה היסטוריית repo כטקסט רגיל: כל commit, tag ו-diff (`git log -p --decorate --all`). השתמשו בזה אם אין לכם git.",
+      "doc": {
+        "source": "`git log -p --decorate --all` של ה-repo ‏`shipfast-checkout`, שצוות ה-checkout ייצא כטקסט פשוט. כל ההיסטוריה, ה-commit החדש ביותר ראשון, ואחרי כל commit ה-diff המלא שלו.",
+        "record": "commit 0d2687a1f66b… (tag: v2.13.4)\nAuthor: Some One <some.one@shipfast.example>\nDate:   2026-11-11 11:58:02 +0200\n\n    fix(cart): …\n\ndiff --git a/src/… b/src/…",
+        "fields": [
+          {
+            "name": "commit",
+            "example": "commit 0d2687a1f66b… (tag: v2.13.4)",
+            "meaning": "SHA מלא בן 40 תווי hex; refs ו-tags בסוגריים"
+          },
+          {
+            "name": "Author",
+            "example": "Some One <some.one@shipfast.example>",
+            "meaning": "מי כתב אותו"
+          },
+          {
+            "name": "Date",
+            "example": "2026-11-11 11:58:02 +0200",
+            "meaning": "תאריך ה-author ‏(ISO) עם offset"
+          },
+          {
+            "name": "message",
+            "example": "    fix(cart): …",
+            "meaning": "מוזח ב-4 רווחים; קודם ה-subject בסגנון conventional-commit"
+          },
+          {
+            "name": "diff --git a/<path> b/<path>",
+            "example": "diff --git a/src/routes/cart.ts b/src/routes/cart.ts",
+            "meaning": "בלוק לכל קובץ שהשתנה"
+          },
+          {
+            "name": "@@ hunk",
+            "example": "@@ -12,6 +12,9 @@",
+            "meaning": "טווחי שורות; שורות `-` הוסרו, שורות `+` נוספו, רווח = הקשר"
+          }
+        ],
+        "notes": [
+          "החדש ביותר ראשון; release הוא ה-commit שעליו ה-tag וכל מה שמתחתיו.",
+          "ה-short SHA הוא 7 התווים הראשונים של ה-SHA המלא; לוג הדיפלויים משתמש ב-short SHAs.",
+          "תאריכי ה-commit הם לפי השעון של ה-author ולא אומרים כלום על מתי הקוד נפרס."
+        ]
+      }
     }
   ],
   "rules": [
@@ -96,8 +528,8 @@
         "name": "מתי זה התחיל?",
         "goal": "מצאו את זמן ה-UTC המדויק של שגיאת השרת הראשונה שמשתמשים ראו.",
         "lookFor": [
-          "`nginx/access.log` הוא ב-UTC ורושם מתי בקשה *הסתיימה*",
-          "ה-status הוא המספר בן 3 הספרות מיד אחרי הבקשה שבמירכאות",
+          "חשבו מה מסמן ה-timestamp ב-access log, ומתי המשתמש באמת ראה את השגיאה",
+          "מספר שנראה כמו status הוא לא תמיד שדה ה-status",
           "כל 5xx נחשב, בכל path",
           "קחו את ה-timestamp המוקדם ביותר, לא רק את השורה הראשונה שאתם רואים"
         ],
@@ -138,7 +570,7 @@
         "name": "מה השתנה?",
         "goal": "זהו את ה-commit שה-checkout באמת הריץ כשהשגיאות התחילו.",
         "lookFor": [
-          "`deploys/deploys.log` מפרט כל release עם ה-commit המקוצר שלו",
+          "שם של release ו-commit הם שני שמות לאותו דבר: צריך את שני הצדדים",
           "כמה שירותים עלו באותו לילה; רק אחד מהם משרת את ה-checkout",
           "השוו את זמני הדיפלוי לתשובה שלכם בשלב 1",
           "דעות ב-Slack הן לא ראיות"
@@ -180,8 +612,8 @@
         "name": "מה הפעיל את זה?",
         "goal": "מצאו את ההזמנה שה-checkout שלה התחיל אבל אף פעם לא הסתיים.",
         "lookFor": [
-          "`app/checkout-service.log` הוא JSON lines בשעון *מקומי* (+02:00)",
-          "כל checkout רושם start, ובדרך כלל גם done",
+          "קודם העבירו את לוג האפליקציה ואת לוג ה-edge לאותו שעון",
+          "בקשה שלא מסתיימת משאירה בלוג רק חצי מהסיפור שלה",
           "חפשו ממש לפני השגיאות הראשונות, אחרי המרת אזורי זמן",
           "pod קפוא משתתק, אחר כך מפגר, ואז עושה restart"
         ],
@@ -264,7 +696,7 @@
         "name": "למה זה נמשך?",
         "goal": "ספרו כמה פעמים בסך הכול ההזמנה המורעלת נשלחה.",
         "lookFor": [
-          "כל שליחה רושמת שורת start משלה עם request id חדש",
+          "חשבו מי או מה שולח הזמנה שוב אחרי שהיא נכשלת",
           "retries ולחיצות חוזרות נוחתים על pods שונים",
           "ספרו שליחות, לא כל שורת לוג שמזכירה את ההזמנה",
           "כללו את הראשונה"
@@ -305,10 +737,10 @@
         "name": "Blast radius",
         "goal": "ספרו את הלקוחות האמיתיים הייחודיים שקיבלו 5xx ב-checkout.",
         "lookFor": [
-          "רק שורות `POST /api/checkout` עם status בטווח 500–599",
+          "נחשבות רק שליחות checkout שנכשלו, לא כל 5xx בקובץ",
           "השתמשו בכל הקובץ, לא רק בחלון האירוע",
-          "הלקוח הוא השדה `cid=` בסוף כל שורה",
-          "הוציאו את `cid=-` ואת `cid=cus_synthetic`"
+          "לקוח שנכשל הרבה פעמים הוא עדיין לקוח אחד",
+          "מוניטורים ומבקרים אנונימיים הם תעבורה, לא לקוחות"
         ],
         "tools": [
           "grep-regex",
@@ -669,7 +1101,7 @@
           "title": "כל הבקשות של לקוח אחד",
           "syntax": "grep '<customer-pattern>' <log-file> | awk '{print $<field>, $<field>, ...}'",
           "command": "grep 'cid=cus_4734$' nginx/access.log | awk '{print $4, $6, $7, $9, $(NF-2)}'",
-          "explain": "ניסיונות חוזרים של אותו אדם מסתדרים כאן בשורה (`cus_4734` הוא אחד הלקוחות שקיבלו שגיאות). `$(NF-2)` הוא `urt=`, כמה זמן לקח ל-upstream. שימו לב לזמנים בין הניסיונות.",
+          "explain": "כל הבקשות של לקוח אחד, לפי הסדר: ניסיונות חוזרים של אותו אדם מסתדרים כאן בשורה (`cus_4734` הוא סתם מזהה לדוגמה; החליפו בכל לקוח). `$(NF-2)` הוא `urt=`, כמה זמן לקח ל-upstream. שימו לב לזמנים בין הניסיונות.",
           "syntaxPowershell": "Select-String -Path <log-file> -Pattern '<customer-regex>' | ForEach-Object Line",
           "powershell": "Select-String -Path nginx\\access.log -Pattern 'cid=cus_4734$' | ForEach-Object Line"
         },

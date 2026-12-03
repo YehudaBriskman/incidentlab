@@ -217,3 +217,16 @@ test("every ellipsised item in the workspace and the nav has its full text as a 
   expect(await page.locator(".ws-pane-commands .cmd-line[title]").count()).toBeGreaterThan(0);
   expect(found).toEqual([]);
 });
+
+test("every evidence file has docs: the Explorer's Docs sheet names the source and the fields (#311)", async ({ page }) => {
+  await newPlayer(page);
+  await page.goto(`/#/case/${CASE_ID}?tab=evidence&f=${encodeURIComponent(TIP_FILE)}`);
+  await expect(page.locator(".ex-title")).toHaveText(TIP_FILE);
+  await page.getByRole("button", { name: "Docs", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: `Docs: ${TIP_FILE}` });
+  await expect(sheet.locator(".ev-doc-source")).not.toBeEmpty();
+  await expect(sheet.locator(".ev-doc-fields tbody tr").first()).toBeVisible();
+  // inside the viewport, no sideways scroll on the sheet itself
+  const box = await sheet.boundingBox();
+  expect(box !== null && box.x >= 0 && box.x + box.width <= (page.viewportSize()?.width ?? 0) + 1).toBe(true);
+});

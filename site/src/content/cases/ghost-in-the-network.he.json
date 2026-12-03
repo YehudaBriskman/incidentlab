@@ -35,107 +35,1257 @@
     {
       "path": "README_FIRST.txt",
       "format": "טקסט",
-      "description": "ההערות של ה-on-call: מה קרה מנקודת המבט שלהם, רשימת הקבצים ואזור הזמן של כל מקור. מתחילים כאן."
+      "description": "ההערות של ה-on-call: מה קרה מנקודת המבט שלהם, רשימת הקבצים ואזור הזמן של כל מקור. מתחילים כאן.",
+      "doc": {
+        "source": "נכתב על ידי מפקד האירוע בבוקר שאחרי, כמכתב פתיחה לחבילת ההמשך. טקסט רגיל.",
+        "fields": [],
+        "notes": [
+          "יש בו רשימה של כל הקבצים, והכי שימושי: השעון ואזור הזמן של כל מקור.",
+          "סיכום הסימפטומים הוא מה שאנשים דיווחו במהלך היום, לא מסקנה.",
+          "הכול ב-2026; יום האירוע הוא יום רביעי, 18 בנובמבר."
+        ]
+      }
     },
     {
       "path": "app/manifest-sync.log",
       "format": "JSON lines (מקומי +02:00)",
-      "description": "לוג הלקוח מכל שמונת ה-app hosts: שורה אחת לכל בקשה ל-ledger כשהיא מסתיימת, ועוד שורות resolver תקופתיות. שעון מקומי."
+      "description": "לוג הלקוח מכל שמונת ה-app hosts: שורה אחת לכל בקשה ל-ledger כשהיא מסתיימת, ועוד שורות resolver תקופתיות. שעון מקומי.",
+      "doc": {
+        "source": "נכתב על ידי **manifest-sync** (בבעלות צוות אפליקציות הלוגיסטיקה) על כל מארח app, מ-`app-01` עד `app-08`, אוחד לקובץ אחד וממוין לפי זמן. אובייקט JSON אחד לכל שורה, שנכתב כשבקשה ל-ledger **מסתיימת או נכשלת**, ועוד שורת `debug` בכל פעם שהלקוח מתרגם את השם של ה-ledger. מכסה את 18 בנובמבר מ-09:00 עד בערך 14:45 שעון מקומי.",
+        "record": "{\"ts\":\"2026-11-18T09:00:05.120+02:00\",\"level\":\"info\",\"host\":\"app-01\",\"svc\":\"manifest-sync\",\"msg\":\"ledger request ok\",\"req_id\":\"ms-0123456789ab\",\"method\":\"GET\",\"path\":\"/v1/health\",\"req_bytes\":190,\"peer\":\"10.40.9.9\",\"status\":200,\"resp_bytes\":50,\"duration_ms\":31}",
+        "fields": [
+          {
+            "name": "ts",
+            "example": "2026-11-18T09:00:05.120+02:00",
+            "meaning": "מתי השורה נכתבה (**סוף** הבקשה), במילישניות, ב**שעון מקומי** (Asia/Jerusalem, ‏+02:00)."
+          },
+          {
+            "name": "level",
+            "example": "info / warn / error / debug",
+            "meaning": "`info` הצלחה, `warn` ה-ledger ענה עם סטטוס שגיאה, `error` אין תשובה שמישה, `debug` שורות resolver."
+          },
+          {
+            "name": "host",
+            "example": "app-01 … app-08",
+            "meaning": "מארח ה-app שכתב את השורה."
+          },
+          {
+            "name": "svc",
+            "example": "manifest-sync",
+            "meaning": "שם השירות, תמיד אותו דבר כאן."
+          },
+          {
+            "name": "msg",
+            "example": "ledger request ok",
+            "meaning": "הודעה קצרה; טקסט קבוע לכל סוג שורה."
+          },
+          {
+            "name": "req_id",
+            "example": "ms-0123456789ab",
+            "meaning": "מזהה בקשה שהלקוח מייצר ושולח כ-header; ה-ledger רושם אותו בתור `rid`."
+          },
+          {
+            "name": "method / path",
+            "example": "GET /v1/health, POST /v1/scans",
+            "meaning": "הקריאה ל-API של ה-ledger. מזהים ו-query strings הם חלק מ-`path`."
+          },
+          {
+            "name": "req_bytes",
+            "example": "190",
+            "meaning": "גודל הבקשה בבתים, headers וגוף."
+          },
+          {
+            "name": "peer",
+            "example": "10.40.9.9",
+            "meaning": "כתובת ה-IP שהלקוח התחבר אליה בפועל בבקשה הזאת."
+          },
+          {
+            "name": "status",
+            "example": "200 / 201 / 204 / 409",
+            "meaning": "סטטוס HTTP מה-ledger. קיים רק כשחזרה תשובה."
+          },
+          {
+            "name": "resp_bytes",
+            "example": "50",
+            "meaning": "גודל גוף התשובה בבתים. רק יחד עם `status`."
+          },
+          {
+            "name": "phase",
+            "example": "\"connect\" / \"response\"",
+            "meaning": "רק בכשלונות: באיזה שלב הבקשה הייתה כשנכשלה: פתיחת חיבור ה-TCP/TLS, או המתנה לתשובה אחרי השליחה."
+          },
+          {
+            "name": "error",
+            "example": "\"connect ETIMEDOUT 10.20.9.9:443 (timeout 5000ms)\"",
+            "meaning": "רק בכשלונות: טקסט השגיאה של ספריית הלקוח, כולל הכתובת וה-timeout הרלוונטיים."
+          },
+          {
+            "name": "duration_ms",
+            "example": "31",
+            "meaning": "הזמן מתחילת הבקשה ועד השורה הזאת, במילישניות."
+          },
+          {
+            "name": "name / addr / resolver",
+            "example": "ledger.int.kestrel.internal / 10.40.9.9 / 127.0.0.1:53",
+            "meaning": "רק בשורות `debug` של resolver: השם שחיפשו, הכתובת שחזרה ואיזה resolver ענה."
+          }
+        ],
+        "notes": [
+          "`ts` הוא שעון מקומי (+02:00); כל שאר המקורות בחבילה ב-UTC. הורידו שעתיים.",
+          "שורה נכתבת ב**סוף** הבקשה: היא התחילה `duration_ms` קודם.",
+          "בשורות כשלון יש `phase` ו-`error` ואין `status`/`resp_bytes`.",
+          "ה-timeouts של הלקוח: ‏5 שניות לחיבור, 30 שניות להמתנה לתשובה.",
+          "השורות הן JSON שטוח בלי רווחים, ולכל `ts` אותו offset, אז מיון מחרוזות רגיל הוא מיון לפי זמן.",
+          "הלקוח מתרגם מחדש את שם ה-ledger מדי פעם; בין תרגום לתרגום הוא ממשיך להשתמש בכתובת האחרונה."
+        ]
+      }
     },
     {
       "path": "ledger/ingress-access.log",
       "format": "לוג nginx (UTC)",
-      "description": "ה-ingress של ה-ledger בענן. רק בקשות שבאמת הגיעו. `rid` תואם ל-`req_id` בלוג הלקוח."
+      "description": "ה-ingress של ה-ledger בענן. רק בקשות שבאמת הגיעו. `rid` תואם ל-`req_id` בלוג הלקוח.",
+      "doc": {
+        "source": "נכתב על ידי **ה-ingress של צוות ה-ledger** (מבוסס nginx) שעומד לפני ה-API של ה-ledger בענן. שורה לכל בקשה **שהגיעה** ל-ingress, שנכתבת כשהתשובה נשלחה. בין הלקוחות: מארחי ה-app ב-dc1 ושירותים אחרים בענן. אותו חלון זמן כמו לוג הלקוח, ב-UTC.",
+        "record": "10.20.12.11 - - [18/Nov/2026:07:00:05 +0000] \"GET /v1/health HTTP/1.1\" 200 50 rt=0.004 req_len=190 ver=3.7.4 rid=ms-0123456789ab",
+        "fields": [
+          {
+            "name": "client IP (column 1)",
+            "example": "10.20.12.11",
+            "meaning": "כתובת המקור כפי שה-ingress רואה אותה."
+          },
+          {
+            "name": "[time]",
+            "example": "[18/Nov/2026:07:00:05 +0000]",
+            "meaning": "מתי התשובה נשלחה, UTC."
+          },
+          {
+            "name": "\"request\"",
+            "example": "\"GET /v1/health HTTP/1.1\"",
+            "meaning": "method, נתיב, פרוטוקול."
+          },
+          {
+            "name": "status",
+            "example": "200",
+            "meaning": "סטטוס ה-HTTP שהוחזר."
+          },
+          {
+            "name": "bytes",
+            "example": "50",
+            "meaning": "גודל גוף התשובה בבתים."
+          },
+          {
+            "name": "rt=",
+            "example": "rt=0.004",
+            "meaning": "זמן הבקשה ב-ingress, ב**שניות**, מהבית הראשון שהתקבל ועד הבית האחרון שנשלח."
+          },
+          {
+            "name": "req_len=",
+            "example": "req_len=190",
+            "meaning": "גודל הבקשה בבתים כפי שהתקבלה (headers וגוף)."
+          },
+          {
+            "name": "ver=",
+            "example": "ver=3.7.4",
+            "meaning": "ה-build של ה-ledger שטיפל בבקשה."
+          },
+          {
+            "name": "rid=",
+            "example": "rid=ms-0123456789ab",
+            "meaning": "מזהה הבקשה מה-header של הלקוח; שווה ל-`req_id` בלוג של manifest-sync. קידומות אחרות שייכות ללקוחות אחרים."
+          }
+        ],
+        "notes": [
+          "יש כאן רק בקשות שהגיעו ל-ingress. בקשה שלא הגיעה, או שלא סיימה להגיע, לא משאירה שורה.",
+          "UTC ‏(`+0000`), בניגוד ללוג הלקוח.",
+          "`rt` בשניות בדיוק של מילישנייה; ה-`duration_ms` של הלקוח במילישניות וכולל את הרשת.",
+          "השורות לפי סדר הסיום."
+        ]
+      }
     },
     {
       "path": "pcap/app-03_small-request.txt",
       "format": "טקסט tcpdump -v (UTC)",
-      "description": "בקשה קטנה אחת מ-app-03 ל-ledger, נלכדה על eth0 של app-03."
+      "description": "בקשה קטנה אחת מ-app-03 ל-ledger, נלכדה על eth0 של app-03.",
+      "doc": {
+        "source": "נלכד על ידי המהנדסת התורנית עם `tcpdump` על **app-03** עצמו, ב-interface‏ `eth0`, והומר לטקסט עם `tcpdump -nn -tttt -v`. השורה הראשונה בקובץ היא הפקודה המדויקת, כולל פילטר הלכידה. ה-`.pcap` התאום בקובץ ה-zip מכיל את אותם packets.",
+        "record": "2026-11-12 14:03:11.204000 IP (tos 0x0, ttl 64, id 4242, offset 0, flags [DF], proto TCP (6), length 60)\n    10.20.12.11.40001 > 10.40.8.21.443: Flags [S], cksum 0x1111 (incorrect -> 0x2222), seq 1000, win 64240, options [mss 1460,sackOK,…], length 0",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-12 14:03:11.204000",
+            "meaning": "מתי ה-packet עבר ב-eth0, במיקרו-שניות, לפי השעון של מארח הלכידה (UTC)."
+          },
+          {
+            "name": "tos / ttl / id",
+            "example": "tos 0x0, ttl 64, id 4242",
+            "meaning": "IP header: סוג שירות, hops שנשארו, מזהה IP."
+          },
+          {
+            "name": "flags (IP)",
+            "example": "[DF] / [none]",
+            "meaning": "`DF` = Don't Fragment: נתבים לא רשאים לפצל את ה-packet, וחייבים לדחות אותו אם הוא גדול מדי ל-link הבא."
+          },
+          {
+            "name": "proto",
+            "example": "TCP (6) / ICMP (1)",
+            "meaning": "הפרוטוקול שה-packet נושא."
+          },
+          {
+            "name": "length (IP line)",
+            "example": "length 60",
+            "meaning": "גודל ה-packet של IP כולו בבתים, כולל headers."
+          },
+          {
+            "name": "src.port > dst.port",
+            "example": "10.20.12.11.40001 > 10.40.8.21.443",
+            "meaning": "כיוון ה-packet; עם `-nn` כתובות ו-ports מוצגים כמספרים."
+          },
+          {
+            "name": "Flags (TCP)",
+            "example": "[S] / [S.] / [.] / [P.] / [F.] / [R]",
+            "meaning": "SYN, ‏SYN-ACK, ‏ACK, נתונים עם push, ‏FIN, ‏reset."
+          },
+          {
+            "name": "seq / ack",
+            "example": "seq 1:518 / ack 518",
+            "meaning": "טווחי בתים שנשלחו ואושרו, יחסית לתחילת החיבור אחרי ה-handshake."
+          },
+          {
+            "name": "win",
+            "example": "win 502",
+            "meaning": "חלון הקבלה שמפורסם (מוכפל לפי `wscale`)."
+          },
+          {
+            "name": "options",
+            "example": "[mss 1460,sackOK,TS val … ecr …,nop,wscale 7]",
+            "meaning": "אפשרויות TCP; ‏`mss` מופיע רק ב-SYN וב-SYN-ACK."
+          },
+          {
+            "name": "length (TCP line)",
+            "example": "length 517",
+            "meaning": "בתי ה-payload של TCP ב-segment הזה (0 ב-handshake וב-ACK נקי)."
+          },
+          {
+            "name": "ICMP line",
+            "example": "ICMP <addr> unreachable…, length 68",
+            "meaning": "הודעת ICMP; הודעות שגיאה מצטטות את ה-header של ה-packet שגרם להן."
+          }
+        ],
+        "notes": [
+          "שתי שורות לכל packet: שורת ה-IP header, ואחריה שורת ה-TCP או ה-ICMP המוזחת.",
+          "חותמות הזמן הן לפי השעון של מארח הלכידה, שהוא UTC.",
+          "`cksum … (incorrect -> …)` ב-packets שהמארח שולח זה תקין: ה-checksum ממולא על ידי כרטיס הרשת אחרי ש-tcpdump רואה את ה-packet ‏(checksum offload).",
+          "MSS הוא ה-payload הגדול ביותר של TCP שצד מוכן לקבל ב-segment אחד; הוא מוכרז פעם אחת, ב-SYN.",
+          "בקובץ יש רק packets שמתאימים לפילטר הלכידה שבשורה הראשונה."
+        ]
+      }
+    },
+    {
+      "path": "pcap/app-03_small-request.pcap",
+      "format": "pcap ‏(UTC)",
+      "description": "הלכידה הגולמית שמאחורי `pcap/app-03_small-request.txt`, בשביל Wireshark. רק ב-zip.",
+      "doc": {
+        "source": "הלכידה הגולמית שמאחורי התאום `.txt`: ‏`tcpdump -i eth0` על **app-03**, בפורמט libpcap, ‏link type ‏Ethernet, ‏snapshot length ‏262144. רק ב-zip; ה-Explorer מציג את התאום הטקסטואלי.",
+        "fields": [],
+        "notes": [
+          "פותחים ב-Wireshark או עם `tcpdump -nn -tttt -v -r <file>`; התאום הטקסטואלי הוא בדיוק הפלט הזה.",
+          "חותמות הזמן נשמרות כ-epoch ב-UTC; ‏Wireshark מציג אותן באזור הזמן שלכם, אלא אם משנים את תצוגת הזמן ל-UTC.",
+          "Wireshark מסמן packets יוצאים עם checksum שגוי: זה checksum offload, לא השחתה."
+        ]
+      }
     },
     {
       "path": "pcap/app-03_large-request.txt",
       "format": "טקסט tcpdump -v (UTC)",
-      "description": "העלאת manifest אחת מ-app-03, נלכדה על eth0 של app-03. התאום של ה-`.pcap` שב-zip."
+      "description": "העלאת manifest אחת מ-app-03, נלכדה על eth0 של app-03. התאום של ה-`.pcap` שב-zip.",
+      "doc": {
+        "source": "נלכד על ידי המהנדסת התורנית עם `tcpdump` על **app-03** עצמו, ב-interface‏ `eth0`, והומר לטקסט עם `tcpdump -nn -tttt -v`. השורה הראשונה בקובץ היא הפקודה המדויקת, כולל פילטר הלכידה. ה-`.pcap` התאום בקובץ ה-zip מכיל את אותם packets.",
+        "record": "2026-11-12 14:03:11.204000 IP (tos 0x0, ttl 64, id 4242, offset 0, flags [DF], proto TCP (6), length 60)\n    10.20.12.11.40001 > 10.40.8.21.443: Flags [S], cksum 0x1111 (incorrect -> 0x2222), seq 1000, win 64240, options [mss 1460,sackOK,…], length 0",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-12 14:03:11.204000",
+            "meaning": "מתי ה-packet עבר ב-eth0, במיקרו-שניות, לפי השעון של מארח הלכידה (UTC)."
+          },
+          {
+            "name": "tos / ttl / id",
+            "example": "tos 0x0, ttl 64, id 4242",
+            "meaning": "IP header: סוג שירות, hops שנשארו, מזהה IP."
+          },
+          {
+            "name": "flags (IP)",
+            "example": "[DF] / [none]",
+            "meaning": "`DF` = Don't Fragment: נתבים לא רשאים לפצל את ה-packet, וחייבים לדחות אותו אם הוא גדול מדי ל-link הבא."
+          },
+          {
+            "name": "proto",
+            "example": "TCP (6) / ICMP (1)",
+            "meaning": "הפרוטוקול שה-packet נושא."
+          },
+          {
+            "name": "length (IP line)",
+            "example": "length 60",
+            "meaning": "גודל ה-packet של IP כולו בבתים, כולל headers."
+          },
+          {
+            "name": "src.port > dst.port",
+            "example": "10.20.12.11.40001 > 10.40.8.21.443",
+            "meaning": "כיוון ה-packet; עם `-nn` כתובות ו-ports מוצגים כמספרים."
+          },
+          {
+            "name": "Flags (TCP)",
+            "example": "[S] / [S.] / [.] / [P.] / [F.] / [R]",
+            "meaning": "SYN, ‏SYN-ACK, ‏ACK, נתונים עם push, ‏FIN, ‏reset."
+          },
+          {
+            "name": "seq / ack",
+            "example": "seq 1:518 / ack 518",
+            "meaning": "טווחי בתים שנשלחו ואושרו, יחסית לתחילת החיבור אחרי ה-handshake."
+          },
+          {
+            "name": "win",
+            "example": "win 502",
+            "meaning": "חלון הקבלה שמפורסם (מוכפל לפי `wscale`)."
+          },
+          {
+            "name": "options",
+            "example": "[mss 1460,sackOK,TS val … ecr …,nop,wscale 7]",
+            "meaning": "אפשרויות TCP; ‏`mss` מופיע רק ב-SYN וב-SYN-ACK."
+          },
+          {
+            "name": "length (TCP line)",
+            "example": "length 517",
+            "meaning": "בתי ה-payload של TCP ב-segment הזה (0 ב-handshake וב-ACK נקי)."
+          },
+          {
+            "name": "ICMP line",
+            "example": "ICMP <addr> unreachable…, length 68",
+            "meaning": "הודעת ICMP; הודעות שגיאה מצטטות את ה-header של ה-packet שגרם להן."
+          }
+        ],
+        "notes": [
+          "שתי שורות לכל packet: שורת ה-IP header, ואחריה שורת ה-TCP או ה-ICMP המוזחת.",
+          "חותמות הזמן הן לפי השעון של מארח הלכידה, שהוא UTC.",
+          "`cksum … (incorrect -> …)` ב-packets שהמארח שולח זה תקין: ה-checksum ממולא על ידי כרטיס הרשת אחרי ש-tcpdump רואה את ה-packet ‏(checksum offload).",
+          "MSS הוא ה-payload הגדול ביותר של TCP שצד מוכן לקבל ב-segment אחד; הוא מוכרז פעם אחת, ב-SYN.",
+          "בקובץ יש רק packets שמתאימים לפילטר הלכידה שבשורה הראשונה."
+        ]
+      }
+    },
+    {
+      "path": "pcap/app-03_large-request.pcap",
+      "format": "pcap ‏(UTC)",
+      "description": "הלכידה הגולמית שמאחורי `pcap/app-03_large-request.txt`, בשביל Wireshark. רק ב-zip.",
+      "doc": {
+        "source": "הלכידה הגולמית שמאחורי התאום `.txt`: ‏`tcpdump -i eth0` על **app-03**, בפורמט libpcap, ‏link type ‏Ethernet, ‏snapshot length ‏262144. רק ב-zip; ה-Explorer מציג את התאום הטקסטואלי.",
+        "fields": [],
+        "notes": [
+          "פותחים ב-Wireshark או עם `tcpdump -nn -tttt -v -r <file>`; התאום הטקסטואלי הוא בדיוק הפלט הזה.",
+          "חותמות הזמן נשמרות כ-epoch ב-UTC; ‏Wireshark מציג אותן באזור הזמן שלכם, אלא אם משנים את תצוגת הזמן ל-UTC.",
+          "Wireshark מסמן packets יוצאים עם checksum שגוי: זה checksum offload, לא השחתה."
+        ]
+      }
     },
     {
       "path": "pcap/app-05_ledger-connect.txt",
       "format": "טקסט tcpdump -v (UTC)",
-      "description": "ניסיון בקשה אחד מ-app-05, נלכד על eth0 של app-05."
+      "description": "ניסיון בקשה אחד מ-app-05, נלכד על eth0 של app-05.",
+      "doc": {
+        "source": "נלכד על ידי המהנדסת התורנית עם `tcpdump` על **app-05** עצמו, ב-interface‏ `eth0`, והומר לטקסט עם `tcpdump -nn -tttt -v`. השורה הראשונה בקובץ היא הפקודה המדויקת, כולל פילטר הלכידה. ה-`.pcap` התאום בקובץ ה-zip מכיל את אותם packets.",
+        "record": "2026-11-12 14:03:11.204000 IP (tos 0x0, ttl 64, id 4242, offset 0, flags [DF], proto TCP (6), length 60)\n    10.20.12.11.40001 > 10.40.8.21.443: Flags [S], cksum 0x1111 (incorrect -> 0x2222), seq 1000, win 64240, options [mss 1460,sackOK,…], length 0",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-12 14:03:11.204000",
+            "meaning": "מתי ה-packet עבר ב-eth0, במיקרו-שניות, לפי השעון של מארח הלכידה (UTC)."
+          },
+          {
+            "name": "tos / ttl / id",
+            "example": "tos 0x0, ttl 64, id 4242",
+            "meaning": "IP header: סוג שירות, hops שנשארו, מזהה IP."
+          },
+          {
+            "name": "flags (IP)",
+            "example": "[DF] / [none]",
+            "meaning": "`DF` = Don't Fragment: נתבים לא רשאים לפצל את ה-packet, וחייבים לדחות אותו אם הוא גדול מדי ל-link הבא."
+          },
+          {
+            "name": "proto",
+            "example": "TCP (6) / ICMP (1)",
+            "meaning": "הפרוטוקול שה-packet נושא."
+          },
+          {
+            "name": "length (IP line)",
+            "example": "length 60",
+            "meaning": "גודל ה-packet של IP כולו בבתים, כולל headers."
+          },
+          {
+            "name": "src.port > dst.port",
+            "example": "10.20.12.11.40001 > 10.40.8.21.443",
+            "meaning": "כיוון ה-packet; עם `-nn` כתובות ו-ports מוצגים כמספרים."
+          },
+          {
+            "name": "Flags (TCP)",
+            "example": "[S] / [S.] / [.] / [P.] / [F.] / [R]",
+            "meaning": "SYN, ‏SYN-ACK, ‏ACK, נתונים עם push, ‏FIN, ‏reset."
+          },
+          {
+            "name": "seq / ack",
+            "example": "seq 1:518 / ack 518",
+            "meaning": "טווחי בתים שנשלחו ואושרו, יחסית לתחילת החיבור אחרי ה-handshake."
+          },
+          {
+            "name": "win",
+            "example": "win 502",
+            "meaning": "חלון הקבלה שמפורסם (מוכפל לפי `wscale`)."
+          },
+          {
+            "name": "options",
+            "example": "[mss 1460,sackOK,TS val … ecr …,nop,wscale 7]",
+            "meaning": "אפשרויות TCP; ‏`mss` מופיע רק ב-SYN וב-SYN-ACK."
+          },
+          {
+            "name": "length (TCP line)",
+            "example": "length 517",
+            "meaning": "בתי ה-payload של TCP ב-segment הזה (0 ב-handshake וב-ACK נקי)."
+          },
+          {
+            "name": "ICMP line",
+            "example": "ICMP <addr> unreachable…, length 68",
+            "meaning": "הודעת ICMP; הודעות שגיאה מצטטות את ה-header של ה-packet שגרם להן."
+          }
+        ],
+        "notes": [
+          "שתי שורות לכל packet: שורת ה-IP header, ואחריה שורת ה-TCP או ה-ICMP המוזחת.",
+          "חותמות הזמן הן לפי השעון של מארח הלכידה, שהוא UTC.",
+          "`cksum … (incorrect -> …)` ב-packets שהמארח שולח זה תקין: ה-checksum ממולא על ידי כרטיס הרשת אחרי ש-tcpdump רואה את ה-packet ‏(checksum offload).",
+          "MSS הוא ה-payload הגדול ביותר של TCP שצד מוכן לקבל ב-segment אחד; הוא מוכרז פעם אחת, ב-SYN.",
+          "בקובץ יש רק packets שמתאימים לפילטר הלכידה שבשורה הראשונה."
+        ]
+      }
+    },
+    {
+      "path": "pcap/app-05_ledger-connect.pcap",
+      "format": "pcap ‏(UTC)",
+      "description": "הלכידה הגולמית שמאחורי `pcap/app-05_ledger-connect.txt`, בשביל Wireshark. רק ב-zip.",
+      "doc": {
+        "source": "הלכידה הגולמית שמאחורי התאום `.txt`: ‏`tcpdump -i eth0` על **app-05**, בפורמט libpcap, ‏link type ‏Ethernet, ‏snapshot length ‏262144. רק ב-zip; ה-Explorer מציג את התאום הטקסטואלי.",
+        "fields": [],
+        "notes": [
+          "פותחים ב-Wireshark או עם `tcpdump -nn -tttt -v -r <file>`; התאום הטקסטואלי הוא בדיוק הפלט הזה.",
+          "חותמות הזמן נשמרות כ-epoch ב-UTC; ‏Wireshark מציג אותן באזור הזמן שלכם, אלא אם משנים את תצוגת הזמן ל-UTC.",
+          "Wireshark מסמן packets יוצאים עם checksum שגוי: זה checksum offload, לא השחתה."
+        ]
+      }
     },
     {
       "path": "pcap/tunnel-validation_app-03.txt",
       "format": "טקסט tcpdump -v (UTC)",
-      "description": "ה-capture שצורף לשינוי ה-tunnel בליל שלישי: העלאה מ-app-03 מיד אחרי ה-cutover."
+      "description": "ה-capture שצורף לשינוי ה-tunnel בליל שלישי: העלאה מ-app-03 מיד אחרי ה-cutover.",
+      "doc": {
+        "source": "נלכד על ידי המהנדסת התורנית עם `tcpdump` על **app-03** עצמו, ב-interface‏ `eth0`, והומר לטקסט עם `tcpdump -nn -tttt -v`. השורה הראשונה בקובץ היא הפקודה המדויקת, כולל פילטר הלכידה. ה-`.pcap` התאום בקובץ ה-zip מכיל את אותם packets.",
+        "record": "2026-11-12 14:03:11.204000 IP (tos 0x0, ttl 64, id 4242, offset 0, flags [DF], proto TCP (6), length 60)\n    10.20.12.11.40001 > 10.40.8.21.443: Flags [S], cksum 0x1111 (incorrect -> 0x2222), seq 1000, win 64240, options [mss 1460,sackOK,…], length 0",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-12 14:03:11.204000",
+            "meaning": "מתי ה-packet עבר ב-eth0, במיקרו-שניות, לפי השעון של מארח הלכידה (UTC)."
+          },
+          {
+            "name": "tos / ttl / id",
+            "example": "tos 0x0, ttl 64, id 4242",
+            "meaning": "IP header: סוג שירות, hops שנשארו, מזהה IP."
+          },
+          {
+            "name": "flags (IP)",
+            "example": "[DF] / [none]",
+            "meaning": "`DF` = Don't Fragment: נתבים לא רשאים לפצל את ה-packet, וחייבים לדחות אותו אם הוא גדול מדי ל-link הבא."
+          },
+          {
+            "name": "proto",
+            "example": "TCP (6) / ICMP (1)",
+            "meaning": "הפרוטוקול שה-packet נושא."
+          },
+          {
+            "name": "length (IP line)",
+            "example": "length 60",
+            "meaning": "גודל ה-packet של IP כולו בבתים, כולל headers."
+          },
+          {
+            "name": "src.port > dst.port",
+            "example": "10.20.12.11.40001 > 10.40.8.21.443",
+            "meaning": "כיוון ה-packet; עם `-nn` כתובות ו-ports מוצגים כמספרים."
+          },
+          {
+            "name": "Flags (TCP)",
+            "example": "[S] / [S.] / [.] / [P.] / [F.] / [R]",
+            "meaning": "SYN, ‏SYN-ACK, ‏ACK, נתונים עם push, ‏FIN, ‏reset."
+          },
+          {
+            "name": "seq / ack",
+            "example": "seq 1:518 / ack 518",
+            "meaning": "טווחי בתים שנשלחו ואושרו, יחסית לתחילת החיבור אחרי ה-handshake."
+          },
+          {
+            "name": "win",
+            "example": "win 502",
+            "meaning": "חלון הקבלה שמפורסם (מוכפל לפי `wscale`)."
+          },
+          {
+            "name": "options",
+            "example": "[mss 1460,sackOK,TS val … ecr …,nop,wscale 7]",
+            "meaning": "אפשרויות TCP; ‏`mss` מופיע רק ב-SYN וב-SYN-ACK."
+          },
+          {
+            "name": "length (TCP line)",
+            "example": "length 517",
+            "meaning": "בתי ה-payload של TCP ב-segment הזה (0 ב-handshake וב-ACK נקי)."
+          },
+          {
+            "name": "ICMP line",
+            "example": "ICMP <addr> unreachable…, length 68",
+            "meaning": "הודעת ICMP; הודעות שגיאה מצטטות את ה-header של ה-packet שגרם להן."
+          }
+        ],
+        "notes": [
+          "שתי שורות לכל packet: שורת ה-IP header, ואחריה שורת ה-TCP או ה-ICMP המוזחת.",
+          "חותמות הזמן הן לפי השעון של מארח הלכידה, שהוא UTC.",
+          "`cksum … (incorrect -> …)` ב-packets שהמארח שולח זה תקין: ה-checksum ממולא על ידי כרטיס הרשת אחרי ש-tcpdump רואה את ה-packet ‏(checksum offload).",
+          "MSS הוא ה-payload הגדול ביותר של TCP שצד מוכן לקבל ב-segment אחד; הוא מוכרז פעם אחת, ב-SYN.",
+          "בקובץ יש רק packets שמתאימים לפילטר הלכידה שבשורה הראשונה."
+        ]
+      }
+    },
+    {
+      "path": "pcap/tunnel-validation_app-03.pcap",
+      "format": "pcap ‏(UTC)",
+      "description": "הלכידה הגולמית שמאחורי `pcap/tunnel-validation_app-03.txt`, בשביל Wireshark. רק ב-zip.",
+      "doc": {
+        "source": "הלכידה הגולמית שמאחורי התאום `.txt`: ‏`tcpdump -i eth0` על **app-03**, בפורמט libpcap, ‏link type ‏Ethernet, ‏snapshot length ‏262144. רק ב-zip; ה-Explorer מציג את התאום הטקסטואלי.",
+        "fields": [],
+        "notes": [
+          "פותחים ב-Wireshark או עם `tcpdump -nn -tttt -v -r <file>`; התאום הטקסטואלי הוא בדיוק הפלט הזה.",
+          "חותמות הזמן נשמרות כ-epoch ב-UTC; ‏Wireshark מציג אותן באזור הזמן שלכם, אלא אם משנים את תצוגת הזמן ל-UTC.",
+          "Wireshark מסמן packets יוצאים עם checksum שגוי: זה checksum offload, לא השחתה."
+        ]
+      }
     },
     {
       "path": "firewall/kern-app-hosts.log",
       "format": "syslog (UTC, בלי שנה)",
-      "description": "שורות לוג של ה-kernel שנכתבו על ידי חוקי ה-LOG של ה-firewall בכל שמונת ה-app hosts."
+      "description": "שורות לוג של ה-kernel שנכתבו על ידי חוקי ה-LOG של ה-firewall בכל שמונת ה-app hosts.",
+      "doc": {
+        "source": "הודעות קרנל מ**חוקי ה-`LOG` של ה-firewall של המארח** (iptables) בכל שמונת מארחי ה-app, שנשלחות עם rsyslog לשרת הלוגים המרכזי ואוחדו לפי סדר זמן. נכללות רק שורות שנוצרו על ידי `LOG` של ה-firewall.",
+        "record": "Nov 12 07:00:07 app-02 kernel: [1000123.414000] IN-DROP: IN=eth0 OUT= MAC=ff:ff:… SRC=10.20.12.250 DST=10.20.12.255 LEN=78 TOS=0x00 PREC=0x00 TTL=64 ID=1234 PROTO=UDP SPT=137 DPT=137 LEN=58",
+        "fields": [
+          {
+            "name": "syslog time",
+            "example": "Nov 12 07:00:07",
+            "meaning": "מתי syslog קיבל את השורה: **בלי שנה** (זו 2026), ‏UTC."
+          },
+          {
+            "name": "host",
+            "example": "app-02",
+            "meaning": "מארח ה-app שרשם אותה."
+          },
+          {
+            "name": "[uptime]",
+            "example": "[1000123.414000]",
+            "meaning": "שניות מאז שהמארח עלה, לפי הקרנל."
+          },
+          {
+            "name": "prefix",
+            "example": "IN-DROP:",
+            "meaning": "ה-`--log-prefix` של החוק שיצר את השורה; כל prefix ממופה לחוק `LOG` אחד ב-`iptables-save`."
+          },
+          {
+            "name": "IN= / OUT=",
+            "example": "IN=eth0 OUT=",
+            "meaning": "ה-interface שה-packet הגיע דרכו / היה יוצא דרכו (ריק = מסירה מקומית)."
+          },
+          {
+            "name": "MAC=",
+            "example": "ff:ff:…:08:00",
+            "meaning": "MAC יעד, MAC מקור ו-EtherType, מחוברים יחד."
+          },
+          {
+            "name": "SRC / DST",
+            "example": "SRC=10.20.12.250 DST=10.20.12.255",
+            "meaning": "כתובות ה-IP של ה-packet."
+          },
+          {
+            "name": "LEN / TOS / PREC / TTL / ID / DF",
+            "example": "LEN=78 TTL=64",
+            "meaning": "שדות ה-IP header; ‏`LEN` הוא גודל ה-packet של IP בבתים."
+          },
+          {
+            "name": "PROTO",
+            "example": "TCP / UDP / ICMP",
+            "meaning": "פרוטוקול."
+          },
+          {
+            "name": "SPT / DPT / WINDOW / flags",
+            "example": "SPT=137 DPT=137 / SYN",
+            "meaning": "ports של TCP/UDP, חלון ו-flags של TCP."
+          },
+          {
+            "name": "TYPE / CODE / MTU",
+            "example": "TYPE=3 CODE=1",
+            "meaning": "רק ב-ICMP: type ו-code; ‏`MTU=` מופיע בהודעות שנושאות אותו."
+          },
+          {
+            "name": "[ … ]",
+            "example": "[SRC=… DST=… PROTO=TCP …]",
+            "meaning": "רק בשגיאות ICMP: ה-packet המקורי שמצוטט בתוך הודעת ה-ICMP, באותה צורת KEY=value."
+          }
+        ],
+        "notes": [
+          "בסגנון syslog, ‏UTC, בלי שנה. השעונים של המארחים מסונכרנים ב-NTP ל-UTC.",
+          "חוקי LOG מוגבלים בקצב (`-m limit`), אז הספירות הן חסם תחתון, לא כל packet.",
+          "חלק מהשורות הן רעש רגיל של ה-LAN (broadcasts, סריקות ports).",
+          "ICMP type 3 הוא destination unreachable ‏(code 1 host unreachable, ‏code 3 port unreachable, ‏code 4 fragmentation needed); ‏type 11 הוא time exceeded.",
+          "בפיצול לפי רווחים: שדה 3 הוא הזמן, שדה 4 המארח."
+        ]
+      }
     },
     {
       "path": "firewall/app-03_iptables-save_before.txt",
       "format": "iptables-save",
-      "description": "ה-firewall של app-03 מגיבוי הקונפיגורציה הלילי (06:00 UTC)."
+      "description": "ה-firewall של app-03 מגיבוי הקונפיגורציה הלילי (06:00 UTC).",
+      "doc": {
+        "source": "ה-job של **גיבוי הקונפיגורציה הלילי** מריץ `iptables-save` על כל מארח app ב-06:00 UTC ושומר את הפלט. זה העותק של app-03 מיום רביעי, 18 בנובמבר. את חוקי ה-firewall של המארחים עצמם דוחף לכל מארחי ה-app ה-role הבסיסי של צוות הפלטפורמה.",
+        "record": "-A INPUT -s 10.20.0.0/16 -p tcp -m tcp --dport 22 -j ACCEPT",
+        "fields": [
+          {
+            "name": "*filter … COMMIT",
+            "example": "*filter",
+            "meaning": "בלוק לכל טבלה; כאן בשימוש רק טבלת `filter`."
+          },
+          {
+            "name": ":CHAIN POLICY [packets:bytes]",
+            "example": ":INPUT DROP [0:0]",
+            "meaning": "ברירת המחדל של ה-chain: מה קורה ל-packet שאף חוק לא קיבל. המונים לא נשמרים (`[0:0]`)."
+          },
+          {
+            "name": "-A CHAIN …",
+            "example": "-A INPUT -p icmp -j ACCEPT",
+            "meaning": "חוק אחד שמתווסף ל-chain. החוקים רשומים לפי סדר הבדיקה."
+          },
+          {
+            "name": "matches",
+            "example": "-p tcp --dport 22 / -m conntrack --ctstate RELATED,ESTABLISHED / -m limit --limit 10/min",
+            "meaning": "תנאים שה-packet צריך לעמוד בהם."
+          },
+          {
+            "name": "-m comment --comment",
+            "example": "--comment \"…\"",
+            "meaning": "תווית טקסט חופשי שנשמרת עם החוק. לא משפיעה על ההתאמה."
+          },
+          {
+            "name": "-j TARGET",
+            "example": "ACCEPT / DROP / LOG --log-prefix \"…\"",
+            "meaning": "מה עושים כשיש התאמה. ‏`ACCEPT` ו-`DROP` עוצרים את הבדיקה; `LOG` כותב שורה ללוג הקרנל והבדיקה ממשיכה."
+          }
+        ],
+        "notes": [
+          "החוקים נבדקים מלמעלה למטה; ה-`ACCEPT` או ה-`DROP` הראשון שמתאים קובע.",
+          "`RELATED,ESTABLISHED` תופס תשובות לחיבורים שהמארח פתח, ושגיאות ICMP שקשורות אליהם.",
+          "חוקי `LOG` מוגבלים בקצב עם `-m limit`, אז לוג הקרנל הוא מדגם, לא כל packet.",
+          "שורות שמתחילות ב-`#` הן הערות שהוסיף `iptables-save` או מי שאסף את הקובץ."
+        ]
+      }
     },
     {
       "path": "firewall/app-03_iptables-save_after.txt",
       "format": "iptables-save",
-      "description": "ה-firewall של app-03 כפי שנאסף במהלך התקלה."
+      "description": "ה-firewall של app-03 כפי שנאסף במהלך התקלה.",
+      "doc": {
+        "source": "`iptables-save` שהמהנדסת התורנית הריצה ידנית על app-03 במהלך האירוע; שורת הכותרת אומרת מתי. את חוקי ה-firewall של המארחים עצמם דוחף לכל מארחי ה-app ה-role הבסיסי של צוות הפלטפורמה.",
+        "record": "-A INPUT -s 10.20.0.0/16 -p tcp -m tcp --dport 22 -j ACCEPT",
+        "fields": [
+          {
+            "name": "*filter … COMMIT",
+            "example": "*filter",
+            "meaning": "בלוק לכל טבלה; כאן בשימוש רק טבלת `filter`."
+          },
+          {
+            "name": ":CHAIN POLICY [packets:bytes]",
+            "example": ":INPUT DROP [0:0]",
+            "meaning": "ברירת המחדל של ה-chain: מה קורה ל-packet שאף חוק לא קיבל. המונים לא נשמרים (`[0:0]`)."
+          },
+          {
+            "name": "-A CHAIN …",
+            "example": "-A INPUT -p icmp -j ACCEPT",
+            "meaning": "חוק אחד שמתווסף ל-chain. החוקים רשומים לפי סדר הבדיקה."
+          },
+          {
+            "name": "matches",
+            "example": "-p tcp --dport 22 / -m conntrack --ctstate RELATED,ESTABLISHED / -m limit --limit 10/min",
+            "meaning": "תנאים שה-packet צריך לעמוד בהם."
+          },
+          {
+            "name": "-m comment --comment",
+            "example": "--comment \"…\"",
+            "meaning": "תווית טקסט חופשי שנשמרת עם החוק. לא משפיעה על ההתאמה."
+          },
+          {
+            "name": "-j TARGET",
+            "example": "ACCEPT / DROP / LOG --log-prefix \"…\"",
+            "meaning": "מה עושים כשיש התאמה. ‏`ACCEPT` ו-`DROP` עוצרים את הבדיקה; `LOG` כותב שורה ללוג הקרנל והבדיקה ממשיכה."
+          }
+        ],
+        "notes": [
+          "החוקים נבדקים מלמעלה למטה; ה-`ACCEPT` או ה-`DROP` הראשון שמתאים קובע.",
+          "`RELATED,ESTABLISHED` תופס תשובות לחיבורים שהמארח פתח, ושגיאות ICMP שקשורות אליהם.",
+          "חוקי `LOG` מוגבלים בקצב עם `-m limit`, אז לוג הקרנל הוא מדגם, לא כל packet.",
+          "שורות שמתחילות ב-`#` הן הערות שהוסיף `iptables-save` או מי שאסף את הקובץ."
+        ]
+      }
     },
     {
       "path": "network/inventory.csv",
       "format": "CSV",
-      "description": "Hosts, כתובות IP, racks, ה-role של ה-DNS resolver וזמן ה-boot האחרון."
+      "description": "Hosts, כתובות IP, racks, ה-role של ה-DNS resolver וזמן ה-boot האחרון.",
+      "doc": {
+        "source": "ייצוא מה-**CMDB** שצוות הפלטפורמה מתחזק: שורה לכל מארח ב-dc1 שרלוונטי לשירות. מתעדכן אוטומטית בכל boot ובכל שינוי role.",
+        "record": "app-09,10.20.12.19,dc1,A,node-dns-v1,2026-10-01T03:00:00Z,6.1.0-27-amd64",
+        "fields": [
+          {
+            "name": "host",
+            "example": "app-01",
+            "meaning": "שם המארח."
+          },
+          {
+            "name": "ip",
+            "example": "10.20.12.11",
+            "meaning": "כתובת ב-VLAN של ה-app ‏(eth0)."
+          },
+          {
+            "name": "site",
+            "example": "dc1",
+            "meaning": "מרכז נתונים."
+          },
+          {
+            "name": "rack",
+            "example": "A / B / N",
+            "meaning": "ה-rack; ‏`N` הוא rack הרשת."
+          },
+          {
+            "name": "dns_role",
+            "example": "node-dns-v1 / -",
+            "meaning": "איזו גרסה של ה-role‏ `node-dns` של ansible (קונפיגורציית ה-resolver המקומי) יש למארח; `-` למארחים בלעדיו."
+          },
+          {
+            "name": "last_boot_utc",
+            "example": "2026-11-04T03:12:50Z",
+            "meaning": "מתי המארח עלה לאחרונה, UTC."
+          },
+          {
+            "name": "kernel",
+            "example": "6.1.0-27-amd64",
+            "meaning": "הקרנל שרץ."
+          }
+        ],
+        "notes": [
+          "CSV פשוט, בלי שדות במירכאות, כותרת בשורה הראשונה.",
+          "הזמנים ב-ISO-8601 ‏UTC."
+        ]
+      }
     },
     {
       "path": "network/ip-link.txt",
       "format": "פלט shell",
-      "description": "`ip link` ו-`ip route get` מ-app-03, מ-app-05, מה-gateway של dc1 ומה-load balancer בענן."
+      "description": "`ip link` ו-`ip route get` מ-app-03, מ-app-05, מה-gateway של dc1 ומה-load balancer בענן.",
+      "doc": {
+        "source": "תמלילי shell שנאספו על ידי המהנדסת התורנית וצוות הרשת ביום רביעי, 18 בנובמבר, בין 10:50 ל-11:10 UTC: ‏`ip link show` ו-`ip route get` על שני מארחי app, ‏`ip -d link show`, ‏`ip route show` ו-`wg show` על ה-gateway של dc1‏ `gw-dc1`, ו-`ip link show` על node של load balancer בענן.",
+        "record": "2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000",
+        "fields": [
+          {
+            "name": "prompt line",
+            "example": "user@host:~$ ip link show",
+            "meaning": "איזה מארח ואיזו פקודה הפיקו את הבלוק שמתחתיה."
+          },
+          {
+            "name": "index: name:",
+            "example": "2: eth0:",
+            "meaning": "מספר ושם ה-interface; שורות `altname` נותנות שמות חלופיים."
+          },
+          {
+            "name": "<flags>",
+            "example": "<BROADCAST,MULTICAST,UP,LOWER_UP>",
+            "meaning": "`UP` מופעל מנהלית, `LOWER_UP` יש link, ‏`POINTOPOINT` מנהרה או link של PPP."
+          },
+          {
+            "name": "mtu",
+            "example": "mtu 1500",
+            "meaning": "ה-packet של IP הגדול ביותר, בבתים, שה-interface שולח בלי לפצל."
+          },
+          {
+            "name": "state",
+            "example": "UP / DOWN / UNKNOWN",
+            "meaning": "מצב תפעולי (`UNKNOWN` רגיל במנהרות)."
+          },
+          {
+            "name": "link/…",
+            "example": "link/ether 52:54:… / link/none / link/ppp",
+            "meaning": "סוג ה-link וכתובת החומרה; `ip -d` מוסיף את סוג הדרייבר (למשל `wireguard`)."
+          },
+          {
+            "name": "ip route get <addr>",
+            "example": "<addr> via 10.20.12.1 dev eth0 src 10.20.12.13",
+            "meaning": "באיזה next hop ‏(`via`), ‏interface ‏(`dev`) וכתובת מקור המארח ישתמש ליעד הזה."
+          },
+          {
+            "name": "wg show",
+            "example": "peer / endpoint / allowed ips",
+            "meaning": "מנהרת WireGuard: ה-peer המרוחק, ה-endpoint הציבורי שלו ואילו prefixes של יעדים עוברים דרכה."
+          }
+        ],
+        "notes": [
+          "במארחי ה-app ‏`eth0` הוא ה-VLAN של ה-app ‏(default route) ו-`eth1` ה-VLAN של ה-storage.",
+          "ה-MTU של interface לא אומר כלום על ה-links שאחרי ה-hop הבא.",
+          "המסלול של packet הוא שרשרת ההחלטות של `ip route`, מארח אחרי מארח; רק interfaces על השרשרת הזאת נושאים אותו.",
+          "המפתחות בתמליל הם placeholders; שום סוד לא מוצג."
+        ]
+      }
     },
     {
       "path": "changes/change-log.csv",
       "format": "CSV (UTC)",
-      "description": "לוח השינויים משני עד חמישי. חלק מהתקצירים מעורפלים יותר מהשינויים עצמם."
+      "description": "לוח השינויים משני עד חמישי. חלק מהתקצירים מעורפלים יותר מהשינויים עצמם.",
+      "doc": {
+        "source": "ייצוא של **לוח השינויים** (כלי ה-CAB) מיום שני 16 עד יום חמישי 19 בנובמבר. שורה לכל כרטיס שינוי, שממלא מי שביקש אותו; הסטטוס מתעדכן כשהשינוי נסגר.",
+        "record": "CHG-7200,2026-11-09T08:30:00Z,2026-11-09T08:45:00Z,noa.g,platform,standard,app-01..app-08,Rotate TLS client certificates,completed",
+        "fields": [
+          {
+            "name": "change_id",
+            "example": "CHG-7200",
+            "meaning": "מזהה הכרטיס; משמש גם בהודעות commit, ב-zone audit ובהערות בקונפיגורציה."
+          },
+          {
+            "name": "start_utc / end_utc",
+            "example": "2026-11-09T08:30:00Z",
+            "meaning": "החלון המתוכנן או בפועל, ISO-8601 ‏UTC."
+          },
+          {
+            "name": "requested_by / team",
+            "example": "noa.g / platform",
+            "meaning": "מי פתח ואיזה צוות."
+          },
+          {
+            "name": "type",
+            "example": "standard / normal / emergency",
+            "meaning": "`standard` שגרתי ומאושר מראש, `normal` עובר CAB, ‏`emergency` מאושר במהלך אירוע."
+          },
+          {
+            "name": "targets",
+            "example": "app-01..app-08 / \"ns1,ns2\"",
+            "meaning": "מארחים או מערכות שהשינוי נוגע בהם. רשימות עם פסיקים במירכאות."
+          },
+          {
+            "name": "summary",
+            "example": "Rotate TLS client certificates",
+            "meaning": "טקסט חופשי שכתב המבקש."
+          },
+          {
+            "name": "status",
+            "example": "completed / scheduled",
+            "meaning": "המצב בזמן הייצוא."
+          }
+        ],
+        "notes": [
+          "חלק מהשדות במירכאות כי יש בהם פסיקים: פצלו עם parser של CSV, לא עם `-F,` פשוט.",
+          "מחרוזות ISO-8601 ‏UTC ממוינות כמו זמנים.",
+          "התקציר הוא התיאור של המבקש עצמו, והוא יכול להיות קצר יותר מהשינוי עצמו."
+        ]
+      }
     },
     {
       "path": "dns/zone-audit.log",
       "format": "key=value (UTC)",
-      "description": "ה-audit trail של ה-zone הפנימי ב-ns1: הוספות, מחיקות ושינויי TTL."
+      "description": "ה-audit trail של ה-zone הפנימי ב-ns1: הוספות, מחיקות ושינויי TTL.",
+      "doc": {
+        "source": "audit trail שנכתב על ידי **ns1** (בבעלות platform-dns) ל-zone הפנימי `int.kestrel.internal`: שורה לכל שינוי ברשומה, בין אם אדם עשה אותו ובין אם `ci-bot`. מכסה את שני עד חמישי.",
+        "record": "2026-11-10T09:00:00Z zone=int.kestrel.internal serial=2026111001 user=ci-bot change=- op=ADD name=ci-runner-09 type=A value=10.20.14.39 ttl=300",
+        "fields": [
+          {
+            "name": "time",
+            "example": "2026-11-10T09:00:00Z",
+            "meaning": "מתי השינוי הוחל, UTC."
+          },
+          {
+            "name": "zone=",
+            "example": "int.kestrel.internal",
+            "meaning": "ה-zone של DNS."
+          },
+          {
+            "name": "serial=",
+            "example": "2026111001",
+            "meaning": "ה-serial של ה-zone אחרי השינוי (תאריך + מונה)."
+          },
+          {
+            "name": "user=",
+            "example": "tamar.s / ci-bot",
+            "meaning": "מי עשה אותו."
+          },
+          {
+            "name": "change=",
+            "example": "CHG-7200 / -",
+            "meaning": "כרטיס השינוי, `-` כשאין."
+          },
+          {
+            "name": "op=",
+            "example": "ADD / DEL / TTL",
+            "meaning": "סוג העריכה: הוספת רשומה, מחיקה, שינוי TTL."
+          },
+          {
+            "name": "name= / type= / value=",
+            "example": "ci-runner-09 / A / 10.20.14.39",
+            "meaning": "הרשומה, יחסית ל-zone. ב-`DEL` זו הרשומה שהוסרה."
+          },
+          {
+            "name": "ttl=",
+            "example": "300",
+            "meaning": "ה-TTL של הרשומה אחרי השינוי, בשניות."
+          },
+          {
+            "name": "note=",
+            "example": "\"…\"",
+            "meaning": "טקסט חופשי, לא חובה."
+          }
+        ],
+        "notes": [
+          "השורה הראשונה היא הערת כותרת עם רשימת השדות.",
+          "הזמנים ב-UTC.",
+          "TTL חדש של רשומה משפיע רק על תשובות שניתנו אחרי השינוי; caches שומרים את מה שכבר יש להם עד שהוא פג."
+        ]
+      }
     },
     {
       "path": "dns/dig/app-02.txt",
       "format": "פלט dig (UTC)",
-      "description": "dig ו-getent מ-app-02."
+      "description": "dig ו-getent מ-app-02.",
+      "doc": {
+        "source": "תמליל shell שנאסף על ידי המהנדסת התורנית על **app-02** במהלך האירוע: ‏`dig` לשם של ה-ledger (מול ה-resolver המקומי של המארח, ובחלק מהמארחים גם ישירות מול ns1) ו-`getent hosts`.",
+        "record": "ledger.int.kestrel.internal. 120\tIN\tA\t10.40.9.9",
+        "fields": [
+          {
+            "name": "prompt line",
+            "example": "user@host:~$ dig …",
+            "meaning": "איזה מארח ואיזו פקודה הפיקו את הבלוק שמתחתיה. ‏`dig @<server>` שואל את השרת הזה; `dig` בלי כלום שואל את ה-resolver שב-`/etc/resolv.conf`."
+          },
+          {
+            "name": "status",
+            "example": "status: NOERROR / NXDOMAIN",
+            "meaning": "קוד התוצאה של השאילתה."
+          },
+          {
+            "name": "flags",
+            "example": "qr rd ra / qr aa rd ra",
+            "meaning": "`qr` תשובה, `rd` ביקשו רקורסיה, `ra` רקורסיה זמינה, `aa` תשובה authoritative (ישר מהשרת של ה-zone)."
+          },
+          {
+            "name": "ANSWER SECTION line",
+            "example": "name  TTL  IN  A  address",
+            "meaning": "הרשומה שהוחזרה. ה-TTL הוא מספר השניות **שנותרו** שבהן מותר לשמור את התשובה ב-cache."
+          },
+          {
+            "name": "SERVER",
+            "example": "127.0.0.1#53(127.0.0.1) (UDP)",
+            "meaning": "איזה שרת ענה בפועל."
+          },
+          {
+            "name": "WHEN",
+            "example": "Wed Nov 18 11:31:07 UTC 2026",
+            "meaning": "מתי השאילתה רצה, UTC."
+          },
+          {
+            "name": "Query time",
+            "example": "0 msec",
+            "meaning": "זמן הלוך-חזור לשרת; ‏0 msec בדרך כלל אומר cache מקומי."
+          },
+          {
+            "name": "getent hosts",
+            "example": "<address>  <name>",
+            "meaning": "מה ה-resolver של libc במערכת (המסלול שאפליקציות משתמשות בו) מחזיר."
+          }
+        ],
+        "notes": [
+          "על מארחי ה-app רץ resolver מקומי עם cache ‏(unbound) ב-`127.0.0.1:53`; ‏ns1 הוא `10.20.0.53`, ‏ns2 ‏`10.20.0.54`.",
+          "ה-TTL של תשובה מה-cache יורד בהדרגה מה-TTL שהיה לה (או שניתן לה) כשנשמרה; תשובה authoritative מראה את ה-TTL של ה-zone.",
+          "`WHEN` הוא UTC."
+        ]
+      }
     },
     {
       "path": "dns/dig/app-05.txt",
       "format": "פלט dig (UTC)",
-      "description": "dig מ-app-05, מול ה-resolver המקומי ומול ns1, ועוד getent."
+      "description": "dig מ-app-05, מול ה-resolver המקומי ומול ns1, ועוד getent.",
+      "doc": {
+        "source": "תמליל shell שנאסף על ידי המהנדסת התורנית על **app-05** במהלך האירוע: ‏`dig` לשם של ה-ledger (מול ה-resolver המקומי של המארח, ובחלק מהמארחים גם ישירות מול ns1) ו-`getent hosts`.",
+        "record": "ledger.int.kestrel.internal. 120\tIN\tA\t10.40.9.9",
+        "fields": [
+          {
+            "name": "prompt line",
+            "example": "user@host:~$ dig …",
+            "meaning": "איזה מארח ואיזו פקודה הפיקו את הבלוק שמתחתיה. ‏`dig @<server>` שואל את השרת הזה; `dig` בלי כלום שואל את ה-resolver שב-`/etc/resolv.conf`."
+          },
+          {
+            "name": "status",
+            "example": "status: NOERROR / NXDOMAIN",
+            "meaning": "קוד התוצאה של השאילתה."
+          },
+          {
+            "name": "flags",
+            "example": "qr rd ra / qr aa rd ra",
+            "meaning": "`qr` תשובה, `rd` ביקשו רקורסיה, `ra` רקורסיה זמינה, `aa` תשובה authoritative (ישר מהשרת של ה-zone)."
+          },
+          {
+            "name": "ANSWER SECTION line",
+            "example": "name  TTL  IN  A  address",
+            "meaning": "הרשומה שהוחזרה. ה-TTL הוא מספר השניות **שנותרו** שבהן מותר לשמור את התשובה ב-cache."
+          },
+          {
+            "name": "SERVER",
+            "example": "127.0.0.1#53(127.0.0.1) (UDP)",
+            "meaning": "איזה שרת ענה בפועל."
+          },
+          {
+            "name": "WHEN",
+            "example": "Wed Nov 18 11:31:07 UTC 2026",
+            "meaning": "מתי השאילתה רצה, UTC."
+          },
+          {
+            "name": "Query time",
+            "example": "0 msec",
+            "meaning": "זמן הלוך-חזור לשרת; ‏0 msec בדרך כלל אומר cache מקומי."
+          },
+          {
+            "name": "getent hosts",
+            "example": "<address>  <name>",
+            "meaning": "מה ה-resolver של libc במערכת (המסלול שאפליקציות משתמשות בו) מחזיר."
+          }
+        ],
+        "notes": [
+          "על מארחי ה-app רץ resolver מקומי עם cache ‏(unbound) ב-`127.0.0.1:53`; ‏ns1 הוא `10.20.0.53`, ‏ns2 ‏`10.20.0.54`.",
+          "ה-TTL של תשובה מה-cache יורד בהדרגה מה-TTL שהיה לה (או שניתן לה) כשנשמרה; תשובה authoritative מראה את ה-TTL של ה-zone.",
+          "`WHEN` הוא UTC."
+        ]
+      }
     },
     {
       "path": "dns/dig/app-07.txt",
       "format": "פלט dig (UTC)",
-      "description": "dig מ-app-07, מול ה-resolver המקומי ומול ns1, ועוד getent."
+      "description": "dig מ-app-07, מול ה-resolver המקומי ומול ns1, ועוד getent.",
+      "doc": {
+        "source": "תמליל shell שנאסף על ידי המהנדסת התורנית על **app-07** במהלך האירוע: ‏`dig` לשם של ה-ledger (מול ה-resolver המקומי של המארח, ובחלק מהמארחים גם ישירות מול ns1) ו-`getent hosts`.",
+        "record": "ledger.int.kestrel.internal. 120\tIN\tA\t10.40.9.9",
+        "fields": [
+          {
+            "name": "prompt line",
+            "example": "user@host:~$ dig …",
+            "meaning": "איזה מארח ואיזו פקודה הפיקו את הבלוק שמתחתיה. ‏`dig @<server>` שואל את השרת הזה; `dig` בלי כלום שואל את ה-resolver שב-`/etc/resolv.conf`."
+          },
+          {
+            "name": "status",
+            "example": "status: NOERROR / NXDOMAIN",
+            "meaning": "קוד התוצאה של השאילתה."
+          },
+          {
+            "name": "flags",
+            "example": "qr rd ra / qr aa rd ra",
+            "meaning": "`qr` תשובה, `rd` ביקשו רקורסיה, `ra` רקורסיה זמינה, `aa` תשובה authoritative (ישר מהשרת של ה-zone)."
+          },
+          {
+            "name": "ANSWER SECTION line",
+            "example": "name  TTL  IN  A  address",
+            "meaning": "הרשומה שהוחזרה. ה-TTL הוא מספר השניות **שנותרו** שבהן מותר לשמור את התשובה ב-cache."
+          },
+          {
+            "name": "SERVER",
+            "example": "127.0.0.1#53(127.0.0.1) (UDP)",
+            "meaning": "איזה שרת ענה בפועל."
+          },
+          {
+            "name": "WHEN",
+            "example": "Wed Nov 18 11:31:07 UTC 2026",
+            "meaning": "מתי השאילתה רצה, UTC."
+          },
+          {
+            "name": "Query time",
+            "example": "0 msec",
+            "meaning": "זמן הלוך-חזור לשרת; ‏0 msec בדרך כלל אומר cache מקומי."
+          },
+          {
+            "name": "getent hosts",
+            "example": "<address>  <name>",
+            "meaning": "מה ה-resolver של libc במערכת (המסלול שאפליקציות משתמשות בו) מחזיר."
+          }
+        ],
+        "notes": [
+          "על מארחי ה-app רץ resolver מקומי עם cache ‏(unbound) ב-`127.0.0.1:53`; ‏ns1 הוא `10.20.0.53`, ‏ns2 ‏`10.20.0.54`.",
+          "ה-TTL של תשובה מה-cache יורד בהדרגה מה-TTL שהיה לה (או שניתן לה) כשנשמרה; תשובה authoritative מראה את ה-TTL של ה-zone.",
+          "`WHEN` הוא UTC."
+        ]
+      }
     },
     {
       "path": "dns/dig/app-08.txt",
       "format": "פלט dig (UTC)",
-      "description": "dig ו-getent מ-app-08."
+      "description": "dig ו-getent מ-app-08.",
+      "doc": {
+        "source": "תמליל shell שנאסף על ידי המהנדסת התורנית על **app-08** במהלך האירוע: ‏`dig` לשם של ה-ledger (מול ה-resolver המקומי של המארח, ובחלק מהמארחים גם ישירות מול ns1) ו-`getent hosts`.",
+        "record": "ledger.int.kestrel.internal. 120\tIN\tA\t10.40.9.9",
+        "fields": [
+          {
+            "name": "prompt line",
+            "example": "user@host:~$ dig …",
+            "meaning": "איזה מארח ואיזו פקודה הפיקו את הבלוק שמתחתיה. ‏`dig @<server>` שואל את השרת הזה; `dig` בלי כלום שואל את ה-resolver שב-`/etc/resolv.conf`."
+          },
+          {
+            "name": "status",
+            "example": "status: NOERROR / NXDOMAIN",
+            "meaning": "קוד התוצאה של השאילתה."
+          },
+          {
+            "name": "flags",
+            "example": "qr rd ra / qr aa rd ra",
+            "meaning": "`qr` תשובה, `rd` ביקשו רקורסיה, `ra` רקורסיה זמינה, `aa` תשובה authoritative (ישר מהשרת של ה-zone)."
+          },
+          {
+            "name": "ANSWER SECTION line",
+            "example": "name  TTL  IN  A  address",
+            "meaning": "הרשומה שהוחזרה. ה-TTL הוא מספר השניות **שנותרו** שבהן מותר לשמור את התשובה ב-cache."
+          },
+          {
+            "name": "SERVER",
+            "example": "127.0.0.1#53(127.0.0.1) (UDP)",
+            "meaning": "איזה שרת ענה בפועל."
+          },
+          {
+            "name": "WHEN",
+            "example": "Wed Nov 18 11:31:07 UTC 2026",
+            "meaning": "מתי השאילתה רצה, UTC."
+          },
+          {
+            "name": "Query time",
+            "example": "0 msec",
+            "meaning": "זמן הלוך-חזור לשרת; ‏0 msec בדרך כלל אומר cache מקומי."
+          },
+          {
+            "name": "getent hosts",
+            "example": "<address>  <name>",
+            "meaning": "מה ה-resolver של libc במערכת (המסלול שאפליקציות משתמשות בו) מחזיר."
+          }
+        ],
+        "notes": [
+          "על מארחי ה-app רץ resolver מקומי עם cache ‏(unbound) ב-`127.0.0.1:53`; ‏ns1 הוא `10.20.0.53`, ‏ns2 ‏`10.20.0.54`.",
+          "ה-TTL של תשובה מה-cache יורד בהדרגה מה-TTL שהיה לה (או שניתן לה) כשנשמרה; תשובה authoritative מראה את ה-TTL של ה-zone.",
+          "`WHEN` הוא UTC."
+        ]
+      }
     },
     {
       "path": "dns/unbound/node-dns-v1.conf",
       "format": "unbound.conf",
-      "description": "קונפיגורציית ה-resolver המקומי שנפרסת על ידי ה-role של ansible ‏node-dns v1."
+      "description": "קונפיגורציית ה-resolver המקומי שנפרסת על ידי ה-role של ansible ‏node-dns v1.",
+      "doc": {
+        "source": "`/etc/unbound/unbound.conf` כפי שה-role של ansible‏ `node-dns` **v1** של צוות **platform-dns** מייצר על מארחי ה-app. ‏unbound הוא ה-resolver המקומי עם cache שכל מארח app שואל ב-`127.0.0.1:53`; מה שלא ב-cache הוא מעביר ל-ns1/ns2. איזה role יש לכל מארח כתוב ב-`network/inventory.csv` ‏(`dns_role`).",
+        "fields": [
+          {
+            "name": "server:",
+            "example": "interface / port / access-control",
+            "meaning": "הסעיף הגלובלי: איפה unbound מאזין ומי רשאי לשאול אותו."
+          },
+          {
+            "name": "cache sizes",
+            "example": "msg-cache-size: 8m",
+            "meaning": "הזיכרון לכל cache, ‏`m` = מגה-בייט."
+          },
+          {
+            "name": "TTL-related options",
+            "example": "*-ttl: <seconds>",
+            "meaning": "אפשרויות שנגמרות ב-`-ttl` הן בשניות; ב-`man unbound.conf` כתוב מה כל אחת מגבילה."
+          },
+          {
+            "name": "forward-zone:",
+            "example": "name: \".\" + forward-addr",
+            "meaning": "כל שאילתה שלא ב-cache נשלחת לשרתים האלה (ns1, ‏ns2)."
+          }
+        ],
+        "notes": [
+          "כל אפשרות שלא כתובה בקובץ רצה עם ברירת המחדל המובנית של unbound.",
+          "ההערות בראש הקובץ אומרות איזו גרסה של ה-role הפיקה אותו ולמה הוא שונה.",
+          "הקובץ מנוהל על ידי ansible: עריכה ידנית נדרסת בהרצה הבאה."
+        ]
+      }
     },
     {
       "path": "dns/unbound/node-dns-v2.conf",
       "format": "unbound.conf",
-      "description": "קונפיגורציית ה-resolver המקומי שנפרסת על ידי ה-role של ansible ‏node-dns v2."
+      "description": "קונפיגורציית ה-resolver המקומי שנפרסת על ידי ה-role של ansible ‏node-dns v2.",
+      "doc": {
+        "source": "`/etc/unbound/unbound.conf` כפי שה-role של ansible‏ `node-dns` **v2** של צוות **platform-dns** מייצר על מארחי ה-app. ‏unbound הוא ה-resolver המקומי עם cache שכל מארח app שואל ב-`127.0.0.1:53`; מה שלא ב-cache הוא מעביר ל-ns1/ns2. איזה role יש לכל מארח כתוב ב-`network/inventory.csv` ‏(`dns_role`).",
+        "fields": [
+          {
+            "name": "server:",
+            "example": "interface / port / access-control",
+            "meaning": "הסעיף הגלובלי: איפה unbound מאזין ומי רשאי לשאול אותו."
+          },
+          {
+            "name": "cache sizes",
+            "example": "msg-cache-size: 8m",
+            "meaning": "הזיכרון לכל cache, ‏`m` = מגה-בייט."
+          },
+          {
+            "name": "TTL-related options",
+            "example": "*-ttl: <seconds>",
+            "meaning": "אפשרויות שנגמרות ב-`-ttl` הן בשניות; ב-`man unbound.conf` כתוב מה כל אחת מגבילה."
+          },
+          {
+            "name": "forward-zone:",
+            "example": "name: \".\" + forward-addr",
+            "meaning": "כל שאילתה שלא ב-cache נשלחת לשרתים האלה (ns1, ‏ns2)."
+          }
+        ],
+        "notes": [
+          "כל אפשרות שלא כתובה בקובץ רצה עם ברירת המחדל המובנית של unbound.",
+          "ההערות בראש הקובץ אומרות איזו גרסה של ה-role הפיקה אותו ולמה הוא שונה.",
+          "הקובץ מנוהל על ידי ansible: עריכה ידנית נדרסת בהרצה הבאה."
+        ]
+      }
     },
     {
       "path": "chat/inc-3107.json",
       "format": "ייצוא Slack (JSON, epoch)",
-      "description": "ערוץ התקלה. `ts` הוא שניות epoch כמחרוזת. דעות הן השערות, לא עובדות."
+      "description": "ערוץ התקלה. `ts` הוא שניות epoch כמחרוזת. דעות הן השערות, לא עובדות.",
+      "doc": {
+        "source": "ייצוא של ערוץ ה-Slack של האירוע `#inc-3107`, שהכין מפקד האירוע. מערך JSON של הודעות לפי סדר הפרסום, כולל הודעות של בוט ההתראות.",
+        "record": "{ \"ts\": \"1795000000.000100\", \"user\": \"pagerbot\", \"text\": \"…\" }",
+        "fields": [
+          {
+            "name": "ts",
+            "example": "\"1795000000.000100\"",
+            "meaning": "Unix epoch בשניות כ**מחרוזת**, עם שבר של מיקרו-שניות שרק שומר על ייחודיות ההודעות. UTC."
+          },
+          {
+            "name": "user",
+            "example": "maya.r / pagerbot",
+            "meaning": "ה-handle ב-Slack; ‏`pagerbot` הוא האינטגרציה של ההתראות."
+          },
+          {
+            "name": "text",
+            "example": "…",
+            "meaning": "טקסט ההודעה; `\\n` לירידת שורה, אימוג'י של Slack בצורה `:name:`."
+          }
+        ],
+        "notes": [
+          "ממירים `ts` עם `date -u -d @<seconds>`; ‏`ts % 86400` נותן שניות מאז חצות UTC.",
+          "הקובץ מעוצב: מפתח אחד בכל שורה.",
+          "זמנים שאנשים מזכירים בתוך הודעות יכולים להיות בשעון מקומי; ה-`ts` תמיד UTC.",
+          "ההודעות הן דעות ותצפיות, לא עובדות מאומתות."
+        ]
+      }
     }
   ],
   "rules": [
@@ -155,9 +1305,9 @@
         "name": "מתי זה התחיל?",
         "goal": "מצאו מתי בקשה שהגיעה ל-ledger נתקעה לראשונה עד שהלקוח ויתר.",
         "lookFor": [
-          "`app/manifest-sync.log` כתוב בשעון **מקומי** (+02:00)",
-          "לכשלונות יש `phase`: לא כולם נכשלו באותה דרך",
-          "שורה נכתבת כשהבקשה **מסתיימת**",
+          "שימו לב לשעון של כל מקור לפני שמשווים או מדווחים זמן",
+          "לא כל הכשלונות נכשלו באותה דרך",
+          "מתי בקשה התחילה ומתי היא נרשמה הם שני רגעים שונים",
           "יש hosts שנכשלים כל היום מסיבה אחרת: אל תתנו להם להסיח את דעתכם"
         ],
         "tools": [
@@ -198,8 +1348,8 @@
         "goal": "זהו את השינוי שהפך Path MTU Discovery שעבד ל-black hole.",
         "lookFor": [
           "packets קטנים עוברים, גדולים נעלמים: מי אמור להגיד \"גדול מדי\"?",
-          "`firewall/kern-app-hosts.log` ושני קבצי ה-`iptables-save`",
-          "comment של חוק הוא tag שאפשר לחפש",
+          "מה על המארחים עצמם מחליט אילו packets נכנסים?",
+          "קונפיגורציה נושאת לעתים קרובות הפניה למי שהכניס אותה",
           "השינוי האחרון לפני הסימפטום הוא חשוד, לא פסק דין"
         ],
         "tools": [
@@ -241,9 +1391,9 @@
         "goal": "חשבו את ה-TCP MSS שיגרום ל-segments בגודל מלא לעבור דרך ה-tunnel.",
         "lookFor": [
           "ה-router שדוחה packet אומר כמה גדול הוא מותר להיות",
-          "`network/ip-link.txt`: איזה interface הוא הצר?",
+          "ה-link הצר ביותר בנתיב קובע את הגבול, לא המארחים בשני הקצוות",
           "השוו את ה-segments הגדולים ביותר שכל צד של החיבור שולח",
-          "ה-jumbo frames של eth1 וה-9001 של ה-LB בענן לא נמצאים בנתיב הזה"
+          "רק ה-links שעל המסלול בפועל נחשבים"
         ],
         "tools": [
           "tcpdump-flow",
@@ -283,10 +1433,10 @@
         "name": "רוח הרפאים השנייה",
         "goal": "מצאו את הכתובת שחלק מה-hosts המשיכו לנסות להגיע אליה למרות ששום דבר כבר לא גר שם.",
         "lookFor": [
-          "ה-`phase` ה**אחר** של כשלונות",
-          "איזה `peer` מופיע בכשלונות האלה?",
-          "`dns/zone-audit.log`: מה היה פעם בכתובת הזאת?",
-          "`pcap/app-05_ledger-connect.txt`: מישהו עונה?"
+          "לא כל כשלון בלוג הלקוח הוא זה משלב 1",
+          "כל בקשה מתעדת לאן היא הלכה בפועל",
+          "היסטוריית ה-DNS יכולה לספר מה הייתה פעם כתובת",
+          "לכידה מראה אם מישהו בצד השני עונה"
         ],
         "tools": [
           "json-two-fields",
@@ -326,8 +1476,7 @@
         "goal": "ספרו את ה-app hosts שעדיין שלחו תעבורת ledger לכתובת של רוח הרפאים.",
         "lookFor": [
           "בערוץ אומרים \"rack B, חצי מהצי\": תבדקו",
-          "כל שורה בלוג הלקוח אומרת מה ה-`host` שלה",
-          "`network/inventory.csv` מראה roles **וגם** זמני boot אחרונים",
+          "ספרו מהראיות, host אחרי host, לא מהתיאוריה",
           "אותה קונפיגורציה לא אומרת אותו מצב"
         ],
         "tools": [
@@ -367,9 +1516,9 @@
         "name": "Root cause",
         "goal": "תנו שם לאופציית ה-resolver שגרמה ל-hosts התקועים להתעלם מה-TTL של הרשומה.",
         "lookFor": [
-          "השוו את ה-TTL מה-cache המקומי ל-TTL מ-ns1 ‏(`dns/dig/`)",
-          "`dns/zone-audit.log`: איזה TTL היה לרשומה לפני ה-cutover?",
-          "עשו diff בין שני ה-roles של `unbound.conf`",
+          "השוו את מה שה-cache המקומי של מארח אומר למה שהשרת ה-authoritative אומר",
+          "חשבו כמה זמן מותר היה לתשובה לחיות כשהיא נשמרה ב-cache",
+          "שני ה-roles של ה-resolver לא מוגדרים אותו דבר",
           "תקרה, כפתור של negative cache ורצפה הם שלושה דברים שונים"
         ],
         "tools": [
@@ -518,7 +1667,7 @@
           "syntaxPowershell": "Get-Content <json-lines-file> | ForEach-Object { ($_ | ConvertFrom-Json).<field> } | Group-Object | Select-Object Count, Name",
           "syntaxLab": "jq -r '.<field>' <json-lines-file> | sort | uniq -c",
           "command": "grep -o '\"msg\":\"[^\"]*\"' app/manifest-sync.log | sort | uniq -c",
-          "explain": "`\"[^\"]*\"` תופס ערך במירכאות עד המירכאה הבאה, אז `-o` שולף שדה אחד מכל שורה, ו-`sort | uniq -c` סופר את הערכים. החליפו את `msg` ב-`phase`, `host` או `peer`. למספרים אין מירכאות: השתמשו ב-`'\"req_bytes\":[0-9]*'`.",
+          "explain": "`\"[^\"]*\"` תופס ערך במירכאות עד המירכאה הבאה, אז `-o` שולף שדה אחד מכל שורה, ו-`sort | uniq -c` סופר את הערכים. אפשר לשים כל שדה מחרוזת. למספרים אין מירכאות: השתמשו ב-`'\"req_bytes\":[0-9]*'`.",
           "powershell": "Get-Content app\\manifest-sync.log | ForEach-Object { ($_ | ConvertFrom-Json).msg } | Group-Object | Select-Object Count, Name",
           "lab": "jq -r '.msg' app/manifest-sync.log | sort | uniq -c"
         },
@@ -551,7 +1700,7 @@
           "syntaxPowershell": "Get-Content <json-lines-file> | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object <field> -eq '<value>' | Group-Object <key-a>, <key-b>, <key-c> | Select-Object Count, Name",
           "syntaxLab": "jq -r 'select(.<field> == \"<value>\") | \"\\(.<key-a>) \\(.<key-b> // \"-\") \\(.<key-c> // \"-\")\"' <json-lines-file> | sort | uniq -c",
           "command": "awk -F'\"' '/\"level\":\"error\"/ {h=p=r=\"-\"; for (i=1; i<NF; i++) {if ($i==\"host\") h=$(i+2); if ($i==\"phase\") p=$(i+2); if ($i==\"peer\") r=$(i+2)}; print h, p, r}' app/manifest-sync.log | sort | uniq -c",
-          "explain": "מפצלים כל שורה לפי `\"`: המפתח נמצא בשדה אחד והערך שלו (מחרוזת) שני שדות אחריו. מדפיסים את שלושת הערכים וסופרים כל צירוף: טבלה אחת שמפצלת את הכשלונות לפי host, לפי phase ולפי יעד.",
+          "explain": "מפצלים כל שורה לפי `\"`: המפתח נמצא בשדה אחד והערך שלו (מחרוזת) שני שדות אחריו. מדפיסים שלושה ערכים מכל שורה מתאימה וסופרים כל צירוף.",
           "powershell": "Get-Content app\\manifest-sync.log | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object level -eq 'error' | Group-Object host, phase, peer | Select-Object Count, Name",
           "lab": "jq -r 'select(.level == \"error\") | \"\\(.host) \\(.phase // \"-\") \\(.peer // \"-\")\"' app/manifest-sync.log | sort | uniq -c"
         },
@@ -562,7 +1711,7 @@
           "syntaxPowershell": "Get-Content <json-lines-file> | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object <field> -eq '<value>' | Group-Object <key>, { if ($_.<size-field> -gt <threshold>) { 'big' } else { 'small' } }, { if ($_.<outcome-a>) { $_.<outcome-a> } else { $_.<outcome-b> } } | Select-Object Count, Name",
           "syntaxLab": "jq -r 'select(.<field> == \"<value>\") | \"\\(.<key>) \\(if .<size-field> > <threshold> then \"big\" else \"small\" end) \\(.<outcome-b> // .<outcome-a>)\"' <json-lines-file> | sort | uniq -c",
           "command": "awk -F'\"' '/\"method\":\"POST\"/ {for (i=1; i<NF; i++) {if ($i==\"path\") p=$(i+2); if ($i==\"req_bytes\") b=substr($(i+1),2)+0; if ($i==\"phase\") o=$(i+2); if ($i==\"status\") o=substr($(i+1),2)+0}; print p, (b > 1300 ? \"big\" : \"small\"), o}' app/manifest-sync.log | sort | uniq -c",
-          "explain": "אותו טריק של פיצול לפי מירכאות. למספר אין מירכאות, אז הוא יושב בשדה הבא בצורה `:469,` ו-`substr(...,2)+0` הופך אותו למספר. מחלק את ה-POST לקטנות וגדולות ומראה איך כל אחת הסתיימה. שנו את הסף וראו איפה הגבול.",
+          "explain": "אותו טריק של פיצול לפי מירכאות. למספר אין מירכאות, אז הוא יושב בשדה הבא בצורה `:469,` ו-`substr(...,2)+0` הופך אותו למספר. מחלק את השורות המתאימות לקטנות וגדולות סביב סף ומראה איך כל קבוצה הסתיימה.",
           "powershell": "Get-Content app\\manifest-sync.log | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object method -eq 'POST' | Group-Object path, { if ($_.req_bytes -gt 1300) { 'big' } else { 'small' } }, { if ($_.phase) { $_.phase } else { $_.status } } | Select-Object Count, Name",
           "lab": "jq -r 'select(.method == \"POST\") | \"\\(.path) \\(if .req_bytes > 1300 then \"big\" else \"small\" end) \\(.status // .phase)\"' app/manifest-sync.log | sort | uniq -c"
         }
@@ -687,7 +1836,7 @@
           "syntaxPowershell": "Select-String -Path <capture-text> -Pattern '<pattern-a>|<pattern-b>' | ForEach-Object { '{0}: {1}' -f $_.LineNumber, $_.Line.Substring(0, [Math]::Min(<width>, $_.Line.Length)) }",
           "syntaxLab": "tcpdump -nn -v -r <capture.pcap> '<filter-a> or <filter-b>' | cut -c1-<width>",
           "command": "grep -n -E 'need to frag|length 1500' pcap/app-03_large-request.txt | cut -c1-150",
-          "explain": "`-E 'a|b'` הוא OR, כמו `icmp.type == 3 || tcp.len > 1300` ב-Wireshark, ו-`-n` שומר על הסדר: packets בגודל מלא יוצאים, ה-gateway עונה \"גדול מדי\", ואותם packets יוצאים שוב. ב-Wireshark (אופציונלי) אותם פילטרים עובדים בשורת הפילטר.",
+          "explain": "`-E 'a|b'` הוא OR, כמו `||` ב-Wireshark, ו-`-n` שומר מספרי שורות כך שההתאמות נשארות בסדר הלכידה. ב-Wireshark (אופציונלי) פילטרי תצוגה כמו `icmp.type == 3` או `tcp.len > 1300` עובדים בשורת הפילטר.",
           "powershell": "Select-String -Path pcap\\app-03_large-request.txt -Pattern 'need to frag|length 1500' | ForEach-Object { '{0}: {1}' -f $_.LineNumber, $_.Line.Substring(0, [Math]::Min(150, $_.Line.Length)) }",
           "lab": "tcpdump -nn -v -r pcap/app-03_large-request.pcap 'icmp[icmptype] == icmp-unreach or greater 1500' | cut -c1-150"
         }
@@ -820,7 +1969,7 @@
           "syntax": "grep -i '<keyword>' <csv-file>",
           "syntaxPowershell": "Import-Csv <csv-file> | Where-Object <column> -match '<keyword>' | Format-List",
           "command": "grep -i 'tunnel' changes/change-log.csv",
-          "explain": "חפשו בתקצירים מילה או tag שראיתם במקום אחר, כמו comment של חוק או שם של role.",
+          "explain": "חיפוש בלי תלות באותיות גדולות/קטנות בכל העמודות של לוח השינויים, כולל התקצירים.",
           "powershell": "Import-Csv changes\\change-log.csv | Where-Object summary -match 'tunnel' | Format-List"
         }
       ]

@@ -10,6 +10,8 @@ import { bidiProse } from "../lib/bidi";
 import { mdInline } from "../lib/markdown";
 import { T } from "../i18n/strings-player";
 import { TW } from "../i18n/strings-case";
+import { T as TT } from "../i18n/strings-tools";
+import { evidenceDoc } from "../components/evidenceDoc";
 import { errorMessage, inlineMd, prose, readPref, scoringRules, writePref, type CaseCtx } from "./caseParts";
 
 export function renderSetup(ctx: CaseCtx, p: ProgressView): HTMLElement {
@@ -92,6 +94,7 @@ export function renderSetup(ctx: CaseCtx, p: ProgressView): HTMLElement {
                   " ",
                   h("span", { class: "muted" }, `· ${f.format}`),
                   bidiProse(html("div", { class: "muted small" }, mdInline(f.description))),
+                  f.doc !== undefined ? h("details", { class: "quiet-details ev-doc-details" }, h("summary", {}, TT().docSetupMore), evidenceDoc(f.doc)) : null,
                 ),
               ),
             ),

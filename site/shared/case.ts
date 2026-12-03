@@ -62,10 +62,29 @@ export const ToolboxSectionSchema = z.object({
   items: z.array(ToolItemSchema).min(1),
 });
 
+/**
+ * The file's documentation, as the team that owns the source would write it (#311): who writes the file, what
+ * one record looks like, and what each field means. Free to every player: it explains the format, never where
+ * the answer is. Examples are made-up shapes (`2026-11-18T09:12:03Z`), never values a stage asks for.
+ */
+export const EvidenceDocFieldSchema = z.object({
+  name: z.string(),                     // the field as it appears in the file: `ts`, `$remote_addr`, column 3
+  example: z.string(),                  // a sample value or the value set: `"connect"` / `"response"` / `"retry"`
+  meaning: z.string(),                  // markdown inline: what it is, its unit, its clock
+});
+export const EvidenceDocSchema = z.object({
+  source: z.string(),                   // markdown inline: who writes it, on which hosts, when it rotates
+  record: z.string().optional(),        // one sample record or line, as in the file (shortened with …)
+  fields: z.array(EvidenceDocFieldSchema).max(40).default([]),
+  notes: z.array(z.string()).max(8).default([]), // conventions: clocks, units, what a missing field means
+});
+export type EvidenceDoc = z.infer<typeof EvidenceDocSchema>;
+
 export const EvidenceFileSchema = z.object({
   path: z.string(),                     // path inside the zip
   format: z.string(),                   // short label, e.g. "nginx log (UTC)"
   description: z.string(),
+  doc: EvidenceDocSchema.optional(),
 });
 
 export const CaseSchema = z.object({

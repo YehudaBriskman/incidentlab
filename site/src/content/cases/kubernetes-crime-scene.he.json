@@ -34,142 +34,1226 @@
     {
       "path": "README_FIRST.txt",
       "format": "טקסט",
-      "description": "תדריך, רשימת קבצים וטבלת אזורי הזמן. מתחילים כאן."
+      "description": "תדריך, רשימת קבצים וטבלת אזורי הזמן. מתחילים כאן.",
+      "doc": {
+        "source": "נכתב על ידי ה-on-call של צוות ה-platform שאסף את החבילה, בבוקר שאחרי INC-4127. טקסט פשוט בשלושה חלקים: הסיפור עד עכשיו, **WHAT'S IN THE PACK** (שורה לכל קובץ והפקודה שיצרה אותו) ו-**TIME ZONES AND FORMATS**.",
+        "fields": [
+          {
+            "name": "WHAT'S IN THE PACK",
+            "example": "kubectl/get-pods-A.txt  every pod …",
+            "meaning": "איזו פקודה יצרה כל קובץ, ובערך מתי"
+          },
+          {
+            "name": "TIME ZONES AND FORMATS",
+            "example": "Node journals: UTC …",
+            "meaning": "השעון ופורמט ה-timestamp של כל מקור"
+          }
+        ],
+        "notes": [
+          "בחבילה יש לפחות ארבעה שעונים: UTC, שעון מקומי UTC+02:00 (Asia/Jerusalem), גילים יחסיים ו-unix epoch seconds.",
+          "Kubernetes שומר events לשעה אחת בלבד; כל מה שישן יותר שורד רק ב-journals של ה-nodes."
+        ]
+      }
     },
     {
       "path": "chat/inc-4127-pricing-api.txt",
       "format": "צ'אט (שעון מקומי)",
-      "description": "ייצוא של ערוץ האירוע. אנשים לחוצים, תיאוריות מתחרות."
+      "description": "ייצוא של ערוץ האירוע. אנשים לחוצים, תיאוריות מתחרות.",
+      "doc": {
+        "source": "ייצוא של ערוץ ה-Slack `#inc-4127-pricing-api`, שה-incident commander הוציא כשהערוץ נסגר לארכיון. בני אדם ובוטים (`alertmanager`) בזרם אחד, מהישן לחדש.",
+        "record": "[2026-11-17 10:05:10] <dalia.m> status page updated: prices not loading in app and web. ETA?",
+        "fields": [
+          {
+            "name": "[YYYY-MM-DD HH:MM:SS]",
+            "example": "[2026-11-17 10:05:10]",
+            "meaning": "מתי ההודעה נשלחה, בשעון מקומי"
+          },
+          {
+            "name": "<user>",
+            "example": "<dalia.m>",
+            "meaning": "ה-handle של הכותב ב-Slack; `<alertmanager>` הוא בוט ההתראות"
+          },
+          {
+            "name": "text",
+            "example": "status page updated: …",
+            "meaning": "ההודעה, שורה אחת לכל הודעה"
+          }
+        ],
+        "notes": [
+          "הזמנים בשעון מקומי Asia/Jerusalem (UTC+02:00) בלי אזור זמן בשורה: מחסירים שעתיים כדי לקבל UTC.",
+          "זמנים שאנשים מצטטים בתוך הודעה הם לפי השעון שהם הסתכלו עליו, והוא לא בהכרח השעון המקומי.",
+          "הודעת צ'אט היא הפרשנות של מישהו לראיות באותו רגע, לא ראיה בעצמה."
+        ]
+      }
     },
     {
       "path": "flux/flux-controllers.log",
       "format": "JSON lines (UTC)",
-      "description": "לוגים של source-, kustomize- ו-helm-controller: מה Flux משך, החיל ושדרג, עם ה-revisions ב-git."
+      "description": "לוגים של source-, kustomize- ו-helm-controller: מה Flux משך, החיל ושדרג, עם ה-revisions ב-git.",
+      "doc": {
+        "source": "הלוגים של שלושת ה-controllers של Flux CD ב-`flux-system` (source-, kustomize- ו-helm-controller), שצוות ה-platform איחד לקובץ אחד וממוין לפי זמן. Flux עוקב אחרי ה-repo `platform-gitops` בענף `main`.",
+        "record": "{\"level\":\"info\",\"ts\":\"2026-11-17T07:00:21.300Z\",\"msg\":\"server-side apply completed\",\"controller\":\"kustomization\",…,\"name\":\"apps-shop\",…,\"output\":{},\"revision\":\"main@sha1:<40 hex>\"}",
+        "fields": [
+          {
+            "name": "ts",
+            "example": "2026-11-17T07:00:21.300Z",
+            "meaning": "מתי ה-controller רשם את השורה, UTC"
+          },
+          {
+            "name": "level",
+            "example": "\"info\" / \"error\"",
+            "meaning": "רמת הלוג"
+          },
+          {
+            "name": "controller",
+            "example": "\"gitrepository\" / \"kustomization\" / \"helmrelease\"",
+            "meaning": "איזה controller כתב אותה: source-, kustomize- או helm-controller"
+          },
+          {
+            "name": "msg",
+            "example": "\"no changes since last reconcilation: …\" / \"server-side apply completed\" / \"running 'upgrade' action with timeout of 5m0s\"",
+            "meaning": "מה קרה ב-reconcile הזה"
+          },
+          {
+            "name": "name / namespace",
+            "example": "\"apps-shop\" / \"flux-system\"",
+            "meaning": "אובייקט ה-Flux שעובר reconcile (GitRepository, Kustomization או HelmRelease)"
+          },
+          {
+            "name": "revision",
+            "example": "main@sha1:3f1c…",
+            "meaning": "הענף ב-git וה-SHA המלא (40 תווים) של ה-commit שה-reconcile הזה עבד ממנו"
+          },
+          {
+            "name": "output",
+            "example": "{\"Deployment/shop/cart-api\":\"configured\"}",
+            "meaning": "רק ב-kustomize-controller: כל אובייקט שה-apply שינה (`configured`, `created`, `unchanged`); `{}` אומר ששום דבר לא השתנה"
+          },
+          {
+            "name": "reconcileID",
+            "example": "1d80aff9-…",
+            "meaning": "מזהה ייחודי של ריצת reconcile אחת"
+          }
+        ],
+        "notes": [
+          "אובייקט JSON אחד בכל שורה, timestamps ב-UTC עם `Z`.",
+          "השרשרת: source-controller מושך commit (`stored artifact for commit '<subject>'`), kustomize-controller עושה apply ל-manifests של ה-`revision` הזה, ו-helm-controller משדרג HelmRelease שה-values או ה-chart שלו השתנו.",
+          "לשורות של helm-controller אין `revision`; הן מציינות את ה-HelmRelease (`shop/<release>`) ולמה הוא out of sync.",
+          "ב-`revision` יש את ה-SHA המלא; ה-short SHA של git הוא 7 התווים הראשונים שלו.",
+          "בדיקות סרק רושמות `no changes since last reconcilation` כל כמה דקות (שגיאת הכתיב היא של Flux עצמו)."
+        ]
+      }
     },
     {
       "path": "gitops/apps/shop/pricing-api/service.yaml",
       "format": "YAML",
-      "description": "ה-manifest של ה-Service של pricing-api. הוא יושב ליד ה-HelmRelease, לא בתוך ה-chart."
+      "description": "ה-manifest של ה-Service של pricing-api. הוא יושב ליד ה-HelmRelease, לא בתוך ה-chart.",
+      "doc": {
+        "source": "ה-manifest של ה-Service של pricing-api כפי שהוא שמור ב-`platform-gitops`. YAML פשוט ש-Flux עושה לו apply (Kustomization `apps-shop`), בבעלות צוות ה-shop. הוא **לא** נוצר על ידי ה-chart של Helm; ה-Service של ה-chart עצמו מבוטל.",
+        "fields": [
+          {
+            "name": "metadata.labels",
+            "example": "app: cart-api",
+            "meaning": "labels על אובייקט ה-Service עצמו; הם לא בוחרים כלום"
+          },
+          {
+            "name": "spec.selector",
+            "example": "app: cart-api\ntier: backend",
+            "meaning": "pod חייב לשאת את כל ה-labels האלה כדי להפוך ל-endpoint"
+          },
+          {
+            "name": "spec.ports[].targetPort",
+            "example": "http",
+            "meaning": "פורט ה-container לפי שם; ה-pod חייב לחשוף פורט בשם הזה"
+          }
+        ],
+        "notes": [
+          "`kubectl describe svc` מדפיס את אותו selector כרשימה אחת של `key=value` מופרדת בפסיקים.",
+          "selector מתאים ל-labels בדיוק: מפתח וערך, עם הבחנה בין אותיות גדולות לקטנות."
+        ]
+      }
     },
     {
       "path": "gitops/git-log-p.txt",
       "format": "git log -p (+0200)",
-      "description": "ההיסטוריה האחרונה של ה-repo platform-gitops, עם diffs מלאים."
+      "description": "ההיסטוריה האחרונה של ה-repo platform-gitops, עם diffs מלאים.",
+      "doc": {
+        "source": "`git log -p` של ה-repo `platform-gitops` (ענף `main`), היסטוריה אחרונה בלבד, שצוות ה-platform ייצא. ה-commit החדש ביותר ראשון; אחרי כל commit מופיע ה-diff המלא שלו.",
+        "record": "commit 3f1c9a2…  (HEAD -> main, origin/main)\nAuthor: Some One <some.one@lumenmart.example>\nDate:   Mon Nov 16 16:02:11 2026 +0200\n\n    cart-api: bump replicas\n\ndiff --git a/apps/shop/cart-api/helmrelease.yaml b/…",
+        "fields": [
+          {
+            "name": "commit",
+            "example": "commit 3f1c9a2… (HEAD -> main)",
+            "meaning": "SHA מלא בן 40 תווים, ואחריו refs בסוגריים אם יש"
+          },
+          {
+            "name": "Author",
+            "example": "Some One <some.one@lumenmart.example>",
+            "meaning": "מי כתב את ה-commit"
+          },
+          {
+            "name": "Date",
+            "example": "Mon Nov 16 16:02:11 2026 +0200",
+            "meaning": "תאריך ה-author עם ה-offset מ-UTC"
+          },
+          {
+            "name": "message",
+            "example": "    cart-api: bump replicas",
+            "meaning": "מוזח ב-4 רווחים; השורה הראשונה היא ה-subject"
+          },
+          {
+            "name": "diff --git",
+            "example": "diff --git a/apps/… b/apps/…",
+            "meaning": "בלוק לכל קובץ שהשתנה; שורות `-` הוסרו, שורות `+` נוספו"
+          }
+        ],
+        "notes": [
+          "התאריכים הם לפי השעון של ה-author (+0200); הזמן שבו Flux עשה apply ל-commit נמצא בלוג של Flux, ב-UTC.",
+          "ה-short SHA ש-git והממשק מציגים הוא 7 התווים הראשונים של ה-SHA המלא.",
+          "קבצי `helmrelease.yaml` מחזיקים את ערכי Helm תחת `spec.values`; `helm get values` מראה מה ה-cluster קיבל בפועל."
+        ]
+      }
     },
     {
       "path": "helm/history-pricing-api.txt",
       "format": "helm (שעון מקומי, בלי אזור)",
-      "description": "`helm history` של ה-release של pricing-api, מהלפטופ של ה-on-call."
+      "description": "`helm history` של ה-release של pricing-api, מהלפטופ של ה-on-call.",
+      "doc": {
+        "source": "`helm -n shop history pricing-api`, שה-on-call הריץ מהלפטופ. Helm שומר revision אחד לכל install/upgrade/rollback של ה-release; ב-cluster הזה ה-helm-controller של Flux מריץ את השדרוגים.",
+        "record": "10      \tFri Nov  6 11:20:05 2026\tsuperseded\tpricing-api-2.7.4\t4.12.1     \tUpgrade complete",
+        "fields": [
+          {
+            "name": "REVISION",
+            "example": "10",
+            "meaning": "מספר ה-revision של ה-release, עולה באחד בכל upgrade"
+          },
+          {
+            "name": "UPDATED",
+            "example": "Fri Nov  6 11:20:05 2026",
+            "meaning": "מתי ה-upgrade הזה התחיל, בשעון המקומי של הלפטופ בלי אזור זמן"
+          },
+          {
+            "name": "STATUS",
+            "example": "\"deployed\" / \"superseded\" / \"failed\"",
+            "meaning": "`deployed` הוא הנוכחי; `superseded` הוחלף ב-revision מאוחר יותר"
+          },
+          {
+            "name": "CHART",
+            "example": "pricing-api-2.7.4",
+            "meaning": "שם ה-chart וגרסת ה-chart"
+          },
+          {
+            "name": "APP VERSION",
+            "example": "4.12.1",
+            "meaning": "גרסת האפליקציה שה-chart מצהיר עליה (ה-tag של ה-image)"
+          },
+          {
+            "name": "DESCRIPTION",
+            "example": "Upgrade complete",
+            "meaning": "התוצאה, או השגיאה ב-upgrade שנכשל"
+          }
+        ],
+        "notes": [
+          "העמודות מופרדות בטאבים ומרופדות ברווחים.",
+          "UPDATED הוא בשעון מקומי Asia/Jerusalem (UTC+02:00) ולא מציג אזור זמן: מחסירים שעתיים כדי לקבל UTC.",
+          "revision הוא live מזמן ה-UPDATED שלו ועד ה-revision המוצלח הבא; revision במצב `failed` אולי מעולם לא החליף לגמרי את הקודם."
+        ]
+      }
     },
     {
       "path": "helm/values-rev13.yaml",
       "format": "YAML",
-      "description": "`helm get values --revision 13`."
+      "description": "`helm get values --revision 13`.",
+      "doc": {
+        "source": "`helm -n shop get values pricing-api --revision 13`: ה-values שהמשתמש סיפק ו-Helm שמר ל-revision הזה (מה ש-Flux העביר מה-HelmRelease), לא ברירות המחדל של ה-chart.",
+        "fields": [
+          {
+            "name": "resources.limits / requests",
+            "example": "memory: 2Gi\ncpu: \"1\"",
+            "meaning": "משאבי ה-container; כמויות של Kubernetes (`Mi`/`Gi` בינאריים, `500m` CPU זה חצי ליבה)"
+          },
+          {
+            "name": "javaOpts",
+            "example": "-Xms256m -Xmx512m …",
+            "meaning": "דגלי JVM שמועברים ל-container"
+          },
+          {
+            "name": "probes",
+            "example": "liveness: initialDelaySeconds: 60",
+            "meaning": "תזמוני probes כפי שגרסת ה-chart הזו קוראת להם"
+          },
+          {
+            "name": "extraPodLabels / podLabels",
+            "example": "tier: backend",
+            "meaning": "labels שמתווספים לכל pod, תחת המפתח שגרסת ה-chart מצפה לו"
+          },
+          {
+            "name": "autoscaling",
+            "example": "minReplicas: 2",
+            "meaning": "הגדרות HPA שה-chart מייצר"
+          }
+        ],
+        "notes": [
+          "המפתחות ממוינים אלפביתית, כך שאפשר להשוות שני revisions עם `diff` פשוט.",
+          "מופיעים כאן רק values שמישהו הגדיר; מפתח שה-chart לא קורא Helm מתעלם ממנו בשקט.",
+          "גרסאות chart שונות עשויות לצפות לאותה הגדרה תחת שמות מפתח שונים."
+        ]
+      }
     },
     {
       "path": "helm/values-rev14.yaml",
       "format": "YAML",
-      "description": "`helm get values --revision 14`."
+      "description": "`helm get values --revision 14`.",
+      "doc": {
+        "source": "`helm -n shop get values pricing-api --revision 14`: ה-values שהמשתמש סיפק ו-Helm שמר ל-revision 14. אותה פקודה ואותו מבנה כמו `values-rev13.yaml`.",
+        "fields": [],
+        "notes": [
+          "המפתחות ממוינים אלפביתית: `diff -u values-rev13.yaml values-rev14.yaml` מיישר את שני ה-revisions.",
+          "רק values שהמשתמש סיפק: מה שה-chart ממלא כברירת מחדל לא מוצג.",
+          "בדקו את גרסת ה-chart ב-`helm history` לכל revision לפני שקוראים את שמות המפתחות."
+        ]
+      }
     },
     {
       "path": "ingress/ingress-nginx-controller.log",
       "format": "לוג nginx (UTC)",
-      "description": "הלוג של ה-ingress controller: שורות access ל-APIs של shop ועוד אזהרות של ה-controller."
+      "description": "הלוג של ה-ingress controller: שורות access ל-APIs של shop ועוד אזהרות של ה-controller.",
+      "doc": {
+        "source": "ה-stdout של שני ה-pods של `ingress-nginx-controller` (namespace `ingress-nginx`), שצוות ה-platform אסף. שני סוגי שורות משולבים: שורות access log של nginx בפורמט ברירת המחדל `upstreaminfo` של ingress-nginx, ושורות klog של ה-controller עצמו.",
+        "record": "203.0.113.10 - - [17/Nov/2026:07:30:00 +0000] \"GET /api/v1/catalog/items/1234 HTTP/1.1\" 200 488 \"https://shop.lumenmart.example/\" \"Mozilla/5.0 …\" 555 0.033 [shop-catalog-api-80] [] 10.244.2.11:8080 488 0.032 200 63118a6f…",
+        "fields": [
+          {
+            "name": "$remote_addr",
+            "example": "203.0.113.10",
+            "meaning": "כתובת ה-IP של הלקוח"
+          },
+          {
+            "name": "[$time_local]",
+            "example": "[17/Nov/2026:07:30:00 +0000]",
+            "meaning": "מתי הבקשה הסתיימה, UTC"
+          },
+          {
+            "name": "\"$request\"",
+            "example": "\"GET /api/v1/catalog/items/1234 HTTP/1.1\"",
+            "meaning": "method, path כולל query, פרוטוקול"
+          },
+          {
+            "name": "$status",
+            "example": "200",
+            "meaning": "ה-status שה-ingress החזיר ללקוח (המספר הראשון אחרי הבקשה)"
+          },
+          {
+            "name": "$body_bytes_sent",
+            "example": "488",
+            "meaning": "גודל גוף התשובה ב-bytes"
+          },
+          {
+            "name": "\"$http_referer\" \"$http_user_agent\"",
+            "example": "\"https://shop…/\" \"Lumenmart-iOS/6.31.0 …\"",
+            "meaning": "ה-referer וה-user agent, במירכאות"
+          },
+          {
+            "name": "$request_length",
+            "example": "555",
+            "meaning": "גודל הבקשה ב-bytes, כולל headers"
+          },
+          {
+            "name": "$request_time",
+            "example": "0.033",
+            "meaning": "סך השניות שה-ingress השקיע בבקשה"
+          },
+          {
+            "name": "[$proxy_upstream_name]",
+            "example": "[shop-catalog-api-80]",
+            "meaning": "ה-backend בתבנית `<namespace>-<service>-<port>`"
+          },
+          {
+            "name": "[$proxy_alternative_upstream_name]",
+            "example": "[]",
+            "meaning": "backend של canary, ריק כאן"
+          },
+          {
+            "name": "$upstream_addr",
+            "example": "10.244.2.11:8080",
+            "meaning": "ה-IP:port של ה-pod שענה; ריק או `-` כשלא נוסה אף pod"
+          },
+          {
+            "name": "$upstream_response_length",
+            "example": "488",
+            "meaning": "ה-bytes שה-pod החזיר"
+          },
+          {
+            "name": "$upstream_response_time",
+            "example": "0.032",
+            "meaning": "השניות שלקח ל-pod"
+          },
+          {
+            "name": "$upstream_status",
+            "example": "200",
+            "meaning": "ה-status שה-pod החזיר (המספר הלפני אחרון)"
+          },
+          {
+            "name": "$req_id",
+            "example": "63118a6f…",
+            "meaning": "request id בן 32 תווי hex"
+          }
+        ],
+        "notes": [
+          "שורות ה-access הן ב-UTC (`+0000`) ובסדר כרונולוגי; `$time_local` הוא הרגע שבו התשובה הסתיימה.",
+          "שורות ה-controller מתחילות ב-prefix של klog `W1117 07:55:37.122000       7 controller.go:…]` (I/W/E = info/warning/error, `MMDD`, UTC).",
+          "כמה מספרים בשורת access נראים דומים: `503` יכול להיות status, מספר bytes או אורך בקשה. ספרו שדות מהבקשה שבמירכאות, לא לפי תבנית.",
+          "כשה-ingress עונה בעצמו (אין backend זמין), שדות ה-upstream ריקים או `-`."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-hpa-pricing-api.txt",
       "format": "kubectl",
-      "description": "ה-HorizontalPodAutoscaler של pricing-api: מטריקות, conditions ו-events של scaling."
+      "description": "ה-HorizontalPodAutoscaler של pricing-api: מטריקות, conditions ו-events של scaling.",
+      "doc": {
+        "source": "`kubectl -n shop describe hpa pricing-api`, שה-on-call הריץ פעם אחת במהלך האירוע. ה-HorizontalPodAutoscaler נוצר על ידי ה-chart של pricing-api ב-Helm.",
+        "fields": [
+          {
+            "name": "Metrics",
+            "example": "resource cpu on pods (as a percentage of request): 42% / 70%",
+            "meaning": "נוכחי מול יעד; ניצול ה-CPU נמדד ביחס ל-**requests** של ה-pods, לא ל-limits; `<unknown>` אומר שאין מטריקות"
+          },
+          {
+            "name": "Min replicas / Max replicas",
+            "example": "2 / 6",
+            "meaning": "הגבולות שבתוכם ה-HPA יכול לשנות גודל"
+          },
+          {
+            "name": "Behavior",
+            "example": "Scale Up: Stabilization Window: 0 seconds",
+            "meaning": "כמה מהר מותר לו לגדול ולקטון"
+          },
+          {
+            "name": "Deployment pods",
+            "example": "4 current / 4 desired",
+            "meaning": "מספר העותקים עכשיו ומה ה-HPA רוצה"
+          },
+          {
+            "name": "Conditions",
+            "example": "ScalingActive  False  FailedGetResourceMetric",
+            "meaning": "האם הוא מצליח לחשב המלצה, ולמה לא"
+          },
+          {
+            "name": "Events",
+            "example": "Normal SuccessfulRescale 24m … New size: 6",
+            "meaning": "שינויי גודל אחרונים, בגילים יחסיים"
+          }
+        ],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "`kubectl describe` מדפיס זמנים מוחלטים באזור הזמן של הלפטופ, עם ה-offset: `Tue, 17 Nov 2026 09:54:01 +0200` הוא 07:54:01 UTC. טבלת ה-`Events:` שלו משתמשת דווקא בגילים יחסיים.",
+          "pods שעדיין אין להם מטריקות (בעלייה, לא Ready) לא נכללים בממוצע הניצול."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-nodes.txt",
       "format": "kubectl (שעות +0200)",
-      "description": "שלושת ה-worker nodes במהלך האירוע: conditions, taints, pods, requests ו-events של ה-node."
+      "description": "שלושת ה-worker nodes במהלך האירוע: conditions, taints, pods, requests ו-events של ה-node.",
+      "doc": {
+        "source": "`kubectl describe nodes` לשלושת ה-worker nodes של `prod-eu1`, שה-on-call הריץ פעם אחת במהלך האירוע. בלוק לכל node, מופרדים בשורה ריקה.",
+        "fields": [
+          {
+            "name": "Taints",
+            "example": "node.kubernetes.io/disk-pressure:NoSchedule",
+            "meaning": "taints שה-kubelet או אדמין שמו על ה-node; `<none>` אם אין"
+          },
+          {
+            "name": "Conditions",
+            "example": "DiskPressure  False  … KubeletHasNoDiskPressure",
+            "meaning": "Type, Status, LastHeartbeatTime, LastTransitionTime, Reason, Message"
+          },
+          {
+            "name": "LastTransitionTime",
+            "example": "Mon, 14 Sep 2026 10:00:41 +0200",
+            "meaning": "מתי ה-condition שינה status בפעם האחרונה (שעון הלפטופ, +0200)"
+          },
+          {
+            "name": "Capacity / Allocatable",
+            "example": "memory: 8148Mi",
+            "meaning": "גודל ה-node, ומה נשאר ל-pods אחרי שמירות המערכת"
+          },
+          {
+            "name": "Non-terminated Pods",
+            "example": "shop  cart-api-…  250m (6%) …",
+            "meaning": "ה-requests וה-limits של CPU/זיכרון של כל pod על ה-node"
+          },
+          {
+            "name": "Allocated resources",
+            "example": "memory  3270Mi (45%)  6258Mi (87%)",
+            "meaning": "סכום ה-requests וה-limits מול Allocatable; limits יכולים לעבור 100% (overcommit)"
+          },
+          {
+            "name": "Events",
+            "example": "Normal NodeReady 3m kubelet …",
+            "meaning": "events של ה-node מה-kubelet, בגילים יחסיים"
+          }
+        ],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "`kubectl describe` מדפיס זמנים מוחלטים באזור הזמן של הלפטופ, עם ה-offset: `Tue, 17 Nov 2026 09:54:01 +0200` הוא 07:54:01 UTC. טבלת ה-`Events:` שלו משתמשת דווקא בגילים יחסיים.",
+          "ה-scheduler משבץ pods לפי ה-requests שלהם; לחץ הזיכרון וה-eviction של ה-kubelet נקבעים לפי הצריכה בפועל.",
+          "טבלת `Events:` של node מכסה רק את השעה האחרונה."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-pod-pricing-api-6d5b8c7f9-bq9tz.txt",
       "format": "kubectl (שעות +0200)",
-      "description": "`kubectl describe pod pricing-api-6d5b8c7f9-bq9tz` במהלך האירוע."
+      "description": "`kubectl describe pod pricing-api-6d5b8c7f9-bq9tz` במהלך האירוע.",
+      "doc": {
+        "source": "`kubectl -n shop describe pod <pod>` ל-pod אחד של pricing-api, שה-on-call הריץ פעם אחת במהלך האירוע.",
+        "fields": [
+          {
+            "name": "Node",
+            "example": "prod-eu1-general-…/10.20.0.12",
+            "meaning": "ה-node שה-pod משובץ עליו, עם ה-IP של ה-node"
+          },
+          {
+            "name": "Start Time",
+            "example": "Tue, 17 Nov 2026 09:54:01 +0200",
+            "meaning": "מתי אובייקט ה-pod התחיל (שעון הלפטופ)"
+          },
+          {
+            "name": "Labels",
+            "example": "tier=backend",
+            "meaning": "`key=value` אחד בכל שורה"
+          },
+          {
+            "name": "Container ID",
+            "example": "containerd://d28ad5…",
+            "meaning": "ה-ID של ה-container ה**נוכחי**; כל restart מקבל ID חדש"
+          },
+          {
+            "name": "State / Last State",
+            "example": "Terminated  Reason: Error  Exit Code: 143",
+            "meaning": "המצב הנוכחי וה-termination ה**קודם** בלבד: סיבה, exit code, התחלה וסיום"
+          },
+          {
+            "name": "Exit Code",
+            "example": "\"137\" / \"143\"",
+            "meaning": "128 + signal: ‏137 = SIGKILL, ‏143 = SIGTERM"
+          },
+          {
+            "name": "Restart Count",
+            "example": "3",
+            "meaning": "restarts של ה-container הזה מכל סיבה"
+          },
+          {
+            "name": "Limits / Requests",
+            "example": "memory: 2Gi",
+            "meaning": "המשאבים מתוך ה-spec של ה-pod"
+          },
+          {
+            "name": "Liveness / Readiness",
+            "example": "http-get … delay=30s timeout=1s period=10s #failure=3",
+            "meaning": "הגדרות ה-probes כפי שה-kubelet מריץ אותם"
+          },
+          {
+            "name": "Environment",
+            "example": "JAVA_TOOL_OPTIONS: -Xmx512m …",
+            "meaning": "משתני הסביבה של ה-container"
+          },
+          {
+            "name": "Events",
+            "example": "Warning BackOff 2m (x5 over 9m) kubelet …",
+            "meaning": "events של ה-pod, בגילים יחסיים; `(xN over T)` מאחד חזרות"
+          }
+        ],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "`kubectl describe` מדפיס זמנים מוחלטים באזור הזמן של הלפטופ, עם ה-offset: `Tue, 17 Nov 2026 09:54:01 +0200` הוא 07:54:01 UTC. טבלת ה-`Events:` שלו משתמשת דווקא בגילים יחסיים.",
+          "`Last State` שומר רק את ה-termination האחרון; קודמים לו כבר לא מופיעים בתצוגה הזו.",
+          "Reason `OOMKilled` אומר שה-kernel הרג את התהליך של ה-container כי חרג מה-limit של הזיכרון של ה-container."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-pod-pricing-api-6d5b8c7f9-f2lsv.txt",
       "format": "kubectl (שעות +0200)",
-      "description": "`kubectl describe pod pricing-api-6d5b8c7f9-f2lsv` במהלך האירוע."
+      "description": "`kubectl describe pod pricing-api-6d5b8c7f9-f2lsv` במהלך האירוע.",
+      "doc": {
+        "source": "`kubectl -n shop describe pod <pod>` ל-pod שני של pricing-api, שה-on-call הריץ במהלך האירוע. אותו מבנה כמו קובץ ה-describe-pod השני.",
+        "fields": [],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "`kubectl describe` מדפיס זמנים מוחלטים באזור הזמן של הלפטופ, עם ה-offset: `Tue, 17 Nov 2026 09:54:01 +0200` הוא 07:54:01 UTC. טבלת ה-`Events:` שלו משתמשת דווקא בגילים יחסיים.",
+          "`Last State` שומר רק את ה-termination האחרון; `Restart Count` סופר restarts מכל סיבה.",
+          "exit code ‏137 = נהרג ב-SIGKILL (ה-OOM killer או ה-kubelet אחרי ה-grace period), ‏143 = SIGTERM."
+        ]
+      }
     },
     {
       "path": "kubectl/describe-svc-pricing-api.txt",
       "format": "kubectl",
-      "description": "`describe svc pricing-api`, ועוד כל ה-Services ב-shop עם ה-selectors שלהם."
+      "description": "`describe svc pricing-api`, ועוד כל ה-Services ב-shop עם ה-selectors שלהם.",
+      "doc": {
+        "source": "שתי פקודות שה-on-call הריץ במהלך האירוע: `kubectl -n shop describe svc pricing-api` ו-`kubectl -n shop get svc -o wide` (כל ה-Services ב-`shop`).",
+        "fields": [
+          {
+            "name": "Labels",
+            "example": "kustomize.toolkit.fluxcd.io/name=apps-shop",
+            "meaning": "labels על אובייקט ה-Service; אלה של `kustomize.toolkit.fluxcd.io/*` אומרים ש-Flux עשה לו apply"
+          },
+          {
+            "name": "Selector",
+            "example": "app=cart-api,tier=backend",
+            "meaning": "זוגות `key=value` מופרדים בפסיקים; pod חייב לשאת את כולם"
+          },
+          {
+            "name": "TargetPort",
+            "example": "http/TCP",
+            "meaning": "פורט ה-container (לפי שם) שאליו התעבורה הולכת"
+          },
+          {
+            "name": "Endpoints",
+            "example": "10.244.2.9:8080,10.244.3.12:8080",
+            "meaning": "כתובות ה-IP של pods במצב Ready שנבחרו כרגע; ריק אומר שאין"
+          },
+          {
+            "name": "SELECTOR (get svc)",
+            "example": "app=catalog-api,tier=backend",
+            "meaning": "ה-selector של כל Service בטבלה אחת"
+          }
+        ],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "pod הופך ל-endpoint רק אם הוא נושא את כל ה-labels של ה-selector **וגם** במצב Ready."
+        ]
+      }
     },
     {
       "path": "kubectl/get-endpoints-pricing-api.txt",
       "format": "kubectl",
-      "description": "ה-Endpoints וה-EndpointSlices של ה-Service של pricing-api בשלושה רגעים."
+      "description": "ה-Endpoints וה-EndpointSlices של ה-Service של pricing-api בשלושה רגעים.",
+      "doc": {
+        "source": "`kubectl -n shop get endpoints pricing-api` ו-`get endpointslices -l kubernetes.io/service-name=pricing-api`, שה-on-call הריץ בשלושה רגעים (לפני, במהלך ואחרי האירוע). לכל בלוק יש `date -u` משלו.",
+        "record": "pricing-api   10.244.1.20:8080,10.244.2.30:8080 + 2 more...   200d",
+        "fields": [
+          {
+            "name": "ENDPOINTS",
+            "example": "10.244.1.20:8080,… + 2 more...",
+            "meaning": "זוגות IP:port של pods במצב Ready מאחורי ה-Service; `<none>` כשאף pod לא נבחר"
+          },
+          {
+            "name": "AGE",
+            "example": "200d",
+            "meaning": "הגיל של אובייקט ה-Endpoints (הוא חי כל עוד ה-Service קיים), לא של הכתובות שבו"
+          },
+          {
+            "name": "PORTS (EndpointSlice)",
+            "example": "8080 / <unset>",
+            "meaning": "פורט היעד שנפתר; `<unset>` כשה-slice ריק"
+          }
+        ],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "kubectl מקצר רשימות ארוכות לשלוש הכתובות הראשונות ועוד `+ N more...`."
+        ]
+      }
     },
     {
       "path": "kubectl/get-events-A-wide.txt",
       "format": "kubectl (גילים יחסיים)",
-      "description": "`kubectl get events -A -o wide` בדיוק כמו שה-on-call הריץ: סדר ברירת מחדל, גילים יחסיים לזמן הצילום."
+      "description": "`kubectl get events -A -o wide` בדיוק כמו שה-on-call הריץ: סדר ברירת מחדל, גילים יחסיים לזמן הצילום.",
+      "doc": {
+        "source": "`kubectl get events -A -o wide`, שה-on-call הריץ פעם אחת לקראת סוף האירוע. התאום הטקסטואלי של `get-events-A.json`, בסדר ברירת המחדל של kubectl (לא ממוין לפי זמן).",
+        "record": "shop   3m8s   Normal   Pulled   pod/cart-api-6c9d7f5b8-abcde   spec.containers{cart-api}   kubelet, prod-eu1-general-…   Container image \"…\" already present on machine",
+        "fields": [
+          {
+            "name": "NAMESPACE",
+            "example": "shop",
+            "meaning": "ה-namespace של ה-event (`default` ל-events של node)"
+          },
+          {
+            "name": "LAST SEEN",
+            "example": "3m8s",
+            "meaning": "הגיל של המופע האחרון, יחסית ל-`date -u`"
+          },
+          {
+            "name": "TYPE",
+            "example": "\"Normal\" / \"Warning\"",
+            "meaning": "חומרה"
+          },
+          {
+            "name": "REASON",
+            "example": "\"Pulled\" / \"BackOff\" / \"Unhealthy\"",
+            "meaning": "סיבה קצרה וקריאה למכונה"
+          },
+          {
+            "name": "OBJECT",
+            "example": "pod/cart-api-…",
+            "meaning": "`kind/name` שה-event עוסק בו"
+          },
+          {
+            "name": "SUBOBJECT",
+            "example": "spec.containers{cart-api}",
+            "meaning": "חלק מהאובייקט, למשל container אחד"
+          },
+          {
+            "name": "SOURCE",
+            "example": "kubelet, prod-eu1-general-…",
+            "meaning": "הרכיב שדיווח עליו, ובמקרה של kubelet, על איזה node"
+          },
+          {
+            "name": "MESSAGE",
+            "example": "Container image … already present",
+            "meaning": "טקסט לבני אדם"
+          }
+        ],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "גילים (`AGE`, `LAST SEEN`, `21s ago`) יחסיים ל-`date -u` הזה. kubectl מעגל אותם: מתחת ל-10 דקות מקבלים דקות ושניות (`3m8s`), מעל זה דקות שלמות (`47m`), מעל יום ימים ושעות (`6d22h`).",
+          "השורות **לא** ממוינות לפי זמן. `-o wide` מוסיף SUBOBJECT ו-SOURCE אבל לא זמן מוחלט ולא מספר חזרות; שניהם נמצאים בתאום ה-JSON.",
+          "events נשמרים לשעה אחת; ישנים יותר נעלמו."
+        ]
+      }
     },
     {
       "path": "kubectl/get-events-A.json",
       "format": "JSON (UTC)",
-      "description": "אותם events כ-`-o json`, עם timestamps מוחלטים של first/last ועם counts."
+      "description": "אותם events כ-`-o json`, עם timestamps מוחלטים של first/last ועם counts.",
+      "doc": {
+        "source": "`kubectl get events -A -o json`, שה-on-call הריץ באותו רגע כמו קובץ הטקסט `-o wide`: אותם events עם timestamps מוחלטים ב-UTC. מעוצב, מפתחות ממוינים, `\"key\": value` אחד בכל שורה.",
+        "record": "{\"apiVersion\": \"v1\", \"count\": 3, \"firstTimestamp\": \"2026-11-17T07:40:02Z\", \"involvedObject\": {\"kind\": \"Pod\", \"name\": \"cart-api-…\", \"namespace\": \"shop\", …}, \"kind\": \"Event\", \"lastTimestamp\": \"2026-11-17T07:44:10Z\", \"message\": \"…\", \"reason\": \"Pulled\", \"source\": {\"component\": \"kubelet\", \"host\": \"prod-eu1-general-…\"}, \"type\": \"Normal\"}",
+        "fields": [
+          {
+            "name": "items[]",
+            "example": "344 objects",
+            "meaning": "אובייקט Event אחד לכל פריט"
+          },
+          {
+            "name": "firstTimestamp / lastTimestamp",
+            "example": "2026-11-17T07:40:02Z",
+            "meaning": "המופע הראשון והאחרון, UTC"
+          },
+          {
+            "name": "count",
+            "example": "3",
+            "meaning": "כמה פעמים אותו event חזר; חזרות מאוחדות לאובייקט אחד"
+          },
+          {
+            "name": "involvedObject.kind / .name / .namespace",
+            "example": "Pod / cart-api-… / shop",
+            "meaning": "על מה ה-event"
+          },
+          {
+            "name": "reason",
+            "example": "\"Pulled\" / \"Killing\" / \"SystemOOM\"",
+            "meaning": "סיבה קצרה; אותה קבוצה כמו REASON בקובץ הטקסט"
+          },
+          {
+            "name": "message",
+            "example": "Stopping container cart-api",
+            "meaning": "טקסט לבני אדם"
+          },
+          {
+            "name": "source.component / source.host",
+            "example": "kubelet / prod-eu1-general-…",
+            "meaning": "המדווח וה-node שלו"
+          },
+          {
+            "name": "type",
+            "example": "\"Normal\" / \"Warning\"",
+            "meaning": "חומרה; המפתח האחרון בכל event"
+          },
+          {
+            "name": "metadata.name",
+            "example": "<object>.18e8c610e3287b00",
+            "meaning": "השם של אובייקט ה-event עצמו (לא של ה-pod)"
+          }
+        ],
+        "notes": [
+          "כל הזמנים ב-UTC עם `Z`. הפריטים בסדר ברירת המחדל של kubectl, לא ממוינים לפי זמן.",
+          "המפתחות ממוינים אלפביתית, לכן `involvedObject.name` הוא ה-`name` הראשון בכל event ו-`type` הוא המפתח האחרון.",
+          "ספירת אובייקטים היא לא ספירת מופעים: מסכמים את `count`.",
+          "Kubernetes שומר events לשעה אחת; ה-kubelet לא מייצר event לכל מוות של container."
+        ]
+      }
     },
     {
       "path": "kubectl/get-pods-A.txt",
       "format": "kubectl (גילים יחסיים)",
-      "description": "כל ה-pods בקלאסטר, קרוב לסוף האירוע."
+      "description": "כל ה-pods בקלאסטר, קרוב לסוף האירוע.",
+      "doc": {
+        "source": "`kubectl get pods -A -o wide`: כל ה-pods ב-cluster, שה-on-call הריץ פעם אחת לקראת סוף האירוע.",
+        "record": "kube-system   coredns-5d78c9869d-abcde   1/1   Running   0   64d   10.244.1.2   prod-eu1-general-…   <none>   <none>",
+        "fields": [
+          {
+            "name": "NAMESPACE / NAME",
+            "example": "kube-system / coredns-…",
+            "meaning": "הזהות של ה-pod"
+          },
+          {
+            "name": "READY",
+            "example": "1/1",
+            "meaning": "containers במצב Ready / סך ה-containers"
+          },
+          {
+            "name": "STATUS",
+            "example": "\"Running\" / \"CrashLoopBackOff\" / \"Evicted\" / \"Completed\"",
+            "meaning": "ה-phase של ה-pod או הסיבה הבולטת ביותר של container"
+          },
+          {
+            "name": "RESTARTS",
+            "example": "2 (21s ago)",
+            "meaning": "restarts של ה-containers של ה-pod, מכל סיבה, ולפני כמה זמן היה האחרון"
+          },
+          {
+            "name": "AGE",
+            "example": "64d",
+            "meaning": "הגיל של אובייקט ה-pod"
+          },
+          {
+            "name": "IP / NODE",
+            "example": "10.244.1.2 / prod-eu1-general-…",
+            "meaning": "ה-IP וה-node של ה-pod; pod שפונה שומר את ה-node שרץ עליו אבל מאבד את ה-IP (`<none>`)"
+          }
+        ],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "גילים (`AGE`, `LAST SEEN`, `21s ago`) יחסיים ל-`date -u` הזה. kubectl מעגל אותם: מתחת ל-10 דקות מקבלים דקות ושניות (`3m8s`), מעל זה דקות שלמות (`47m`), מעל יום ימים ושעות (`6d22h`).",
+          "pod במצב `Evicted` נשאר ברשימה (0/1) עד שמוחקים אותו; הסיבה שלו נמצאת על ה-pod (`kubectl describe pod`) וב-events, לא כאן."
+        ]
+      }
     },
     {
       "path": "kubectl/get-pods-shop-labels.txt",
       "format": "kubectl",
-      "description": "ה-pods ב-shop עם ה-labels שלהם, ועוד ה-selector של ה-Deployment של pricing-api."
+      "description": "ה-pods ב-shop עם ה-labels שלהם, ועוד ה-selector של ה-Deployment של pricing-api.",
+      "doc": {
+        "source": "`kubectl -n shop get pods --show-labels` ועוד ה-`.spec.selector.matchLabels` של ה-Deployment של pricing-api (jsonpath), שה-on-call הריץ פעם אחת במהלך האירוע.",
+        "record": "cart-api-6c9d7f5b8-abcde   1/1   Running   0   6d23h   app=cart-api,pod-template-hash=6c9d7f5b8,tier=backend",
+        "fields": [
+          {
+            "name": "LABELS",
+            "example": "app=cart-api,pod-template-hash=6c9d7f5b8,tier=backend",
+            "meaning": "כל ה-labels של ה-pod, מופרדים בפסיקים, ממוינים לפי מפתח"
+          },
+          {
+            "name": "pod-template-hash",
+            "example": "6c9d7f5b8",
+            "meaning": "נוסף על ידי ה-Deployment; אותו hash = אותו ReplicaSet / pod template"
+          },
+          {
+            "name": "matchLabels",
+            "example": "{\"app.kubernetes.io/name\":\"cart-api\"}",
+            "meaning": "ה-labels שבעזרתם ה-Deployment מחזיק את ה-pods שלו (בלי קשר ל-selector של Service כלשהו)"
+          }
+        ],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "גילים (`AGE`, `LAST SEEN`, `21s ago`) יחסיים ל-`date -u` הזה. kubectl מעגל אותם: מתחת ל-10 דקות מקבלים דקות ושניות (`3m8s`), מעל זה דקות שלמות (`47m`), מעל יום ימים ושעות (`6d22h`).",
+          "ה-selector של ה-Deployment וה-selector של Service הם דברים נפרדים ולא חייבים להתאים זה לזה."
+        ]
+      }
     },
     {
       "path": "kubectl/get-pods-shop-snapshots.txt",
       "format": "kubectl (גילים יחסיים)",
-      "description": "`kubectl -n shop get pods -o wide`, הורץ שבע פעמים, מרגע לפני הדיפלוי ועד אחרי התיקון."
+      "description": "`kubectl -n shop get pods -o wide`, הורץ שבע פעמים, מרגע לפני הדיפלוי ועד אחרי התיקון.",
+      "doc": {
+        "source": "`kubectl -n shop get pods -o wide`, שה-on-call הריץ שבע פעמים במהלך האירוע. כל ריצה היא בלוק אחד עם `date -u` משלו.",
+        "record": "cart-api-6c9d7f5b8-abcde   1/1   Running   0   6d22h   10.244.2.9   prod-eu1-general-…   <none>   <none>",
+        "fields": [
+          {
+            "name": "NAME",
+            "example": "cart-api-6c9d7f5b8-abcde",
+            "meaning": "`<deployment>-<pod-template-hash>-<random>`"
+          },
+          {
+            "name": "READY",
+            "example": "1/1",
+            "meaning": "containers במצב Ready / סך הכל"
+          },
+          {
+            "name": "STATUS",
+            "example": "\"Running\" / \"OOMKilled\" / \"CrashLoopBackOff\" / \"Pending\"",
+            "meaning": "מה ש-kubectl מחשיב הכי מעיד ברגע זה; `OOMKilled` או `Error` מופיעים רק לזמן קצר אחרי מוות"
+          },
+          {
+            "name": "RESTARTS",
+            "example": "1 (21s ago)",
+            "meaning": "סך ה-restarts (מכל סיבה) והגיל של האחרון"
+          },
+          {
+            "name": "AGE",
+            "example": "3m8s",
+            "meaning": "הגיל של ה-pod"
+          },
+          {
+            "name": "NODE",
+            "example": "prod-eu1-general-…",
+            "meaning": "איפה הוא רץ"
+          }
+        ],
+        "notes": [
+          "הבלוק מתחיל ב-`$ date -u` שה-on-call הריץ רגע לפני הפקודה: זה רגע ה-UTC שהפלט מתאר.",
+          "גילים (`AGE`, `LAST SEEN`, `21s ago`) יחסיים ל-`date -u` הזה. kubectl מעגל אותם: מתחת ל-10 דקות מקבלים דקות ושניות (`3m8s`), מעל זה דקות שלמות (`47m`), מעל יום ימים ושעות (`6d22h`).",
+          "snapshot מראה רק מה שהיה נכון באותו רגע; משהו שקרה בין שני snapshots מופיע רק דרך מונים וגילים."
+        ]
+      }
     },
     {
       "path": "logs/pricing-api-6d5b8c7f9-bq9tz.log",
       "format": "לוג Spring Boot (UTC)",
-      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-bq9tz`: ה-container הנוכחי."
+      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-bq9tz`: ה-container הנוכחי.",
+      "doc": {
+        "source": "`kubectl -n shop logs <pod>`: ה-stdout של ה-container ה**נוכחי** של pricing-api ב-pod הזה, כפי ש-Spring Boot ‏(Java 21) כותב אותו. בבעלות צוות ה-pricing.",
+        "record": "2026-11-17T08:37:30.568Z  INFO 1 --- [pricing-api] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)",
+        "fields": [
+          {
+            "name": "timestamp",
+            "example": "2026-11-17T08:37:30.568Z",
+            "meaning": "UTC, דיוק של מילישניות"
+          },
+          {
+            "name": "level",
+            "example": "\"INFO\" / \"WARN\" / \"ERROR\"",
+            "meaning": "רמת הלוג"
+          },
+          {
+            "name": "pid",
+            "example": "1",
+            "meaning": "מזהה תהליך ה-JVM בתוך ה-container (תמיד 1)"
+          },
+          {
+            "name": "[app] [thread]",
+            "example": "[pricing-api] [ catalog-loader]",
+            "meaning": "שם האפליקציה וה-thread"
+          },
+          {
+            "name": "logger",
+            "example": "c.l.pricing.catalog.CatalogCache",
+            "meaning": "שם המחלקה המקוצר"
+          },
+          {
+            "name": "runtime: line",
+            "example": "availableProcessors=2 maxHeap=512m cgroupMemoryLimitBytes=2147483648",
+            "meaning": "נרשם פעם אחת בעלייה: ה-CPUs שה-JVM רואה, ה-heap המקסימלי, וה-limit של זיכרון ה-container ב-**bytes**"
+          },
+          {
+            "name": "heapUsed",
+            "example": "heapUsed=282m",
+            "meaning": "ה-Java heap שבשימוש באותו רגע, MiB"
+          }
+        ],
+        "notes": [
+          "הזמנים ב-UTC (`Z`).",
+          "`maxHeap` הוא רק ה-Java heap; התהליך משתמש גם ב-metaspace, threads וזיכרון native מעבר לו.",
+          "container חדש מתחיל לוג חדש; הפלט של ה-container הקודם נמצא ב-`.previous.log` המתאים."
+        ]
+      }
     },
     {
       "path": "logs/pricing-api-6d5b8c7f9-bq9tz.previous.log",
       "format": "לוג Spring Boot (UTC)",
-      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-bq9tz --previous`: ה-container הקודם (שהסתיים)."
+      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-bq9tz --previous`: ה-container הקודם (שהסתיים).",
+      "doc": {
+        "source": "`kubectl -n shop logs <pod> --previous`: ה-stdout של ה-container שרץ ב-pod הזה **לפני** הנוכחי. אותו פורמט Spring Boot כמו הלוג הנוכחי.",
+        "record": "2026-11-17T08:32:03.165Z  INFO 1 --- [pricing-api] [      metrics-1] c.l.pricing.metrics.TrafficReporter      : quote requests last 60s: 0, heapUsed=654m",
+        "fields": [],
+        "notes": [
+          "הזמנים ב-UTC (`Z`).",
+          "נשמר רק ה-container הקודם האחד; ישנים יותר נעלמו.",
+          "תהליך שנהרג ב-SIGKILL לא רושם כלום כשהוא מת: הלוג פשוט נעצר. SIGTERM מסודר בדרך כלל רושם shutdown."
+        ]
+      }
     },
     {
       "path": "logs/pricing-api-6d5b8c7f9-f2lsv.previous.log",
       "format": "לוג Spring Boot (UTC)",
-      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-f2lsv --previous`: ה-container הקודם (שהסתיים)."
+      "description": "`kubectl -n shop logs pricing-api-6d5b8c7f9-f2lsv --previous`: ה-container הקודם (שהסתיים).",
+      "doc": {
+        "source": "`kubectl -n shop logs <pod> --previous` ל-pod אחר של pricing-api: ה-container שלפני הנוכחי. אותו פורמט Spring Boot.",
+        "fields": [],
+        "notes": [
+          "הזמנים ב-UTC (`Z`).",
+          "לוג שנגמר בלי שורת shutdown נהרג, לא נעצר."
+        ]
+      }
     },
     {
       "path": "metrics/hpa-pricing-api.csv",
       "format": "CSV (epoch)",
-      "description": "מצב ה-HPA כל 15 שניות: replicas, pods מוכנים, ניצול CPU כאחוז מה-request."
+      "description": "מצב ה-HPA כל 15 שניות: replicas, pods מוכנים, ניצול CPU כאחוז מה-request.",
+      "doc": {
+        "source": "ייצוא מה-Prometheus של ה-platform (kube-state-metrics ו-metrics-server דרך ה-status של ה-HPA) עבור ה-HPA של pricing-api, שורה כל 15 שניות.",
+        "record": "1794900600,4,4,4,42,4",
+        "fields": [
+          {
+            "name": "ts_epoch",
+            "example": "1794900600",
+            "meaning": "Unix epoch seconds ‏(UTC)"
+          },
+          {
+            "name": "spec_replicas",
+            "example": "4",
+            "meaning": "מספר העותקים שה-Deployment מוגדר אליו"
+          },
+          {
+            "name": "desired_replicas",
+            "example": "4",
+            "meaning": "מה שה-HPA רוצה כרגע"
+          },
+          {
+            "name": "ready_pods",
+            "example": "4",
+            "meaning": "pods במצב Ready באותו רגע"
+          },
+          {
+            "name": "cpu_utilization_pct",
+            "example": "42",
+            "meaning": "CPU ממוצע כאחוז מה-**requests**, על pods שיש להם מטריקות"
+          },
+          {
+            "name": "pods_with_metrics",
+            "example": "4",
+            "meaning": "על כמה pods הממוצע מחושב"
+          }
+        ],
+        "notes": [
+          "ממירים את `ts_epoch` עם `date -u -d @<epoch>`; ביום יש 86400 שניות.",
+          "אחוז מה-requests יכול לעבור 100 כשה-request קטן."
+        ]
+      }
     },
     {
       "path": "metrics/node-memory.csv",
       "format": "CSV (epoch)",
-      "description": "זיכרון working set וזיכרון פנוי לכל node כל 15 שניות, עם סף ה-eviction."
+      "description": "זיכרון working set וזיכרון פנוי לכל node כל 15 שניות, עם סף ה-eviction.",
+      "doc": {
+        "source": "ייצוא מה-Prometheus של ה-platform ‏(cAdvisor / kubelet summary) לשלושת ה-worker nodes, שורה לכל node כל 15 שניות.",
+        "record": "1794900600,prod-eu1-general-6b4f-xxxx,5060,2875,500",
+        "fields": [
+          {
+            "name": "ts_epoch",
+            "example": "1794900600",
+            "meaning": "Unix epoch seconds ‏(UTC); שלוש שורות חולקות כל timestamp"
+          },
+          {
+            "name": "node",
+            "example": "prod-eu1-general-…",
+            "meaning": "שם ה-node"
+          },
+          {
+            "name": "memory_working_set_mib",
+            "example": "5060",
+            "meaning": "זיכרון בשימוש שלא ניתן לפנות בקלות, MiB"
+          },
+          {
+            "name": "memory_available_mib",
+            "example": "2875",
+            "meaning": "מה שה-kubelet מחשיב כזמין, MiB"
+          },
+          {
+            "name": "eviction_threshold_mib",
+            "example": "500",
+            "meaning": "סף ה-eviction הקשיח של ה-kubelet `memory.available<…`, MiB"
+          }
+        ],
+        "notes": [
+          "ה-kubelet מתחיל לפנות pods כש-`memory_available_mib` יורד מתחת ל-`eviction_threshold_mib`.",
+          "כל ערכי הזיכרון ב-MiB ‏(1024×1024 bytes)."
+        ]
+      }
     },
     {
       "path": "nodes/prod-eu1-general-6b4f-k2m9.journal.log",
       "format": "syslog + klog (UTC)",
-      "description": "ה-journal של ה-kernel, ה-kubelet וה-containerd ב-node `prod-eu1-general-6b4f-k2m9`."
+      "description": "ה-journal של ה-kernel, ה-kubelet וה-containerd ב-node `prod-eu1-general-6b4f-k2m9`.",
+      "doc": {
+        "source": "`journalctl -k -u kubelet -u containerd` (ועוד systemd ו-chronyd) מ-worker node אחד, שצוות ה-platform ייצא. קובץ לכל node; כל אחד מכסה את אותו חלון זמן. שורות kernel, kubelet ו-containerd משולבות בסדר כרונולוגי.",
+        "record": "Nov 17 03:04:12 prod-eu1-general-6b4f-xxxx kubelet[2231]: I1117 03:04:12.681119    2231 image_gc_manager.go:383] \"Image garbage collection succeeded\"",
+        "fields": [
+          {
+            "name": "syslog prefix",
+            "example": "Nov 17 03:04:12 <node> kubelet[2231]:",
+            "meaning": "זמן UTC (בלי שנה ובלי אזור זמן), host, process[pid]"
+          },
+          {
+            "name": "klog prefix",
+            "example": "I1117 03:04:12.681119    2231 kubelet.go:2563]",
+            "meaning": "רמה I/W/E, `MMDD`, זמן UTC עם מיקרו-שניות, pid, קובץ מקור:שורה"
+          },
+          {
+            "name": "kubelet structured fields",
+            "example": "pod=\"ns/name\" probe=\"readiness\"",
+            "meaning": "זוגות `key=\"value\"` אחרי ההודעה שבמירכאות"
+          },
+          {
+            "name": "SyncLoop (PLEG) event",
+            "example": "event={\"ID\":\"<pod uid>\",\"Type\":\"ContainerDied\",\"Data\":\"<container id>\"}",
+            "meaning": "אירוע במחזור החיים של pod: ‏`ContainerStarted` / `ContainerDied`, עם ה-UID של ה-pod וה-container ID בן 64 תווי hex"
+          },
+          {
+            "name": "kernel: <proc> invoked oom-killer",
+            "example": "envoy invoked oom-killer: gfp_mask=…, oom_score_adj=999",
+            "meaning": "השורה הראשונה בדוח OOM של ה-kernel"
+          },
+          {
+            "name": "kernel: memory: usage …kB, limit …kB",
+            "example": "memory: usage 409600kB, limit 409600kB, failcnt 12",
+            "meaning": "השימוש וה-limit של הזיכרון של ה-cgroup, ב-KiB"
+          },
+          {
+            "name": "kernel: oom-kill:constraint=…",
+            "example": "…,oom_memcg=/kubepods.slice/…-pod<uid>.slice/cri-containerd-<container id>.scope,task=envoy,pid=4127",
+            "meaning": "איזה cgroup חרג מה-limit שלו: ה-UID של ה-pod (עם `_` במקום `-`) וה-container ID"
+          },
+          {
+            "name": "kernel: Memory cgroup out of memory: Killed process",
+            "example": "Killed process 4127 (envoy) total-vm:…kB, anon-rss:…kB",
+            "meaning": "התהליך שה-kernel הרג: pid, שם וזיכרון, KiB"
+          },
+          {
+            "name": "eviction_manager",
+            "example": "\"Eviction manager: attempting to reclaim\" resourceName=\"ephemeral-storage\"",
+            "meaning": "eviction של ה-kubelet בגלל לחץ על ה-node: איזה משאב, דירוג, איזה pod"
+          }
+        ],
+        "notes": [
+          "כל הזמנים ב-UTC. ל-prefix של syslog אין שנה או אזור זמן; השורות ממוינות נכון בתוך יום אחד.",
+          "OOM kill של ה-kernel הוא בלוק שורות באותה שנייה: ‏`invoked oom-killer`, ‏`memory:`, ‏`swap:`, ‏`oom-kill:`, ‏`Killed process`. בלוק אחד = kill אחד.",
+          "ה-kernel מכיר cgroups, container IDs ושמות תהליכים, אף פעם לא שמות של pods; שורות ה-PLEG של ה-kubelet מציינות את ה-pod ונושאות את אותו container ID.",
+          "שם התהליך הוא שם הבינארי (`java`, `envoy`…), ומשותף לכל workload שבנוי עליו.",
+          "מספרי הזיכרון של ה-kernel ב-kB, שכאן פירושו KiB ‏(1024 bytes).",
+          "כל node רושם רק מה שקרה עליו."
+        ]
+      }
     },
     {
       "path": "nodes/prod-eu1-general-6b4f-r7tq.journal.log",
       "format": "syslog + klog (UTC)",
-      "description": "ה-journal של ה-kernel, ה-kubelet וה-containerd ב-node `prod-eu1-general-6b4f-r7tq`."
+      "description": "ה-journal של ה-kernel, ה-kubelet וה-containerd ב-node `prod-eu1-general-6b4f-r7tq`.",
+      "doc": {
+        "source": "`journalctl -k -u kubelet -u containerd` (ועוד systemd ו-chronyd) מ-worker node אחד, שצוות ה-platform ייצא. קובץ לכל node; כל אחד מכסה את אותו חלון זמן. שורות kernel, kubelet ו-containerd משולבות בסדר כרונולוגי.",
+        "record": "Nov 17 03:04:12 prod-eu1-general-6b4f-xxxx kubelet[2231]: I1117 03:04:12.681119    2231 image_gc_manager.go:383] \"Image garbage collection succeeded\"",
+        "fields": [
+          {
+            "name": "syslog prefix",
+            "example": "Nov 17 03:04:12 <node> kubelet[2231]:",
+            "meaning": "זמן UTC (בלי שנה ובלי אזור זמן), host, process[pid]"
+          },
+          {
+            "name": "klog prefix",
+            "example": "I1117 03:04:12.681119    2231 kubelet.go:2563]",
+            "meaning": "רמה I/W/E, `MMDD`, זמן UTC עם מיקרו-שניות, pid, קובץ מקור:שורה"
+          },
+          {
+            "name": "kubelet structured fields",
+            "example": "pod=\"ns/name\" probe=\"readiness\"",
+            "meaning": "זוגות `key=\"value\"` אחרי ההודעה שבמירכאות"
+          },
+          {
+            "name": "SyncLoop (PLEG) event",
+            "example": "event={\"ID\":\"<pod uid>\",\"Type\":\"ContainerDied\",\"Data\":\"<container id>\"}",
+            "meaning": "אירוע במחזור החיים של pod: ‏`ContainerStarted` / `ContainerDied`, עם ה-UID של ה-pod וה-container ID בן 64 תווי hex"
+          },
+          {
+            "name": "kernel: <proc> invoked oom-killer",
+            "example": "envoy invoked oom-killer: gfp_mask=…, oom_score_adj=999",
+            "meaning": "השורה הראשונה בדוח OOM של ה-kernel"
+          },
+          {
+            "name": "kernel: memory: usage …kB, limit …kB",
+            "example": "memory: usage 409600kB, limit 409600kB, failcnt 12",
+            "meaning": "השימוש וה-limit של הזיכרון של ה-cgroup, ב-KiB"
+          },
+          {
+            "name": "kernel: oom-kill:constraint=…",
+            "example": "…,oom_memcg=/kubepods.slice/…-pod<uid>.slice/cri-containerd-<container id>.scope,task=envoy,pid=4127",
+            "meaning": "איזה cgroup חרג מה-limit שלו: ה-UID של ה-pod (עם `_` במקום `-`) וה-container ID"
+          },
+          {
+            "name": "kernel: Memory cgroup out of memory: Killed process",
+            "example": "Killed process 4127 (envoy) total-vm:…kB, anon-rss:…kB",
+            "meaning": "התהליך שה-kernel הרג: pid, שם וזיכרון, KiB"
+          },
+          {
+            "name": "eviction_manager",
+            "example": "\"Eviction manager: attempting to reclaim\" resourceName=\"ephemeral-storage\"",
+            "meaning": "eviction של ה-kubelet בגלל לחץ על ה-node: איזה משאב, דירוג, איזה pod"
+          }
+        ],
+        "notes": [
+          "כל הזמנים ב-UTC. ל-prefix של syslog אין שנה או אזור זמן; השורות ממוינות נכון בתוך יום אחד.",
+          "OOM kill של ה-kernel הוא בלוק שורות באותה שנייה: ‏`invoked oom-killer`, ‏`memory:`, ‏`swap:`, ‏`oom-kill:`, ‏`Killed process`. בלוק אחד = kill אחד.",
+          "ה-kernel מכיר cgroups, container IDs ושמות תהליכים, אף פעם לא שמות של pods; שורות ה-PLEG של ה-kubelet מציינות את ה-pod ונושאות את אותו container ID.",
+          "שם התהליך הוא שם הבינארי (`java`, `envoy`…), ומשותף לכל workload שבנוי עליו.",
+          "מספרי הזיכרון של ה-kernel ב-kB, שכאן פירושו KiB ‏(1024 bytes).",
+          "כל node רושם רק מה שקרה עליו."
+        ]
+      }
     },
     {
       "path": "nodes/prod-eu1-general-6b4f-w3zx.journal.log",
       "format": "syslog + klog (UTC)",
-      "description": "ה-journal של ה-kernel, ה-kubelet וה-containerd ב-node `prod-eu1-general-6b4f-w3zx`."
+      "description": "ה-journal של ה-kernel, ה-kubelet וה-containerd ב-node `prod-eu1-general-6b4f-w3zx`.",
+      "doc": {
+        "source": "`journalctl -k -u kubelet -u containerd` (ועוד systemd ו-chronyd) מ-worker node אחד, שצוות ה-platform ייצא. קובץ לכל node; כל אחד מכסה את אותו חלון זמן. שורות kernel, kubelet ו-containerd משולבות בסדר כרונולוגי.",
+        "record": "Nov 17 03:04:12 prod-eu1-general-6b4f-xxxx kubelet[2231]: I1117 03:04:12.681119    2231 image_gc_manager.go:383] \"Image garbage collection succeeded\"",
+        "fields": [
+          {
+            "name": "syslog prefix",
+            "example": "Nov 17 03:04:12 <node> kubelet[2231]:",
+            "meaning": "זמן UTC (בלי שנה ובלי אזור זמן), host, process[pid]"
+          },
+          {
+            "name": "klog prefix",
+            "example": "I1117 03:04:12.681119    2231 kubelet.go:2563]",
+            "meaning": "רמה I/W/E, `MMDD`, זמן UTC עם מיקרו-שניות, pid, קובץ מקור:שורה"
+          },
+          {
+            "name": "kubelet structured fields",
+            "example": "pod=\"ns/name\" probe=\"readiness\"",
+            "meaning": "זוגות `key=\"value\"` אחרי ההודעה שבמירכאות"
+          },
+          {
+            "name": "SyncLoop (PLEG) event",
+            "example": "event={\"ID\":\"<pod uid>\",\"Type\":\"ContainerDied\",\"Data\":\"<container id>\"}",
+            "meaning": "אירוע במחזור החיים של pod: ‏`ContainerStarted` / `ContainerDied`, עם ה-UID של ה-pod וה-container ID בן 64 תווי hex"
+          },
+          {
+            "name": "kernel: <proc> invoked oom-killer",
+            "example": "envoy invoked oom-killer: gfp_mask=…, oom_score_adj=999",
+            "meaning": "השורה הראשונה בדוח OOM של ה-kernel"
+          },
+          {
+            "name": "kernel: memory: usage …kB, limit …kB",
+            "example": "memory: usage 409600kB, limit 409600kB, failcnt 12",
+            "meaning": "השימוש וה-limit של הזיכרון של ה-cgroup, ב-KiB"
+          },
+          {
+            "name": "kernel: oom-kill:constraint=…",
+            "example": "…,oom_memcg=/kubepods.slice/…-pod<uid>.slice/cri-containerd-<container id>.scope,task=envoy,pid=4127",
+            "meaning": "איזה cgroup חרג מה-limit שלו: ה-UID של ה-pod (עם `_` במקום `-`) וה-container ID"
+          },
+          {
+            "name": "kernel: Memory cgroup out of memory: Killed process",
+            "example": "Killed process 4127 (envoy) total-vm:…kB, anon-rss:…kB",
+            "meaning": "התהליך שה-kernel הרג: pid, שם וזיכרון, KiB"
+          },
+          {
+            "name": "eviction_manager",
+            "example": "\"Eviction manager: attempting to reclaim\" resourceName=\"ephemeral-storage\"",
+            "meaning": "eviction של ה-kubelet בגלל לחץ על ה-node: איזה משאב, דירוג, איזה pod"
+          }
+        ],
+        "notes": [
+          "כל הזמנים ב-UTC. ל-prefix של syslog אין שנה או אזור זמן; השורות ממוינות נכון בתוך יום אחד.",
+          "OOM kill של ה-kernel הוא בלוק שורות באותה שנייה: ‏`invoked oom-killer`, ‏`memory:`, ‏`swap:`, ‏`oom-kill:`, ‏`Killed process`. בלוק אחד = kill אחד.",
+          "ה-kernel מכיר cgroups, container IDs ושמות תהליכים, אף פעם לא שמות של pods; שורות ה-PLEG של ה-kubelet מציינות את ה-pod ונושאות את אותו container ID.",
+          "שם התהליך הוא שם הבינארי (`java`, `envoy`…), ומשותף לכל workload שבנוי עליו.",
+          "מספרי הזיכרון של ה-kernel ב-kB, שכאן פירושו KiB ‏(1024 bytes).",
+          "כל node רושם רק מה שקרה עליו."
+        ]
+      }
     }
   ],
   "rules": [
@@ -192,7 +1276,7 @@
           "אין ב-Kubernetes event בשם `OOMKilled`: ה-kernel הורג, וה-kubelet רק מגלה את זה אחר כך",
           "לכל node יש journal משלו (UTC): השוו את שלושתם",
           "שורת `oom-kill:` של ה-kernel מציינת container ID, לא pod",
-          "`describe` שומר רק את ה-termination *האחרון*, והגילים ב-`get pods` הם יחסיים"
+          "כל תצוגה של kubectl זוכרת רק חלק מהסיפור: חשבו מה כל אחת מהן שוכחת"
         ],
         "tools": [
           "journal-oom",
@@ -232,9 +1316,9 @@
         "name": "מה השתנה?",
         "goal": "זהו את ה-commit ב-GitOps שמאחורי ה-revision של Helm שרץ כשה-OOM kills התחילו.",
         "lookFor": [
-          "`helm history` מדפיס את השעון המקומי של הלפטופ (UTC+02:00), בלי אזור זמן",
+          "העבירו את כל המקורות לשעון אחד לפני שאתם משווים ביניהם",
           "איזה revision היה live בזמן שמצאתם בשלב 1?",
-          "הלוגים של Flux (UTC) קושרים כל apply ל-revision מסוג `main@sha1:`",
+          "Flux הוא הגשר בין commit ב-git לבין upgrade של Helm",
           "ה-tag של ה-image לא השתנה. אז מה כן?"
         ],
         "tools": [
@@ -276,7 +1360,7 @@
         "goal": "מצאו את ה-memory limit שאיתו רצו בפועל ה-containers שנהרגו ב-OOM.",
         "lookFor": [
           "Limits ו-Requests הם מספרים שונים, ורק אחד מהם יגרום לכם OOM kill",
-          "ה-kernel מדפיס את ה-usage וה-limit של ה-cgroup ב-kB בכל OOM kill",
+          "ה-kernel וה-JVM רואים כל אחד את ה-limit מהצד שלו",
           "השוו את ה-`-Xmx` של ה-JVM ל-limit של ה-container"
         ],
         "tools": [
@@ -357,7 +1441,7 @@
         "goal": "תנו את שם ה-pod של צוות אחר שה-kubelet פינה (evicted) כשלאחד ה-nodes נגמר הזיכרון.",
         "lookFor": [
           "אחד ה-nodes דיווח על condition של `MemoryPressure`",
-          "ב-`kubectl get pods -A` יש יותר מ-pod אחד במצב `Evicted`: בדקו *למה* ו*איפה* כל אחד פונה",
+          "לא לכל eviction ב-cluster יש אותה סיבה: eviction מתעד למה ואיפה",
           "הודעת ה-eviction אומרת איזה משאב אזל",
           "ה-scheduler משבץ pods לפי ה-requests, אבל לחץ זיכרון נוצר ממה שהם צורכים בפועל"
         ],
@@ -401,7 +1485,7 @@
           "RESTARTS סופר כל restart: OOM kills **וגם** kills של liveness probe",
           "לא כל OOM kill ב-journals שייך ל-pricing-api",
           "הסתכלו על שלושת ה-nodes",
-          "כל kill הוא שורת `oom-kill:` אחת של ה-kernel עם container ID"
+          "ספרו kills, לא restarts ולא שורות לוג"
         ],
         "tools": [
           "journal-oom",
@@ -682,7 +1766,7 @@
           "title": "לקרוא diff של commit אחד",
           "command": "sed -n '/^commit 0599684/,/^commit /p' gitops/git-log-p.txt",
           "syntax": "sed -n '/^commit <sha-prefix>/,/^commit /p' <git-log-file>",
-          "explain": "מדפיס מהכותרת של ה-commit ועד ה-commit הבא. `0599684` הוא ה-commit החדש ביותר (התיקון); החליפו אותו בתחילת כל SHA מהרשימה למעלה.",
+          "explain": "מדפיס מהכותרת של ה-commit ועד ה-commit הבא. `0599684` הוא פשוט ה-commit החדש ביותר; החליפו אותו בתחילת כל SHA מהרשימה למעלה.",
           "powershell": "$l = Get-Content gitops\\git-log-p.txt; $i = ($l | Select-String '^commit 0599684').LineNumber; $l[($i - 1)..($i + 80)]",
           "syntaxPowershell": "$l = Get-Content <git-log-file>; $i = ($l | Select-String '^commit <sha-prefix>').LineNumber; $l[($i - 1)..($i + <n>)]"
         },

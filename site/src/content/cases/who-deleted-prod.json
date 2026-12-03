@@ -32,82 +32,1109 @@
     {
       "path": "README_FIRST.txt",
       "format": "text",
-      "description": "Briefing from the incident lead, the file list, time-zone notes and a short AWS glossary. Start here."
+      "description": "Briefing from the incident lead, the file list, time-zone notes and a short AWS glossary. Start here.",
+      "doc": {
+        "source": "Written by the incident lead on 19 Nov 2026 when the evidence pack was assembled for IR-0917. Plain text, sections underlined with `---`.",
+        "fields": [
+          {
+            "name": "WHAT'S IN THE PACK",
+            "example": "`path   description`",
+            "meaning": "Every file in the pack with a one-line description."
+          },
+          {
+            "name": "TIME ZONES AND FORMATS",
+            "example": "`waf/access.log   … -0500 = US Eastern`",
+            "meaning": "The clock and timestamp format of each source, and the window each one covers."
+          },
+          {
+            "name": "GLOSSARY FOR THE AWS-CURIOUS",
+            "example": "`IMDS`, `ASIA...`, `AKIA...`, `Session`",
+            "meaning": "Short definitions of the AWS terms used in the pack."
+          },
+          {
+            "name": "TIPS",
+            "example": "`- …`",
+            "meaning": "General advice from the incident lead."
+          }
+        ],
+        "notes": [
+          "The story at the top is what the team knew on the morning of 19 Nov, including the channel's theories; it is a briefing, not a finding.",
+          "Every IP address, account id and key in the pack is fictional (documentation ranges and `EXAMPLE` keys)."
+        ]
+      }
     },
     {
       "path": "waf/access.log",
       "format": "nginx log (EST, -0500)",
-      "description": "Every request through the edge WAF / reverse proxy: client IP, request, status, bytes, user agent, the `upstream=` nginx connected to and the WAF verdict."
+      "description": "Every request through the edge WAF / reverse proxy: client IP, request, status, bytes, user agent, the `upstream=` nginx connected to and the WAF verdict.",
+      "doc": {
+        "source": "Written by **nginx 1.26 + ModSecurity v3** on the edge WAF / reverse proxy `edge-waf-01`, with the custom `log_format edge` defined in `waf/edge-waf.conf`. One line per request that reached the edge, including requests the WAF blocked. Shipped to S3 every 10 minutes by the platform team's log shipper; this export covers 17 Nov 17:00 to 18 Nov 03:00 **US Eastern**.",
+        "record": "192.0.2.50 - - [17/Nov/2026:17:19:08 -0500] \"GET / HTTP/1.1\" 200 19321 \"-\" \"Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) …\" host=edge.fernhill.example upstream=10.20.2.40:8080 rt=0.035 waf=pass rule=- rid=b4bc40ad8e7afe269a35a8df1ef620ba",
+        "fields": [
+          {
+            "name": "`$remote_addr`",
+            "example": "`192.0.2.50`",
+            "meaning": "Client IP that opened the TCP connection to the edge."
+          },
+          {
+            "name": "`$remote_user`",
+            "example": "`-`",
+            "meaning": "HTTP basic-auth user; always `-` here. The `-` before it is a fixed placeholder."
+          },
+          {
+            "name": "`[$time_local]`",
+            "example": "`[17/Nov/2026:17:19:08 -0500]`",
+            "meaning": "When the request **finished**, on the host clock (America/New_York, `-0500` in November)."
+          },
+          {
+            "name": "`\"$request\"`",
+            "example": "`\"GET /api/v1/accounts/me HTTP/1.1\"`",
+            "meaning": "Method, URI with query string exactly as the client sent it (still URL-encoded), protocol."
+          },
+          {
+            "name": "`$status`",
+            "example": "`200`, `304`, `401`, `403`, `404`, `502`",
+            "meaning": "HTTP status sent to the client."
+          },
+          {
+            "name": "`$body_bytes_sent`",
+            "example": "`19321`",
+            "meaning": "Response body bytes sent to the client, excluding headers."
+          },
+          {
+            "name": "`\"$http_referer\"`",
+            "example": "`\"-\"`, `\"https://edge.fernhill.example/\"`",
+            "meaning": "Referer header, `\"-\"` if none."
+          },
+          {
+            "name": "`\"$http_user_agent\"`",
+            "example": "`\"Mozilla/5.0 (…)\"`, `\"curl/8.5.0\"`",
+            "meaning": "User-Agent header as sent by the client; contains spaces."
+          },
+          {
+            "name": "`host=`",
+            "example": "`host=edge.fernhill.example`",
+            "meaning": "The Host header of the request."
+          },
+          {
+            "name": "`upstream=`",
+            "example": "`upstream=10.20.2.40:8080`, `upstream=-`",
+            "meaning": "The `ip:port` nginx actually connected to for this request after resolving the route's target; `-` = nginx connected to nothing."
+          },
+          {
+            "name": "`rt=`",
+            "example": "`rt=0.035`",
+            "meaning": "Request time in **seconds**, from the first client byte to the last byte sent."
+          },
+          {
+            "name": "`waf=`",
+            "example": "`waf=pass` / `waf=block`",
+            "meaning": "ModSecurity's verdict."
+          },
+          {
+            "name": "`rule=`",
+            "example": "`rule=-`, `rule=<id>`",
+            "meaning": "Id of the rule that blocked the request (CRS or custom), `-` when it passed."
+          },
+          {
+            "name": "`rid=`",
+            "example": "`rid=b4bc40ad…`",
+            "meaning": "nginx `$request_id`, 32 hex characters, unique per request."
+          }
+        ],
+        "notes": [
+          "Times are **US Eastern (UTC-05:00)**: add five hours for UTC, and remember that late evening in New York is already the next day in UTC.",
+          "Lines are in the order requests finished, which is close to but not exactly the order they started.",
+          "The user agent contains spaces, so whitespace field numbers (`$1`, `$2`, …) are only reliable up to the status and byte count; match `key=value` fields after it by name.",
+          "A request ModSecurity blocks gets a `403` from the WAF itself and is never proxied.",
+          "The URI is logged as received: percent-encoded characters (`%3A`, `%2F`) are not decoded."
+        ]
+      }
     },
     {
       "path": "waf/edge-waf.conf",
       "format": "nginx config",
-      "description": "The WAF's `log_format`, its custom ModSecurity rules and its routes. Read it to understand each log field."
+      "description": "The WAF's `log_format`, its custom ModSecurity rules and its routes. Read it to understand each log field.",
+      "doc": {
+        "source": "The nginx site config of `edge-waf-01` (`/etc/nginx/conf.d/edge-waf.conf`), owned by the platform team and exported on 19 Nov 2026. The host runs nginx 1.26 with the ModSecurity v3 connector and the OWASP Core Rule Set (CRS).",
+        "record": "log_format edge '$remote_addr - $remote_user [$time_local] \"$request\" $status $body_bytes_sent ' …;",
+        "fields": [
+          {
+            "name": "`log_format edge`",
+            "example": "`'$remote_addr - … rid=$request_id'`",
+            "meaning": "Defines every field of `waf/access.log`, in order. The `#` comments under it explain the custom variables."
+          },
+          {
+            "name": "`modsecurity_rules`",
+            "example": "`Include …/crs/rules/*.conf`, `SecRule …`",
+            "meaning": "The CRS includes, followed by Fernhill's custom rules. Each `SecRule` = variable to inspect, operator, then actions (`id`, `phase`, `deny`, `status`, `msg`)."
+          },
+          {
+            "name": "`server { … }`",
+            "example": "`listen 443 ssl http2;`",
+            "meaning": "The virtual host for `edge.fernhill.example`."
+          },
+          {
+            "name": "`location … { proxy_pass …; }`",
+            "example": "`location /static/ { proxy_pass http://static_tier; }`",
+            "meaning": "Routes: which URI prefix is forwarded to which upstream."
+          }
+        ],
+        "notes": [
+          "Host clock is America/New_York, which is why the access log shows `-0500`.",
+          "ModSecurity operators: `@contains X` is a plain substring test on the inspected variable; `ARGS:u` is the value of query/body argument `u`; `REQUEST_HEADERS:Host` is the Host header. `phase:1` runs on request headers, before the request is proxied.",
+          "`proxy_pass` with a variable (`$arg_…`) makes nginx resolve the target at request time with the configured `resolver`.",
+          "nginx `location` matching picks the longest matching prefix."
+        ]
+      }
     },
     {
       "path": "cloudtrail/111122223333_CloudTrail_us-east-1_20261117.jsonl",
       "format": "JSON lines (UTC)",
-      "description": "CloudTrail for 17 Nov, 22:00Z to midnight: one event per line, management and S3 data events."
+      "description": "CloudTrail for 17 Nov, 22:00Z to midnight: one event per line, management and S3 data events.",
+      "doc": {
+        "source": "Written by **AWS CloudTrail** (organisation trail, account `111122223333`, region `us-east-1`) and exported by the security team's SIEM, which flattens CloudTrail's usual `{\"Records\":[…]}` files into **one JSON record per line**. Files are split by **UTC day**; this one covers 17 Nov from 22:00Z to 24:00Z (the start of the export window). Management events and S3 data events are both included.",
+        "record": "{\"eventVersion\":\"1.10\",\"userIdentity\":{\"type\":\"AssumedRole\",\"principalId\":\"AROAEXAMPLE…:i-0123456789abcdef0\",\"arn\":\"arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0\",\"accountId\":\"111122223333\",\"accessKeyId\":\"ASIAEXAMPLE000000000\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",…,\"userName\":\"example-app-role\"},…}},\"eventTime\":\"2026-11-17T22:05:00Z\",\"eventSource\":\"s3.amazonaws.com\",\"eventName\":\"GetObject\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"192.0.2.10\",\"userAgent\":\"aws-sdk-java/2.28.11 …\",\"requestParameters\":{\"bucketName\":\"example-bucket\",\"key\":\"reports/2026/11/17/daily.csv\"},\"responseElements\":null,\"additionalEventData\":{…,\"bytesTransferredOut\":1024},\"requestID\":\"…\",\"eventID\":\"…\",\"readOnly\":true,\"resources\":[{\"type\":\"AWS::S3::Object\",\"ARN\":\"arn:aws:s3:::example-bucket/reports/2026/11/17/daily.csv\"},…],\"eventType\":\"AwsApiCall\",\"managementEvent\":false,\"eventCategory\":\"Data\",…}",
+        "fields": [
+          {
+            "name": "`eventTime`",
+            "example": "`2026-11-17T22:05:00Z`",
+            "meaning": "When AWS received the call, **UTC**, ISO-8601 with `Z`."
+          },
+          {
+            "name": "`eventSource`",
+            "example": "`s3.amazonaws.com`, `ec2.amazonaws.com`, `sts.amazonaws.com`",
+            "meaning": "The AWS service that handled the call."
+          },
+          {
+            "name": "`eventName`",
+            "example": "`GetObject`, `PutObject`, `DescribeInstances`",
+            "meaning": "The **API operation** name. Not always the same string as the IAM action that authorizes it."
+          },
+          {
+            "name": "`eventType`",
+            "example": "`AwsApiCall`, `AwsConsoleSignIn`",
+            "meaning": "Kind of record: an API call, or a console sign-in."
+          },
+          {
+            "name": "`eventCategory` / `managementEvent`",
+            "example": "`Management` / `Data`; `true` / `false`",
+            "meaning": "Management events change or read configuration; Data events are object-level S3 calls."
+          },
+          {
+            "name": "`readOnly`",
+            "example": "`true` / `false`",
+            "meaning": "JSON **boolean** (no quotes). `false` means the call can change something."
+          },
+          {
+            "name": "`userIdentity.type`",
+            "example": "`AssumedRole`, `IAMUser`",
+            "meaning": "What kind of principal signed the call."
+          },
+          {
+            "name": "`userIdentity.arn`",
+            "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`",
+            "meaning": "The caller. For an assumed role it ends with the **session name**."
+          },
+          {
+            "name": "`userIdentity.accessKeyId`",
+            "example": "`ASIA…` / `AKIA…`",
+            "meaning": "The key that signed the request: `ASIA` = temporary (STS) credentials, `AKIA` = long-lived IAM user key."
+          },
+          {
+            "name": "`userIdentity.sessionContext.sessionIssuer.userName`",
+            "example": "`example-app-role`",
+            "meaning": "The **role** behind an assumed-role session, whatever the session is called."
+          },
+          {
+            "name": "`userIdentity.sessionContext.attributes.creationDate`",
+            "example": "`2026-11-17T17:57:40Z`",
+            "meaning": "When this set of temporary credentials was issued (UTC)."
+          },
+          {
+            "name": "`userIdentity.sessionContext.ec2RoleDelivery`",
+            "example": "`1.0` / `2.0`",
+            "meaning": "Present when the credentials were delivered by the EC2 instance metadata service; the value is the IMDS version that delivered them."
+          },
+          {
+            "name": "`sourceIPAddress`",
+            "example": "`192.0.2.10`, `10.30.9.9`, `ec2.amazonaws.com`",
+            "meaning": "Where the request came from as AWS saw it: a public IP, a private IP (via a VPC endpoint), or an AWS service name."
+          },
+          {
+            "name": "`userAgent`",
+            "example": "`aws-sdk-go-v2/1.30.3 …`, `aws-cli/2.x …`, `console.amazonaws.com`",
+            "meaning": "The client SDK or tool and its version, as sent by the caller."
+          },
+          {
+            "name": "`requestParameters`",
+            "example": "`{\"bucketName\":\"example-bucket\",\"key\":\"…\"}`",
+            "meaning": "The call's parameters. For S3, `bucketName` and `key`. `null` when the call takes none."
+          },
+          {
+            "name": "`responseElements`",
+            "example": "`null`",
+            "meaning": "What the API returned, when CloudTrail records it. `null` for most S3 data events."
+          },
+          {
+            "name": "`additionalEventData.bytesTransferredOut`",
+            "example": "`1024`",
+            "meaning": "Bytes AWS sent back (S3 data events)."
+          },
+          {
+            "name": "`errorCode` / `errorMessage`",
+            "example": "`AccessDenied`, `NoSuchKey`",
+            "meaning": "Present **only** when the call failed or was refused. Absent = it succeeded."
+          },
+          {
+            "name": "`resources[].ARN`",
+            "example": "`arn:aws:s3:::example-bucket/reports/daily.csv`",
+            "meaning": "The resources the call touched; for an object, the ARN is `bucket/key`."
+          },
+          {
+            "name": "`requestID` / `eventID`",
+            "example": "`16255B9A…` / UUID",
+            "meaning": "Unique ids; `requestID` matches the request id in the S3 access log."
+          }
+        ],
+        "notes": [
+          "Lines are in `eventTime` order within the file. All times are UTC.",
+          "Key order inside a record is fixed by the SIEM export, so a whole `\"key\":\"value\"` pair can be matched as plain text. Nested objects keep their own braces on the same line.",
+          "For an EC2 **instance role**, the session name at the end of `userIdentity.arn` is the **instance id**.",
+          "Instance-role credentials are rotated automatically every few hours, so one instance signs with several different `ASIA…` keys over a day.",
+          "A record with `errorCode` set is a call AWS refused or that failed: an attempt, not an effect.",
+          "CloudTrail logs the API operation (`eventName`); IAM authorizes an action (`s3:…`). For S3 several of them differ: check the AWS Service Authorization Reference."
+        ]
+      }
     },
     {
       "path": "cloudtrail/111122223333_CloudTrail_us-east-1_20261118.jsonl",
       "format": "JSON lines (UTC)",
-      "description": "CloudTrail for 18 Nov, midnight to 08:00Z. Most of the night happens here."
+      "description": "CloudTrail for 18 Nov, midnight to 08:00Z. Most of the night happens here.",
+      "doc": {
+        "source": "Written by **AWS CloudTrail** (organisation trail, account `111122223333`, region `us-east-1`) and exported by the security team's SIEM, which flattens CloudTrail's usual `{\"Records\":[…]}` files into **one JSON record per line**. Files are split by **UTC day**; this one covers 18 Nov from 00:00Z to 08:00Z (the end of the export window). Management events and S3 data events are both included.",
+        "record": "{\"eventVersion\":\"1.10\",\"userIdentity\":{\"type\":\"AssumedRole\",\"principalId\":\"AROAEXAMPLE…:i-0123456789abcdef0\",\"arn\":\"arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0\",\"accountId\":\"111122223333\",\"accessKeyId\":\"ASIAEXAMPLE000000000\",\"sessionContext\":{\"sessionIssuer\":{\"type\":\"Role\",…,\"userName\":\"example-app-role\"},…}},\"eventTime\":\"2026-11-17T22:05:00Z\",\"eventSource\":\"s3.amazonaws.com\",\"eventName\":\"GetObject\",\"awsRegion\":\"us-east-1\",\"sourceIPAddress\":\"192.0.2.10\",\"userAgent\":\"aws-sdk-java/2.28.11 …\",\"requestParameters\":{\"bucketName\":\"example-bucket\",\"key\":\"reports/2026/11/17/daily.csv\"},\"responseElements\":null,\"additionalEventData\":{…,\"bytesTransferredOut\":1024},\"requestID\":\"…\",\"eventID\":\"…\",\"readOnly\":true,\"resources\":[{\"type\":\"AWS::S3::Object\",\"ARN\":\"arn:aws:s3:::example-bucket/reports/2026/11/17/daily.csv\"},…],\"eventType\":\"AwsApiCall\",\"managementEvent\":false,\"eventCategory\":\"Data\",…}",
+        "fields": [
+          {
+            "name": "`eventTime`",
+            "example": "`2026-11-17T22:05:00Z`",
+            "meaning": "When AWS received the call, **UTC**, ISO-8601 with `Z`."
+          },
+          {
+            "name": "`eventSource`",
+            "example": "`s3.amazonaws.com`, `ec2.amazonaws.com`, `sts.amazonaws.com`",
+            "meaning": "The AWS service that handled the call."
+          },
+          {
+            "name": "`eventName`",
+            "example": "`GetObject`, `PutObject`, `DescribeInstances`",
+            "meaning": "The **API operation** name. Not always the same string as the IAM action that authorizes it."
+          },
+          {
+            "name": "`eventType`",
+            "example": "`AwsApiCall`, `AwsConsoleSignIn`",
+            "meaning": "Kind of record: an API call, or a console sign-in."
+          },
+          {
+            "name": "`eventCategory` / `managementEvent`",
+            "example": "`Management` / `Data`; `true` / `false`",
+            "meaning": "Management events change or read configuration; Data events are object-level S3 calls."
+          },
+          {
+            "name": "`readOnly`",
+            "example": "`true` / `false`",
+            "meaning": "JSON **boolean** (no quotes). `false` means the call can change something."
+          },
+          {
+            "name": "`userIdentity.type`",
+            "example": "`AssumedRole`, `IAMUser`",
+            "meaning": "What kind of principal signed the call."
+          },
+          {
+            "name": "`userIdentity.arn`",
+            "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`",
+            "meaning": "The caller. For an assumed role it ends with the **session name**."
+          },
+          {
+            "name": "`userIdentity.accessKeyId`",
+            "example": "`ASIA…` / `AKIA…`",
+            "meaning": "The key that signed the request: `ASIA` = temporary (STS) credentials, `AKIA` = long-lived IAM user key."
+          },
+          {
+            "name": "`userIdentity.sessionContext.sessionIssuer.userName`",
+            "example": "`example-app-role`",
+            "meaning": "The **role** behind an assumed-role session, whatever the session is called."
+          },
+          {
+            "name": "`userIdentity.sessionContext.attributes.creationDate`",
+            "example": "`2026-11-17T17:57:40Z`",
+            "meaning": "When this set of temporary credentials was issued (UTC)."
+          },
+          {
+            "name": "`userIdentity.sessionContext.ec2RoleDelivery`",
+            "example": "`1.0` / `2.0`",
+            "meaning": "Present when the credentials were delivered by the EC2 instance metadata service; the value is the IMDS version that delivered them."
+          },
+          {
+            "name": "`sourceIPAddress`",
+            "example": "`192.0.2.10`, `10.30.9.9`, `ec2.amazonaws.com`",
+            "meaning": "Where the request came from as AWS saw it: a public IP, a private IP (via a VPC endpoint), or an AWS service name."
+          },
+          {
+            "name": "`userAgent`",
+            "example": "`aws-sdk-go-v2/1.30.3 …`, `aws-cli/2.x …`, `console.amazonaws.com`",
+            "meaning": "The client SDK or tool and its version, as sent by the caller."
+          },
+          {
+            "name": "`requestParameters`",
+            "example": "`{\"bucketName\":\"example-bucket\",\"key\":\"…\"}`",
+            "meaning": "The call's parameters. For S3, `bucketName` and `key`. `null` when the call takes none."
+          },
+          {
+            "name": "`responseElements`",
+            "example": "`null`",
+            "meaning": "What the API returned, when CloudTrail records it. `null` for most S3 data events."
+          },
+          {
+            "name": "`additionalEventData.bytesTransferredOut`",
+            "example": "`1024`",
+            "meaning": "Bytes AWS sent back (S3 data events)."
+          },
+          {
+            "name": "`errorCode` / `errorMessage`",
+            "example": "`AccessDenied`, `NoSuchKey`",
+            "meaning": "Present **only** when the call failed or was refused. Absent = it succeeded."
+          },
+          {
+            "name": "`resources[].ARN`",
+            "example": "`arn:aws:s3:::example-bucket/reports/daily.csv`",
+            "meaning": "The resources the call touched; for an object, the ARN is `bucket/key`."
+          },
+          {
+            "name": "`requestID` / `eventID`",
+            "example": "`16255B9A…` / UUID",
+            "meaning": "Unique ids; `requestID` matches the request id in the S3 access log."
+          }
+        ],
+        "notes": [
+          "Lines are in `eventTime` order within the file. All times are UTC.",
+          "Key order inside a record is fixed by the SIEM export, so a whole `\"key\":\"value\"` pair can be matched as plain text. Nested objects keep their own braces on the same line.",
+          "For an EC2 **instance role**, the session name at the end of `userIdentity.arn` is the **instance id**.",
+          "Instance-role credentials are rotated automatically every few hours, so one instance signs with several different `ASIA…` keys over a day.",
+          "A record with `errorCode` set is a call AWS refused or that failed: an attempt, not an effect.",
+          "CloudTrail logs the API operation (`eventName`); IAM authorizes an action (`s3:…`). For S3 several of them differ: check the AWS Service Authorization Reference."
+        ]
+      }
     },
     {
       "path": "s3-access-logs/fh-prod-customer-exports/2026-11-18.log",
       "format": "S3 access log (UTC)",
-      "description": "S3 server access log of the prod exports bucket, 18 Nov: remote IP, requester, operation, key, status, bytes."
+      "description": "S3 server access log of the prod exports bucket, 18 Nov: remote IP, requester, operation, key, status, bytes.",
+      "doc": {
+        "source": "**S3 server access logging**, enabled by the platform team on `fh-prod-customer-exports` and delivered by S3 into the logging bucket; the SIEM concatenates the delivered objects into one file per **UTC day**. This file covers 18 Nov 00:00Z to 24:00Z.",
+        "record": "b61ec819…53e9 example-bucket [18/Nov/2026:00:00:26 +0000] 10.30.9.9 arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0 D93A614CC6C13E26 REST.GET.OBJECT reports/daily.csv \"GET /reports/daily.csv HTTP/1.1\" 200 - 1024 1024 35 12 \"-\" \"aws-sdk-java/2.28.11 …\" - E0xN2E1d…= SigV4 TLS_AES_128_GCM_SHA256 AuthHeader example-bucket.s3.us-east-1.amazonaws.com TLSv1.3 - -",
+        "fields": [
+          {
+            "name": "column 1 (bucket owner)",
+            "example": "`b61ec819…53e9`",
+            "meaning": "Canonical user id of the bucket owner."
+          },
+          {
+            "name": "column 2 (bucket)",
+            "example": "`example-bucket`",
+            "meaning": "Bucket name."
+          },
+          {
+            "name": "columns 3–4 (time)",
+            "example": "`[18/Nov/2026:00:00:26 +0000]`",
+            "meaning": "When S3 received the request, **UTC** (`+0000`). The bracket splits into two space-separated columns."
+          },
+          {
+            "name": "column 5 (remote IP)",
+            "example": "`10.30.9.9`, `192.0.2.10`",
+            "meaning": "Address the request came from. A private address means the request came through a VPC endpoint."
+          },
+          {
+            "name": "column 6 (requester)",
+            "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`, `-`",
+            "meaning": "Who signed the request: an IAM ARN, or `-` for an anonymous request."
+          },
+          {
+            "name": "column 7 (request id)",
+            "example": "`D93A614CC6C13E26`",
+            "meaning": "Same value as `requestID` in CloudTrail."
+          },
+          {
+            "name": "column 8 (operation)",
+            "example": "`REST.GET.OBJECT`, `REST.PUT.OBJECT`",
+            "meaning": "`SOAP.`/`REST.`/service prefix + HTTP verb + resource type."
+          },
+          {
+            "name": "column 9 (key)",
+            "example": "`reports/daily.csv`, `-`",
+            "meaning": "Object key, URL-encoded; `-` for bucket-level operations."
+          },
+          {
+            "name": "\"Request-URI\"",
+            "example": "`\"GET /reports/daily.csv HTTP/1.1\"`",
+            "meaning": "The request line, in quotes (three space-separated tokens inside); `-` when there was no HTTP request."
+          },
+          {
+            "name": "HTTP status",
+            "example": "`200`, `204`, `403`, `404`",
+            "meaning": "First column after the quoted request line."
+          },
+          {
+            "name": "Error code",
+            "example": "`-`, `AccessDenied`, `NoSuchKey`",
+            "meaning": "S3 error code, `-` on success."
+          },
+          {
+            "name": "Bytes sent",
+            "example": "`1024`, `-`",
+            "meaning": "Response body bytes, excluding headers; `-` when zero."
+          },
+          {
+            "name": "Object size",
+            "example": "`1024`",
+            "meaning": "Total size of the object."
+          },
+          {
+            "name": "Total time / Turn-around time",
+            "example": "`35` / `12`",
+            "meaning": "Milliseconds: the whole request / S3's own processing."
+          },
+          {
+            "name": "\"Referer\" / \"User-Agent\"",
+            "example": "`\"-\"` / `\"aws-sdk-java/2.28.11 …\"`",
+            "meaning": "Quoted; the user agent contains spaces."
+          },
+          {
+            "name": "Version id, Host id, Signature version, Cipher suite, Authentication type, Host header, TLS version, Access point ARN, ACL required",
+            "example": "`-`, `E0xN…`, `SigV4`, `TLS_AES_128_GCM_SHA256`, `AuthHeader`, `example-bucket.s3.us-east-1.amazonaws.com`, `TLSv1.3`, `-`, `-`",
+            "meaning": "The trailing columns, in that order. `-` means not applicable."
+          }
+        ],
+        "notes": [
+          "Standard AWS S3 server access log format: space-separated, with `[…]` and `\"…\"` fields that contain spaces. Count columns from the left only up to the request line; after the user agent, count from the right or match with a regex.",
+          "All times are UTC.",
+          "S3 delivers these logs on a best-effort basis: records can arrive late, and the file is sorted by time after concatenation.",
+          "One line per request S3 processed, including requests it refused (non-2xx status with an error code).",
+          "Unlike CloudTrail, this log shows bucket- and object-level requests for this one bucket only."
+        ]
+      }
     },
     {
       "path": "s3-access-logs/fh-prod-customer-exports/2026-11-19.log",
       "format": "S3 access log (UTC)",
-      "description": "The same bucket on 19 Nov, until 13:00Z."
+      "description": "The same bucket on 19 Nov, until 13:00Z.",
+      "doc": {
+        "source": "**S3 server access logging**, enabled by the platform team on `fh-prod-customer-exports` and delivered by S3 into the logging bucket; the SIEM concatenates the delivered objects into one file per **UTC day**. This file covers 19 Nov 00:00Z to 13:00Z, when the export was taken.",
+        "record": "b61ec819…53e9 example-bucket [18/Nov/2026:00:00:26 +0000] 10.30.9.9 arn:aws:sts::111122223333:assumed-role/example-app-role/i-0123456789abcdef0 D93A614CC6C13E26 REST.GET.OBJECT reports/daily.csv \"GET /reports/daily.csv HTTP/1.1\" 200 - 1024 1024 35 12 \"-\" \"aws-sdk-java/2.28.11 …\" - E0xN2E1d…= SigV4 TLS_AES_128_GCM_SHA256 AuthHeader example-bucket.s3.us-east-1.amazonaws.com TLSv1.3 - -",
+        "fields": [
+          {
+            "name": "column 1 (bucket owner)",
+            "example": "`b61ec819…53e9`",
+            "meaning": "Canonical user id of the bucket owner."
+          },
+          {
+            "name": "column 2 (bucket)",
+            "example": "`example-bucket`",
+            "meaning": "Bucket name."
+          },
+          {
+            "name": "columns 3–4 (time)",
+            "example": "`[18/Nov/2026:00:00:26 +0000]`",
+            "meaning": "When S3 received the request, **UTC** (`+0000`). The bracket splits into two space-separated columns."
+          },
+          {
+            "name": "column 5 (remote IP)",
+            "example": "`10.30.9.9`, `192.0.2.10`",
+            "meaning": "Address the request came from. A private address means the request came through a VPC endpoint."
+          },
+          {
+            "name": "column 6 (requester)",
+            "example": "`arn:aws:sts::…:assumed-role/<role>/<session>`, `-`",
+            "meaning": "Who signed the request: an IAM ARN, or `-` for an anonymous request."
+          },
+          {
+            "name": "column 7 (request id)",
+            "example": "`D93A614CC6C13E26`",
+            "meaning": "Same value as `requestID` in CloudTrail."
+          },
+          {
+            "name": "column 8 (operation)",
+            "example": "`REST.GET.OBJECT`, `REST.PUT.OBJECT`",
+            "meaning": "`SOAP.`/`REST.`/service prefix + HTTP verb + resource type."
+          },
+          {
+            "name": "column 9 (key)",
+            "example": "`reports/daily.csv`, `-`",
+            "meaning": "Object key, URL-encoded; `-` for bucket-level operations."
+          },
+          {
+            "name": "\"Request-URI\"",
+            "example": "`\"GET /reports/daily.csv HTTP/1.1\"`",
+            "meaning": "The request line, in quotes (three space-separated tokens inside); `-` when there was no HTTP request."
+          },
+          {
+            "name": "HTTP status",
+            "example": "`200`, `204`, `403`, `404`",
+            "meaning": "First column after the quoted request line."
+          },
+          {
+            "name": "Error code",
+            "example": "`-`, `AccessDenied`, `NoSuchKey`",
+            "meaning": "S3 error code, `-` on success."
+          },
+          {
+            "name": "Bytes sent",
+            "example": "`1024`, `-`",
+            "meaning": "Response body bytes, excluding headers; `-` when zero."
+          },
+          {
+            "name": "Object size",
+            "example": "`1024`",
+            "meaning": "Total size of the object."
+          },
+          {
+            "name": "Total time / Turn-around time",
+            "example": "`35` / `12`",
+            "meaning": "Milliseconds: the whole request / S3's own processing."
+          },
+          {
+            "name": "\"Referer\" / \"User-Agent\"",
+            "example": "`\"-\"` / `\"aws-sdk-java/2.28.11 …\"`",
+            "meaning": "Quoted; the user agent contains spaces."
+          },
+          {
+            "name": "Version id, Host id, Signature version, Cipher suite, Authentication type, Host header, TLS version, Access point ARN, ACL required",
+            "example": "`-`, `E0xN…`, `SigV4`, `TLS_AES_128_GCM_SHA256`, `AuthHeader`, `example-bucket.s3.us-east-1.amazonaws.com`, `TLSv1.3`, `-`, `-`",
+            "meaning": "The trailing columns, in that order. `-` means not applicable."
+          }
+        ],
+        "notes": [
+          "Standard AWS S3 server access log format: space-separated, with `[…]` and `\"…\"` fields that contain spaces. Count columns from the left only up to the request line; after the user agent, count from the right or match with a regex.",
+          "All times are UTC.",
+          "S3 delivers these logs on a best-effort basis: records can arrive late, and the file is sorted by time after concatenation.",
+          "One line per request S3 processed, including requests it refused (non-2xx status with an error code).",
+          "Unlike CloudTrail, this log shows bucket- and object-level requests for this one bucket only."
+        ]
+      }
     },
     {
       "path": "vpc-flow-logs/eni-0c7d1e2f3a4b5c6d7.log",
       "format": "VPC flow log v2 (epoch)",
-      "description": "Flow logs of the WAF instance's network interface, 10-minute aggregation. `start`/`end` are epoch seconds."
+      "description": "Flow logs of the WAF instance's network interface, 10-minute aggregation. `start`/`end` are epoch seconds.",
+      "doc": {
+        "source": "**VPC Flow Logs** (format v2) for the network interface of the WAF instance, enabled by the platform team with a **10-minute** aggregation interval and exported by the SIEM. Covers the same window as the WAF log (17 Nov 22:00Z to 18 Nov 08:00Z).",
+        "record": "2 111122223333 eni-0c7d1e2f3a4b5c6d7 192.0.2.50 10.20.1.200 51514 443 6 12 3204 1794952800 1794953400 ACCEPT OK",
+        "fields": [
+          {
+            "name": "`version`",
+            "example": "`2`",
+            "meaning": "Flow log format version."
+          },
+          {
+            "name": "`account-id`",
+            "example": "`111122223333`",
+            "meaning": "AWS account of the interface."
+          },
+          {
+            "name": "`interface-id`",
+            "example": "`eni-0c7d1e2f3a4b5c6d7`",
+            "meaning": "The network interface (ENI) the flow was seen on."
+          },
+          {
+            "name": "`srcaddr` / `dstaddr`",
+            "example": "`192.0.2.50` / `10.20.1.200`",
+            "meaning": "Source and destination IPv4 of this direction of the flow. The instance appears with its **private** address."
+          },
+          {
+            "name": "`srcport` / `dstport`",
+            "example": "`51514` / `443`",
+            "meaning": "Source and destination port."
+          },
+          {
+            "name": "`protocol`",
+            "example": "`6`, `17`, `1`",
+            "meaning": "IANA protocol number: 6 TCP, 17 UDP, 1 ICMP."
+          },
+          {
+            "name": "`packets` / `bytes`",
+            "example": "`12` / `3204`",
+            "meaning": "Packets and bytes in this direction during the aggregation interval."
+          },
+          {
+            "name": "`start` / `end`",
+            "example": "`1794952800` / `1794953400`",
+            "meaning": "Start and end of the aggregation interval, **unix epoch seconds (UTC)**."
+          },
+          {
+            "name": "`action`",
+            "example": "`ACCEPT` / `REJECT`",
+            "meaning": "Whether the security group / NACL allowed the traffic."
+          },
+          {
+            "name": "`log-status`",
+            "example": "`OK`, `NODATA`, `SKIPDATA`",
+            "meaning": "Whether the record is complete."
+          }
+        ],
+        "notes": [
+          "Line 1 is the header; one space-separated record per line after it.",
+          "A TCP connection appears as **two** records, one per direction: the side that answers on a well-known port (e.g. 443) is the server.",
+          "Times are epoch seconds UTC; records are grouped by interval, not by exact packet time.",
+          "The export is filtered to traffic with the internet: traffic to AWS service endpoints and inside the VPC is left out. Traffic that never leaves the instance (for example to link-local addresses) is never captured by flow logs.",
+          "Flow logs record addresses, ports and volumes only: no URLs, headers or payloads."
+        ]
+      }
     },
     {
       "path": "ec2/describe-instances.json",
       "format": "JSON",
-      "description": "`aws ec2 describe-instances` for the WAF and the statements-api instances: addresses, instance profiles, metadata options."
+      "description": "`aws ec2 describe-instances` for the WAF and the statements-api instances: addresses, instance profiles, metadata options.",
+      "doc": {
+        "source": "Output of `aws ec2 describe-instances` for the WAF and statements-api instances, run by the platform on-call on 19 Nov 2026 and saved as pretty-printed JSON (one key per line).",
+        "record": "\"InstanceId\": \"i-0123456789abcdef0\", … \"MetadataOptions\": { \"HttpTokens\": \"required\", \"HttpPutResponseHopLimit\": 1, … }",
+        "fields": [
+          {
+            "name": "`Reservations[].Instances[]`",
+            "example": "`[{…}]`",
+            "meaning": "One object per instance."
+          },
+          {
+            "name": "`InstanceId`",
+            "example": "`i-0123456789abcdef0`",
+            "meaning": "The instance id; also the CloudTrail session name of its instance role."
+          },
+          {
+            "name": "`PrivateIpAddress`",
+            "example": "`10.20.1.200`",
+            "meaning": "Private VPC address. Appears twice: on the instance and on its network interface."
+          },
+          {
+            "name": "`PublicIpAddress` / `Association.PublicIp`",
+            "example": "`192.0.2.60`",
+            "meaning": "The public address the instance uses on the internet, if any."
+          },
+          {
+            "name": "`NetworkInterfaces[].NetworkInterfaceId`",
+            "example": "`eni-…`",
+            "meaning": "The ENI; matches the flow log's `interface-id`."
+          },
+          {
+            "name": "`IamInstanceProfile.Arn`",
+            "example": "`arn:aws:iam::…:instance-profile/<name>`",
+            "meaning": "The instance profile, which carries the instance role."
+          },
+          {
+            "name": "`MetadataOptions.HttpTokens`",
+            "example": "`optional` / `required`",
+            "meaning": "`required` = IMDSv2 only (session token needed); `optional` = IMDSv1 plain GETs are also answered."
+          },
+          {
+            "name": "`MetadataOptions.HttpPutResponseHopLimit`",
+            "example": "`1`, `2`",
+            "meaning": "IP TTL of IMDSv2 token responses: how many network hops a token can travel."
+          },
+          {
+            "name": "`MetadataOptions.HttpEndpoint`",
+            "example": "`enabled` / `disabled`",
+            "meaning": "Whether the metadata service answers at all."
+          },
+          {
+            "name": "`Tags`",
+            "example": "`[{\"Key\":\"Name\",\"Value\":\"…\"}]`",
+            "meaning": "Name and owner tags."
+          }
+        ],
+        "notes": [
+          "This is the state at export time (19 Nov), not necessarily during the night of the incident.",
+          "The instance metadata service (IMDS) is at `169.254.169.254`, reachable only from the instance itself.",
+          "IMDS paths: `/latest/meta-data/iam/security-credentials/` returns the **name** of the instance role; `/latest/meta-data/iam/security-credentials/<role-name>` returns a JSON document with `AccessKeyId` (`ASIA…`), `SecretAccessKey`, `Token` and `Expiration`.",
+          "The role's credentials from IMDS are rotated automatically before `Expiration`."
+        ]
+      }
     },
     {
       "path": "iam/roles/fh-waf-edge-role.json",
       "format": "JSON",
-      "description": "The WAF instance role: trust policy, instance profile, attached and inline policies."
+      "description": "The WAF instance role: trust policy, instance profile, attached and inline policies.",
+      "doc": {
+        "source": "Exported by the cloud platform team on 19 Nov 2026 by combining `aws iam get-role`, `list-instance-profiles-for-role`, `list-attached-role-policies` and `get-role-policy` for the WAF instance role `fh-waf-edge-role` into one pretty-printed JSON document. Roles are managed in Terraform.",
+        "fields": [
+          {
+            "name": "`Role.RoleName` / `Role.Arn`",
+            "example": "`example-app-role`",
+            "meaning": "The role's name and ARN."
+          },
+          {
+            "name": "`Role.AssumeRolePolicyDocument`",
+            "example": "`Principal: {Service: ec2.amazonaws.com}`",
+            "meaning": "Trust policy: who may assume the role. `ec2.amazonaws.com` = EC2 instances via an instance profile."
+          },
+          {
+            "name": "`Role.MaxSessionDuration`",
+            "example": "`3600`",
+            "meaning": "Maximum session length in seconds."
+          },
+          {
+            "name": "`Role.RoleLastUsed`",
+            "example": "`LastUsedDate`, `Region`",
+            "meaning": "When the role was last used (UTC), at export time."
+          },
+          {
+            "name": "`InstanceProfiles[]`",
+            "example": "`instance-profile/<name>`",
+            "meaning": "Instance profiles that carry this role."
+          },
+          {
+            "name": "`AttachedManagedPolicies[]`",
+            "example": "`PolicyArn`",
+            "meaning": "Managed policies attached to the role."
+          },
+          {
+            "name": "`RolePolicies[].PolicyDocument.Statement[]`",
+            "example": "`{Sid, Effect, Action, Resource, Condition}`",
+            "meaning": "Inline policy statements."
+          },
+          {
+            "name": "`Sid`",
+            "example": "`ReadReports`",
+            "meaning": "Free-text statement id chosen by whoever wrote the policy."
+          },
+          {
+            "name": "`Effect`",
+            "example": "`Allow` / `Deny`",
+            "meaning": "Whether the statement grants or forbids."
+          },
+          {
+            "name": "`Action`",
+            "example": "`s3:GetObject`, `s3:List*`",
+            "meaning": "IAM actions, a string or a list; `*` is a wildcard."
+          },
+          {
+            "name": "`Resource`",
+            "example": "`arn:aws:s3:::example-bucket/*`",
+            "meaning": "ARNs the statement applies to; bucket ARN and object ARN (`bucket/*`) are different resources."
+          },
+          {
+            "name": "`Condition`",
+            "example": "`{\"StringEquals\": {\"aws:SourceVpce\": \"vpce-…\"}}`",
+            "meaning": "Extra conditions; the statement applies only when all are true."
+          }
+        ],
+        "notes": [
+          "IAM evaluation: a request is allowed only if some `Allow` statement matches **both** the action and the resource (and its `Condition`), and no `Deny` statement matches. An explicit `Deny` always wins, but only for the actions and resources it lists.",
+          "`Action` and `Resource` patterns are case-insensitive globs for actions, case-sensitive for resources; `*` matches any run of characters.",
+          "Bucket-level actions (e.g. `s3:ListBucket`) are checked against the bucket ARN `arn:aws:s3:::bucket`; object-level actions against `arn:aws:s3:::bucket/key`.",
+          "Policy documents are shown as stored now, not as they were at any earlier time."
+        ]
+      }
     },
     {
       "path": "iam/roles/fh-statements-api-role.json",
       "format": "JSON",
-      "description": "The statements-api role, for comparison."
+      "description": "The statements-api role, for comparison.",
+      "doc": {
+        "source": "Exported by the cloud platform team on 19 Nov 2026 by combining `aws iam get-role`, `list-instance-profiles-for-role`, `list-attached-role-policies` and `get-role-policy` for the statements-api instance role `fh-statements-api-role` into one pretty-printed JSON document. Roles are managed in Terraform.",
+        "fields": [
+          {
+            "name": "`Role.RoleName` / `Role.Arn`",
+            "example": "`example-app-role`",
+            "meaning": "The role's name and ARN."
+          },
+          {
+            "name": "`Role.AssumeRolePolicyDocument`",
+            "example": "`Principal: {Service: ec2.amazonaws.com}`",
+            "meaning": "Trust policy: who may assume the role. `ec2.amazonaws.com` = EC2 instances via an instance profile."
+          },
+          {
+            "name": "`Role.MaxSessionDuration`",
+            "example": "`3600`",
+            "meaning": "Maximum session length in seconds."
+          },
+          {
+            "name": "`Role.RoleLastUsed`",
+            "example": "`LastUsedDate`, `Region`",
+            "meaning": "When the role was last used (UTC), at export time."
+          },
+          {
+            "name": "`InstanceProfiles[]`",
+            "example": "`instance-profile/<name>`",
+            "meaning": "Instance profiles that carry this role."
+          },
+          {
+            "name": "`AttachedManagedPolicies[]`",
+            "example": "`PolicyArn`",
+            "meaning": "Managed policies attached to the role."
+          },
+          {
+            "name": "`RolePolicies[].PolicyDocument.Statement[]`",
+            "example": "`{Sid, Effect, Action, Resource, Condition}`",
+            "meaning": "Inline policy statements."
+          },
+          {
+            "name": "`Sid`",
+            "example": "`ReadReports`",
+            "meaning": "Free-text statement id chosen by whoever wrote the policy."
+          },
+          {
+            "name": "`Effect`",
+            "example": "`Allow` / `Deny`",
+            "meaning": "Whether the statement grants or forbids."
+          },
+          {
+            "name": "`Action`",
+            "example": "`s3:GetObject`, `s3:List*`",
+            "meaning": "IAM actions, a string or a list; `*` is a wildcard."
+          },
+          {
+            "name": "`Resource`",
+            "example": "`arn:aws:s3:::example-bucket/*`",
+            "meaning": "ARNs the statement applies to; bucket ARN and object ARN (`bucket/*`) are different resources."
+          },
+          {
+            "name": "`Condition`",
+            "example": "`{\"StringEquals\": {\"aws:SourceVpce\": \"vpce-…\"}}`",
+            "meaning": "Extra conditions; the statement applies only when all are true."
+          }
+        ],
+        "notes": [
+          "IAM evaluation: a request is allowed only if some `Allow` statement matches **both** the action and the resource (and its `Condition`), and no `Deny` statement matches. An explicit `Deny` always wins, but only for the actions and resources it lists.",
+          "`Action` and `Resource` patterns are case-insensitive globs for actions, case-sensitive for resources; `*` matches any run of characters.",
+          "Bucket-level actions (e.g. `s3:ListBucket`) are checked against the bucket ARN `arn:aws:s3:::bucket`; object-level actions against `arn:aws:s3:::bucket/key`.",
+          "Policy documents are shown as stored now, not as they were at any earlier time."
+        ]
+      }
     },
     {
       "path": "iam/access-keys.csv",
       "format": "CSV",
-      "description": "Long-lived IAM user access keys, their status and last use."
+      "description": "Long-lived IAM user access keys, their status and last use.",
+      "doc": {
+        "source": "A credential report the cloud platform team generates from `aws iam list-access-keys` + `get-access-key-last-used` for every IAM user, exported on 19 Nov 2026. CSV with a header row; `#` lines are comments.",
+        "record": "example-ci,AKIAEXAMPLE00000000,Active,2025-01-20T10:02:11Z,2025-01-20T10:02:11Z,2026-11-10T08:00:00Z,s3,GitHub Actions deploys",
+        "fields": [
+          {
+            "name": "`user`",
+            "example": "`example-ci`",
+            "meaning": "IAM user that owns the key."
+          },
+          {
+            "name": "`access_key_id`",
+            "example": "`AKIAEXAMPLE00000000`",
+            "meaning": "Long-lived access key id (always `AKIA…`)."
+          },
+          {
+            "name": "`status`",
+            "example": "`Active` / `Inactive`",
+            "meaning": "An `Inactive` key is refused by AWS (`InvalidClientTokenId`)."
+          },
+          {
+            "name": "`created_utc`",
+            "example": "`2025-01-20T10:02:11Z`",
+            "meaning": "When the key was created, UTC."
+          },
+          {
+            "name": "`status_changed_utc`",
+            "example": "`2025-01-20T10:02:11Z`",
+            "meaning": "Last status change, UTC (equals `created_utc` if never changed)."
+          },
+          {
+            "name": "`last_used_utc` / `last_used_service`",
+            "example": "`2026-11-10T08:00:00Z` / `s3`",
+            "meaning": "Last **successful** use and the service it was used with, from IAM's access-key-last-used data."
+          },
+          {
+            "name": "`note`",
+            "example": "`GitHub Actions deploys`",
+            "meaning": "Free text by the platform team."
+          }
+        ],
+        "notes": [
+          "Only IAM users have long-lived keys. Role credentials (`ASIA…`) are issued by STS on demand and never appear in this report.",
+          "Last-used data is updated by AWS with a delay of up to a few hours and ignores failed calls.",
+          "The `note` column may contain commas only at the end of a line; it is the last column."
+        ]
+      }
     },
     {
       "path": "guardduty/findings.json",
       "format": "JSON (UTC)",
-      "description": "GuardDuty findings export. Active findings only."
+      "description": "GuardDuty findings export. Active findings only.",
+      "doc": {
+        "source": "Export of **Amazon GuardDuty** findings for detector in `us-east-1`, taken by the security team with `aws guardduty get-findings` on 19 Nov 2026 13:20Z, with the criterion `service.archived = false`.",
+        "record": "{ \"Type\": \"Recon:EC2/PortProbeUnprotectedPort\", \"Severity\": 2.0, \"CreatedAt\": \"2026-11-18T03:00:00.000Z\", \"Resource\": { \"ResourceType\": \"Instance\", … }, \"Service\": { \"Action\": { \"ActionType\": \"PORT_PROBE\", … }, \"Count\": 14, … } }",
+        "fields": [
+          {
+            "name": "`Type`",
+            "example": "`Recon:EC2/PortProbeUnprotectedPort`",
+            "meaning": "Finding type: `ThreatPurpose:ResourceType/ThreatFamily.Detail`."
+          },
+          {
+            "name": "`Severity`",
+            "example": "`2.0`, `5.0`, `8.0`",
+            "meaning": "Low 1.0–3.9, Medium 4.0–6.9, High 7.0–8.9."
+          },
+          {
+            "name": "`Title` / `Description`",
+            "example": "`Unprotected port on EC2 instance … is being probed.`",
+            "meaning": "Human-readable summary."
+          },
+          {
+            "name": "`CreatedAt` / `UpdatedAt`",
+            "example": "`2026-11-18T01:16:02.114Z`",
+            "meaning": "When GuardDuty created / last updated the finding, UTC."
+          },
+          {
+            "name": "`Resource.ResourceType`",
+            "example": "`AccessKey`, `Instance`",
+            "meaning": "What the finding is about."
+          },
+          {
+            "name": "`Resource.AccessKeyDetails`",
+            "example": "`AccessKeyId`, `UserName`, `UserType`",
+            "meaning": "For key findings: the key and its principal. For a role, `UserName` is the role name."
+          },
+          {
+            "name": "`Resource.InstanceDetails`",
+            "example": "`InstanceId`, `NetworkInterfaces[]`, `Tags`",
+            "meaning": "For instance findings: the instance."
+          },
+          {
+            "name": "`Service.Action.ActionType`",
+            "example": "`AWS_API_CALL`, `PORT_PROBE`",
+            "meaning": "What kind of activity triggered the finding."
+          },
+          {
+            "name": "`Service.Action.AwsApiCallAction`",
+            "example": "`Api`, `ServiceName`, `ErrorCode`, `RemoteIpDetails`",
+            "meaning": "The API call behind the finding and where it came from (IP, ASN, country)."
+          },
+          {
+            "name": "`Service.Count` / `EventFirstSeen` / `EventLastSeen`",
+            "example": "`3` / `…Z`",
+            "meaning": "How many times the activity was seen, and the first and last time (UTC)."
+          },
+          {
+            "name": "`Service.Archived`",
+            "example": "`false`",
+            "meaning": "Archived findings are hidden from the default view."
+          }
+        ],
+        "notes": [
+          "Only **active** (non-archived) findings are in this export. A finding that matched a suppression rule is archived automatically and does not appear here.",
+          "GuardDuty analyses CloudTrail management events, S3 data events, VPC flow logs and DNS logs on its own copy; it is a detector, not a log.",
+          "All times UTC with milliseconds."
+        ]
+      }
     },
     {
       "path": "guardduty/suppression-rules.json",
       "format": "JSON",
-      "description": "GuardDuty suppression rules (filters that auto-archive findings)."
+      "description": "GuardDuty suppression rules (filters that auto-archive findings).",
+      "doc": {
+        "source": "The GuardDuty filters of the `us-east-1` detector, exported by the security team on 19 Nov 2026 with `aws guardduty list-filters` + `get-filter`.",
+        "fields": [
+          {
+            "name": "`Name` / `Description`",
+            "example": "`suppress-example-noise`",
+            "meaning": "Rule name and the author's justification."
+          },
+          {
+            "name": "`Action`",
+            "example": "`ARCHIVE` / `NOOP`",
+            "meaning": "`ARCHIVE` = matching findings are archived the moment they are generated (a suppression rule)."
+          },
+          {
+            "name": "`Rank`",
+            "example": "`1`",
+            "meaning": "Order in which filters are applied."
+          },
+          {
+            "name": "`FindingCriteria.Criterion`",
+            "example": "`{\"type\": {\"Eq\": [\"…\"]}}`",
+            "meaning": "Finding attributes and the values to match. All criteria must match; `Eq` lists accepted values."
+          },
+          {
+            "name": "`CreatedAt`",
+            "example": "`2025-04-22T09:00:12Z`",
+            "meaning": "When the rule was created, UTC."
+          }
+        ],
+        "notes": [
+          "A suppression rule does not stop GuardDuty from detecting anything: findings are still generated, then archived silently, so nobody is alerted.",
+          "Criterion names are dotted paths into the finding (e.g. `resource.instanceDetails.tags.value`)."
+        ]
+      }
     },
     {
       "path": "slack/inc-prod-exports.json",
       "format": "Slack export (JSON)",
-      "description": "The incident channel on 19 Nov. `ts` is epoch seconds as a string. Theories, not facts."
+      "description": "The incident channel on 19 Nov. `ts` is epoch seconds as a string. Theories, not facts.",
+      "doc": {
+        "source": "Slack export of the `#inc-prod-exports` incident channel for 19 Nov 2026, taken by the incident lead. A JSON array of messages, pretty-printed with one key per line.",
+        "record": "{ \"ts\": \"1795089900.104729\", \"user\": \"example.user\", \"text\": \"joining, looking at the dashboards now\" }",
+        "fields": [
+          {
+            "name": "`ts`",
+            "example": "`\"1795089900.104729\"`",
+            "meaning": "Message time: **unix epoch seconds as a string**, with a microsecond suffix that makes it unique (UTC)."
+          },
+          {
+            "name": "`user`",
+            "example": "`maya.k`",
+            "meaning": "Slack handle of the author."
+          },
+          {
+            "name": "`text`",
+            "example": "`\"…\"`",
+            "meaning": "Message text as typed; quotes are escaped as `\\\"`."
+          }
+        ],
+        "notes": [
+          "Messages are in chronological order.",
+          "Times people mention inside `text` are whatever clock they had in mind, usually New York; only `ts` is authoritative.",
+          "Channel messages are what people believed at the time, not verified facts."
+        ]
+      }
     },
     {
       "path": "tickets/CHG-4471.txt",
       "format": "text (EST)",
-      "description": "The change ticket for Tuesday evening's staging cleanup."
+      "description": "The change ticket for Tuesday evening's staging cleanup.",
+      "doc": {
+        "source": "Plain-text export of a change request from Fernhill's change-management system. Filled in by the requester; the approver and the work log are part of the same record.",
+        "record": "17:27  logged in via SSO (PlatformAdmin), from home",
+        "fields": [
+          {
+            "name": "Header",
+            "example": "`Title`, `Requester`, `Approver`, `Window`, `Risk`, `Systems`",
+            "meaning": "What the change is, who asked and approved, and when it was allowed to happen."
+          },
+          {
+            "name": "Plan",
+            "example": "`1. …`",
+            "meaning": "The numbered steps the requester committed to."
+          },
+          {
+            "name": "Rollback",
+            "example": "`Step 1: …`",
+            "meaning": "How each step would be undone."
+          },
+          {
+            "name": "Work log (EST)",
+            "example": "`HH:MM  text`",
+            "meaning": "What the requester says they did, with times typed by hand."
+          }
+        ],
+        "notes": [
+          "All times are **US Eastern (EST, UTC-05:00)** as people wrote them, minute precision; add five hours for UTC.",
+          "The work log is the requester's own account: it is self-reported, not generated by any system."
+        ]
+      }
     }
   ],
   "rules": [
@@ -127,9 +1154,9 @@
         "name": "The way in",
         "goal": "Find the client IP whose request through the WAF got a successful answer from the instance metadata service.",
         "lookFor": [
-          "`waf/access.log` has an `upstream=` field: where nginx really connected",
-          "The metadata service lives at 169.254.169.254, but an address can be written more than one way",
-          "Blocked requests (`waf=block`, 403) never reached it",
+          "What a client asked for and where nginx actually connected are recorded separately",
+          "An IPv4 address has more than one valid spelling; a string match knows only one",
+          "A blocked request never reached any upstream",
           "Only a 200 counts as success"
         ],
         "tools": [
@@ -170,9 +1197,8 @@
         "name": "When were the keys stolen?",
         "goal": "Find the UTC time of the first request that returned the role's temporary credentials.",
         "lookFor": [
-          "`.../iam/security-credentials/` on its own only lists the role name",
-          "The keys come from `.../security-credentials/<role-name>`",
-          "The WAF logs US Eastern time (-0500)",
+          "Not every answer from the metadata service contains credentials: what did each response actually return?",
+          "Which clock is the WAF on, and what date is it in UTC?",
           "Late evening in New York is already the next day in UTC"
         ],
         "tools": [
@@ -213,10 +1239,10 @@
         "name": "Whose hands?",
         "goal": "Find the temporary access key id that was used by someone other than the WAF instance.",
         "lookFor": [
-          "For an EC2 instance role, the CloudTrail session name is the instance id",
+          "Who signed a call and where it came from are different questions",
           "Role credentials rotate: the instance itself uses several keys during the night",
-          "`ec2/describe-instances.json` gives the instance's own addresses",
-          "Same role, same key, different `sourceIPAddress` and `userAgent`"
+          "Know where the legitimate holder of the role normally calls from",
+          "One key, two very different callers"
         ],
         "tools": [
           "ct-pretty",
@@ -256,9 +1282,9 @@
         "name": "What was taken?",
         "goal": "Count the distinct objects the stolen credentials downloaded successfully.",
         "lookFor": [
-          "Only `GetObject` events without an `errorCode`",
+          "A refused call is an attempt, not a download",
           "Count objects (bucket + key), not calls: some files were fetched twice",
-          "Filter on where the call came from, not only on the key: the instance used the same key",
+          "The key alone does not separate the thief from the instance",
           "Every bucket counts, not just prod"
         ],
         "tools": [
@@ -300,7 +1326,7 @@
         "goal": "Find the API call that actually made prod's objects disappear.",
         "lookFor": [
           "The S3 access log shows *how* the objects disappeared and who the requester was",
-          "`Delete*` calls on prod were attempted: did any of them succeed?",
+          "An attempted delete is not a successful one",
           "Some API calls change what S3 will do later, not right now",
           "The staging cleanup happened on different buckets"
         ],
@@ -592,7 +1618,7 @@
           "syntax": "awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"<field>\"], substr(f[\"<field>\"], 1, <length>); split(\"\", f)}' <cloudtrail-files> | sort | uniq -c | sort -rn | head -<count>",
           "syntaxPowershell": "Get-Content <cloudtrail-files> | ConvertFrom-Json | ForEach-Object { '{0} {1}' -f $_.<field>, $_.<field>.Substring(0, [Math]::Min(<length>, $_.<field>.Length)) } | Group-Object | Sort-Object Count -Descending | Select-Object -First <count> Count, Name",
           "command": "awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"sourceIPAddress\"], substr(f[\"userAgent\"], 1, 40); split(\"\", f)}' cloudtrail/*.jsonl | sort | uniq -c | sort -rn | head -20",
-          "explain": "The `userAgent` tells you the SDK or tool (`substr` keeps its first 40 characters). A service written in Go doesn't suddenly start using a Python CLI.",
+          "explain": "The `userAgent` tells you the SDK or tool (`substr` keeps its first 40 characters). A service's SDK and version rarely change overnight.",
           "powershell": "Get-Content cloudtrail\\*.jsonl | ConvertFrom-Json | ForEach-Object { '{0} {1}' -f $_.sourceIPAddress, $_.userAgent.Substring(0, [Math]::Min(40, $_.userAgent.Length)) } | Group-Object | Sort-Object Count -Descending | Select-Object -First 20 Count, Name"
         },
         {
@@ -610,7 +1636,7 @@
           "syntax": "grep -h -v -e '\"<field>\":\"<value>\"' -e '\"<field>\":\"<other-value>\"' <cloudtrail-files> | awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"<field>\"], f[\"<field>\"], f[\"<field>\"]; split(\"\", f)}' | head",
           "syntaxPowershell": "Get-Content <cloudtrail-files> | ConvertFrom-Json | Where-Object { $_.<field> -notin @('<value>', '<other-value>') } | Select-Object -First <count> <field>, <field>, <field>",
           "command": "grep -h -v -e '\"sourceIPAddress\":\"10.20.1.15\"' -e '\"sourceIPAddress\":\"198.51.100.20\"' cloudtrail/*.jsonl | awk -F'\"' '{for (i = 1; i < NF; i++) if (!($i in f)) f[$i] = $(i+2); print f[\"eventTime\"], f[\"eventName\"], f[\"sourceIPAddress\"]; split(\"\", f)}' | head",
-          "explain": "Drop the addresses you can explain (here: the WAF instance's own private and public IP) and see what's left. Including the quotes makes each pattern exact: `10.20.1.15` won't also drop `10.20.1.150`.",
+          "explain": "Drop the addresses you can explain (addresses you have already explained) and see what's left. Including the quotes makes each pattern exact: `10.20.1.15` won't also drop `10.20.1.150`.",
           "powershell": "Get-Content cloudtrail\\*.jsonl | ConvertFrom-Json | Where-Object { $_.sourceIPAddress -notin @('10.20.1.15', '198.51.100.20') } | Select-Object -First 10 eventTime, eventName, sourceIPAddress"
         },
         {
@@ -660,7 +1686,7 @@
           "syntax": "awk '{print $<operation-field>}' <s3-access-logs> | sort | uniq -c | sort -rn",
           "syntaxPowershell": "Get-Content <s3-access-logs> | ForEach-Object { ($_ -split ' ')[<operation-index>] } | Group-Object | Sort-Object Count -Descending | Select-Object Count, Name",
           "command": "awk '{print $8}' s3-access-logs/*/*.log | sort | uniq -c | sort -rn",
-          "explain": "`REST.GET.OBJECT`, `REST.PUT.OBJECT`, ... and operations S3 performs on its own. Which ones only appear on one day?",
+          "explain": "A histogram of the operation column (`REST.GET.OBJECT`, `REST.PUT.OBJECT`, ...). Compare the mix between files.",
           "powershell": "Get-Content s3-access-logs\\*\\*.log | ForEach-Object { ($_ -split ' ')[7] } | Group-Object | Sort-Object Count -Descending | Select-Object Count, Name"
         },
         {
@@ -833,7 +1859,7 @@
           "syntax": "grep -h -F '\"<field>\":\"<value>\"' <cloudtrail-files> | grep -o '\"<field>\":\"[^\"]*\"' | sort -u",
           "syntaxPowershell": "Get-Content <cloudtrail-files> | ConvertFrom-Json | Where-Object { $_.<field> -eq '<value>' } | Select-Object -ExpandProperty <field> -Unique",
           "command": "grep -h -F '\"eventSource\":\"s3.amazonaws.com\"' cloudtrail/*.jsonl | grep -o '\"eventName\":\"[^\"]*\"' | sort -u",
-          "explain": "CloudTrail logs the **API operation**; IAM authorizes an **action**, and for S3 they don't always match. `ListObjects` (V2) needs `s3:ListBucket`; `ListBuckets` needs `s3:ListAllMyBuckets`; several bucket-configuration APIs have their own action names. Check each one in the AWS Service Authorization Reference for Amazon S3.",
+          "explain": "CloudTrail logs the **API operation**; IAM authorizes an **action**, and for S3 they don't always match. `ListObjects` (V2) needs `s3:ListBucket`; `ListBuckets` needs `s3:ListAllMyBuckets`; other APIs differ too. Check each one in the AWS Service Authorization Reference for Amazon S3.",
           "powershell": "Get-Content cloudtrail\\*.jsonl | ConvertFrom-Json | Where-Object { $_.eventSource -eq 's3.amazonaws.com' } | Select-Object -ExpandProperty eventName -Unique"
         },
         {

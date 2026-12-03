@@ -30,22 +30,169 @@
     {
       "path": "README_FIRST.txt",
       "format": "טקסט",
-      "description": "הערות התורנות: מה קרה, רשימת הקבצים, השעונים, ואיך לקרוא שורה אחת מה-access log. מתחילים כאן."
+      "description": "הערות התורנות: מה קרה, רשימת הקבצים, השעונים, ואיך לקרוא שורה אחת מה-access log. מתחילים כאן.",
+      "doc": {
+        "source": "נכתב על ידי החבר התורן שקיבל את הקריאה, בדיעבד ולפני שמישהו נכנס ללוגים. טקסט רגיל, קובץ אחד לכל חבילת אירוע.",
+        "fields": [],
+        "notes": [
+          "הוא מתעד מה אנשים *דיווחו*, לא מה שהלוגים מוכיחים.",
+          "סעיף השעונים חל על כל שאר הקבצים בחבילה.",
+          "שורת ה-access log המוסברת בו היא באותו פורמט שמתועד תחת `access.log`."
+        ]
+      }
     },
     {
       "path": "access.log",
       "format": "לוג nginx ‏(UTC)",
-      "description": "ה-access log של האתר מ-nginx, מ-08:00 עד 11:00 UTC. שורה לכל בקשה: IP של הלקוח, זמן, הבקשה, קוד סטטוס, גודל, referer ו-user agent."
+      "description": "ה-access log של האתר מ-nginx, מ-08:00 עד 11:00 UTC. שורה לכל בקשה: IP של הלקוח, זמן, הבקשה, קוד סטטוס, גודל, referer ו-user agent.",
+      "doc": {
+        "source": "נכתב על ידי **nginx** בשרת האינטרנט היחיד של המאפייה (`juniper-rye.example`), בפורמט הלוג הסטנדרטי של nginx, `combined`. שורה לכל בקשת HTTP, שנכתבת אחרי שהתשובה נשלחה. הייצוא הזה מכסה את 14 בנובמבר 2026, מ-08:00 עד 11:00 UTC; הקובץ החי מתחלף כל יום.",
+        "record": "203.0.113.7 - - [14/Nov/2026:08:12:05 +0000] \"GET /contact.html HTTP/1.1\" 200 3951 \"https://juniper-rye.example/\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) …\"",
+        "fields": [
+          {
+            "name": "$remote_addr (column 1)",
+            "example": "203.0.113.7",
+            "meaning": "כתובת ה-IP של הלקוח ששלח את הבקשה."
+          },
+          {
+            "name": "$remote_ident / $remote_user (columns 2-3)",
+            "example": "- -",
+            "meaning": "לא בשימוש באתר הזה: תמיד `-`."
+          },
+          {
+            "name": "[$time_local] (column 4-5)",
+            "example": "[14/Nov/2026:08:12:05 +0000]",
+            "meaning": "מתי הבקשה נרשמה, ברמת שנייה. `+0000` פירושו UTC."
+          },
+          {
+            "name": "\"$request\"",
+            "example": "\"GET /contact.html HTTP/1.1\"",
+            "meaning": "method, נתיב (כולל `?query` אם יש) ופרוטוקול, במחרוזת אחת במירכאות."
+          },
+          {
+            "name": "$status",
+            "example": "200 / 404",
+            "meaning": "קוד הסטטוס של HTTP שנשלח בחזרה: `200` תקין, `404` לא נמצא."
+          },
+          {
+            "name": "$body_bytes_sent",
+            "example": "3951",
+            "meaning": "גודל גוף התשובה בבתים (בלי headers)."
+          },
+          {
+            "name": "\"$http_referer\"",
+            "example": "\"https://juniper-rye.example/\" / \"-\"",
+            "meaning": "העמוד שהפנה לבקשה. `-` פירושו שאין: הקלדה, סימנייה, קוד QR, אפליקציה או בוט."
+          },
+          {
+            "name": "\"$http_user_agent\"",
+            "example": "\"Mozilla/5.0 (…)\"",
+            "meaning": "מה הלקוח אומר שהוא: דפדפן, מוניטור, סורק של מנוע חיפוש, אפליקציית קיוסק…"
+          }
+        ],
+        "notes": [
+          "השורות מסודרות לפי זמן.",
+          "קוד הסטטוס הוא המספר הראשון אחרי המירכאות שסוגרות את הבקשה. חיפוש של `\" 404 ` עם המירכאות בהתחלה תופס רק את עמודת הסטטוס, אף פעם לא גודל.",
+          "בפיצול לפי רווחים העמודות הן: `$1` IP של הלקוח, `$4` זמן, `$6` method (עם מירכאות בהתחלה), `$7` נתיב, `$9` סטטוס, `$10` גודל. ב-PowerShell סופרים מ-0: ‏`[0]`, `[3]`, `[6]`, `[8]`.",
+          "query string ‏(`?src=…`) נשאר בתוך עמודת הנתיב; אותו עמוד עם ובלי הוא שתי מחרוזות שונות.",
+          "בפיצול לפי `\"` ה-referer הוא החלק הרביעי וה-user agent החלק השישי.",
+          "טעינת עמוד מביאה בדרך כלל כמה שורות: ה-HTML, ואחריו ה-CSS, התמונות והסקריפטים שלו, עם העמוד בתור referer.",
+          "יש אתר אחד ואין עמודת virtual host."
+        ]
+      }
     },
     {
       "path": "deploy.log",
       "format": "לוג deploy ‏(ISO-8601 UTC)",
-      "description": "הלוג של כלי ה-deploy מאותו בוקר. שורה לכל צעד, מ-`deploy started` ועד `deploy finished`."
+      "description": "הלוג של כלי ה-deploy מאותו בוקר. שורה לכל צעד, מ-`deploy started` ועד `deploy finished`.",
+      "doc": {
+        "source": "נכתב על ידי **כלי ה-deploy** של האתר בכל פעם שמישהו מפרסם את האתר הסטטי: הוא בונה, מעלה את הקבצים שהשתנו ומנקה את ה-cache של ה-CDN. שורה לכל שלב, שנכתבת כשהשלב מסתיים. הייצוא מכסה את אותו בוקר.",
+        "record": "2026-11-07T16:02:11Z INFO  changed          id=dep-0409 M about.html",
+        "fields": [
+          {
+            "name": "time (column 1)",
+            "example": "2026-11-07T16:02:11Z",
+            "meaning": "מתי השלב הסתיים, ISO-8601. ‏`Z` פירושו UTC."
+          },
+          {
+            "name": "level (column 2)",
+            "example": "INFO",
+            "meaning": "רמת הלוג."
+          },
+          {
+            "name": "step",
+            "example": "deploy started / build ok / changed / upload / cache purge / deploy finished",
+            "meaning": "מה ה-deploy עשה. לפעמים מופיעים ביניהם עוד כמה שלבים."
+          },
+          {
+            "name": "id=",
+            "example": "id=dep-0409",
+            "meaning": "ה-deploy שהשורה שייכת לו; לכל השלבים של deploy אחד יש אותו id."
+          },
+          {
+            "name": "commit=",
+            "example": "commit=1a2b3c4",
+            "meaning": "ה-commit הקצר של git שפורסם (ב-`deploy started` וב-`deploy finished`)."
+          },
+          {
+            "name": "author= / message=",
+            "example": "author=sam message=\"Fix a typo\"",
+            "meaning": "מי הפעיל את ה-deploy, והודעת ה-commit."
+          },
+          {
+            "name": "change letter + file (on `changed`)",
+            "example": "M about.html",
+            "meaning": "מה קרה לקובץ אחד, כמו ב-git: ‏`M` שונה, `A` נוסף, `D` נמחק, `R old -> new` שינוי שם."
+          },
+          {
+            "name": "changed= added= removed=",
+            "example": "changed=1 added=0 removed=0",
+            "meaning": "סיכומים בשלב `upload`."
+          },
+          {
+            "name": "files= / took= / paths= / status=",
+            "example": "files=14 took=3s paths=all status=ok",
+            "meaning": "גודל ה-build, משך, מה ניקוי ה-cache כיסה, והתוצאה הסופית."
+          }
+        ],
+        "notes": [
+          "כל הזמנים ב-UTC, אותו שעון כמו `access.log`.",
+          "הגרסה החדשה של האתר מוגשת רק כשה-deploy מגיע ל-`deploy finished`; לפני כן המבקרים מקבלים את הגרסה הקודמת.",
+          "כשמסננים לפי id, הוסיפו רווח בסוף (`id=dep-0409 `) כדי ש-id אחד לא יתאים ל-id ארוך ממנו.",
+          "השורות של deploy אחד רצופות; deploys לא חופפים."
+        ]
+      }
     },
     {
       "path": "team-chat.txt",
       "format": "ייצוא צ'אט (שעון מקומי, UTC+1)",
-      "description": "הצ'אט של הצוות כטקסט. שעון מקומי (CET): מחסירים שעה כדי לקבל UTC. מלא תיאוריות, ולא כולן נכונות."
+      "description": "הצ'אט של הצוות כטקסט. שעון מקומי (CET): מחסירים שעה כדי לקבל UTC. מלא תיאוריות, ולא כולן נכונות.",
+      "doc": {
+        "source": "יוצא כטקסט מקבוצת הצ'אט של צוות המאפייה על ידי סאם. שורה לכל הודעה.",
+        "record": "[2026-11-14 09:15] Priya: Flour delivery is in, I've put it in the back.",
+        "fields": [
+          {
+            "name": "[date time]",
+            "example": "[2026-11-14 09:15]",
+            "meaning": "מתי ההודעה נשלחה, ברמת דקה, ב**שעון מקומי** (CET)."
+          },
+          {
+            "name": "name",
+            "example": "Priya",
+            "meaning": "מי שלח."
+          },
+          {
+            "name": "text",
+            "example": "…",
+            "meaning": "ההודעה כפי שנכתבה."
+          }
+        ],
+        "notes": [
+          "השעון המקומי הוא CET, ‏UTC+1: הורידו שעה כדי להשוות ללוגים.",
+          "דיוק של דקה בלבד.",
+          "ההודעות הן רשמים וניחושים של אנשים, לא מדידות."
+        ]
+      }
     }
   ],
   "rules": [
@@ -63,9 +210,9 @@
         "name": "איזה עמוד שבור?",
         "goal": "מצאו את הנתיב שקיבל הכי הרבה תשובות 404 (לא נמצא).",
         "lookFor": [
-          "ב-`access.log` קוד הסטטוס בא מיד אחרי הבקשה שבמירכאות: `\" 404 `",
-          "חלק מה-404 הם רעש יומיומי: `/favicon.ico`, וסורקים שמחפשים תוכנות שלא רצות באתר",
-          "לנתיב יכול להיות query string בסוף, כמו `?src=flyer`; זה עדיין אותו עמוד"
+          "לא כל 404 הוא האירוע: כל אתר ציבורי אוסף 404 ברקע מדפדפנים ומסורקים",
+          "קבצו את הכשלונות לפי עמוד במקום לקרוא אותם אחד אחד",
+          "שתי כתובות שנבדלות רק ב-query string הן אותו עמוד"
         ],
         "tools": [
           "read-readme",
@@ -105,9 +252,9 @@
         "name": "מתי זה נשבר?",
         "goal": "מצאו את הזמן של ה-404 הראשון לעמוד משלב 1.",
         "lookFor": [
-          "לפני התקלה, אותו עמוד ענה `200`",
-          "שני סינונים אחד על השני: הנתיב, וסטטוס 404",
-          "הזמן הוא השדה הרביעי, בסוגריים מרובעים, ב-UTC ‏(`+0000`)"
+          "עמוד שנשבר עבד קודם: חשבו על הרגע שבו התשובות שלו השתנו",
+          "צמצמו לעמוד האחד הזה ולסוג הכשלון האחד הזה בבת אחת",
+          "\"מתי זה נשבר\" הוא מופע אחד מסוים: איזה?"
         ],
         "tools": [
           "grep-and",
@@ -144,9 +291,9 @@
         "name": "איזה deploy עשה את זה?",
         "goal": "מצאו את ה-commit של ה-deploy שהיה באוויר כשהעמוד החזיר 404 בפעם הראשונה.",
         "lookFor": [
-          "גם `deploy.log` ב-UTC, אז אפשר להשוות את הזמנים שלו ישירות לשלב 2",
+          "העמידו שני צירי זמן זה מול זה: ה-deploys והכשלון הראשון",
           "deploy נכנס לתוקף רק כשהוא **מסתיים**",
-          "deploy שהסתיים **אחרי** ה-404 הראשון לא יכול היה לגרום לו"
+          "הסיבה באה לפני התוצאה: פסלו כל מה שקרה מאוחר יותר"
         ],
         "tools": [
           "deploy-finished",
@@ -184,9 +331,9 @@
         "name": "כמה בקשות נכשלו?",
         "goal": "ספרו את כל תשובות ה-404 לעמוד משלב 1.",
         "lookFor": [
-          "אותם שני סינונים כמו בשלב 2, אבל הפעם צריך את הכמות",
-          "גם בקשות עם query string ‏(`?src=flyer`) נספרות",
-          "רק 404: לפני ה-deploy העמוד ענה `200`"
+          "הפעם צריך כמה, לא מתי",
+          "ודאו שכל צורה של כתובת העמוד נספרת",
+          "ספרו רק את הבקשות שנכשלו, לא כל בקשה לעמוד"
         ],
         "tools": [
           "grep-count",
@@ -222,9 +369,9 @@
         "name": "מי נפגע הכי הרבה?",
         "goal": "מצאו את ה-IP של הלקוח שקיבל הכי הרבה 404 לעמוד משלב 1.",
         "lookFor": [
-          "ה-IP של הלקוח הוא השדה הראשון בכל שורה",
-          "השאירו את הסינונים משלב 4 וספרו לפי IP",
-          "ה-user agent (השדה האחרון במירכאות) מגלה מה הלקוח"
+          "קבצו את אותם כשלונות לפי מי שביקש אותם",
+          "לקוח עסוק מופיע פעם אחת לכל בקשה, לא פעם אחת בסך הכול",
+          "ה-user agent מגלה איזה סוג מכשיר או תוכנה הלקוח"
         ],
         "tools": [
           "top-clients",
@@ -261,9 +408,9 @@
         "name": "לאן העמוד נעלם?",
         "goal": "מצאו את שם הקובץ החדש שה-deploy נתן לעמוד.",
         "lookFor": [
-          "ה-deploy משלב 3 מפרט כל קובץ שהוא שינה",
-          "האותיות כמו ב-git: ‏`M` שונה, `A` נוסף, `R` שינוי שם (`old -> new`)",
-          "אחרי ה-deploy השם החדש עונה `200` ב-access log"
+          "deploy מתעד מה הוא עשה לכל קובץ",
+          "עמוד יכול להיעלם כי הוא נמחק, או כי הוא עבר למקום אחר",
+          "אם אתם חושבים שאתם יודעים את השם החדש, ה-access log יכול לאשר שהוא מוגש"
         ],
         "tools": [
           "deploy-steps",
@@ -405,7 +552,7 @@
           "syntax": "grep -m1 '<pattern>' <file>",
           "syntaxPowershell": "Select-String -Path <file> -Pattern '<pattern>' -SimpleMatch | Select-Object -First 1",
           "command": "grep -m1 '\" 404 ' access.log",
-          "explain": "`-m1` עוצר אחרי ההתאמה הראשונה. בקובץ שממוין לפי זמן, זו **המוקדמת ביותר**. (ה-404 הראשון בכל הקובץ הוא רעש; קודם משלבים סינונים.)",
+          "explain": "`-m1` עוצר אחרי ההתאמה הראשונה. בקובץ שממוין לפי זמן, זו **המוקדמת ביותר**.",
           "powershell": "Select-String -Path access.log -Pattern '\" 404 ' -SimpleMatch | Select-Object -First 1"
         },
         {
@@ -428,7 +575,7 @@
           "syntax": "grep '<status filter>' <file> | awk '{print $<field>}' | cut -d'?' -f1 | sort | uniq -c | sort -rn | head -n <count>",
           "syntaxPowershell": "Select-String -Path <file> -Pattern '<status filter>' -SimpleMatch | ForEach-Object { (($_.Line -split ' ')[<index>] -split '\\?')[0] } | Group-Object | Sort-Object Count -Descending | Select-Object -First <count> Count, Name",
           "command": "grep '\" 404 ' access.log | awk '{print $7}' | cut -d'?' -f1 | sort | uniq -c | sort -rn | head -n 5",
-          "explain": "משאיר את ה-404, לוקח את הנתיב (שדה 7), מוריד `?query` אם יש, ואז סופר וממיין מהגדול לקטן.",
+          "explain": "משאיר את השורות שעוברות את הסינון, לוקח שדה אחד (שדה 7 הוא הנתיב), מוריד `?query` אם יש, ואז סופר את הערכים וממיין מהגדול לקטן.",
           "powershell": "Select-String -Path access.log -Pattern '\" 404 ' -SimpleMatch | ForEach-Object { (($_.Line -split ' ')[6] -split '\\?')[0] } | Group-Object | Sort-Object Count -Descending | Select-Object -First 5 Count, Name"
         },
         {
